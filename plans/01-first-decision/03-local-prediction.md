@@ -8,15 +8,16 @@ Read the handoff from [02 · Score one proposal independently](../../plans/01-fi
 
 ## What reaches the vision model and what comes back?
 
-Connect Swift to one Python worker over private pipes. Pin the environment, model and processor. Use the candidate in [Architecture](../../PLAN.md#04-architecture) with explicitly provisioned local weights. Report unavailable weights clearly. Implement the smallest request and response needed for one decision.
+Connect Swift to one Python worker over private pipes. Pin the environment, model and processor. Use the candidate in [Architecture](../../PLAN.md#04-architecture) with explicitly provisioned local weights. Follow [model management](../../LAB.md#model-management) and [resource measurement](../../LAB.md#resource-management). Report unavailable weights clearly. Implement the smallest request and response needed for one decision.
 
-Show the processed image preview, available token counts and grid, raw response, parsed proposal and a mapped point or deferral. Label approximations. Record cold load, preprocessing, generation, total time and available peak memory with units and measurement scope.
+Show the processed image preview, available token counts and grid, raw response, parsed proposal and a mapped point or deferral. Expose the serialized prompt, tokenizer revision and actual input and generated token IDs where accessible. Show effective settings and label approximations. Name missing capabilities explicitly. Session 07 adds interactive decoding. Record cold load, preprocessing, generation, total time and available peak memory with units and measurement scope.
 
 **Scope limit** · Predict only. No automatic model download, cloud fallback, live input or second backend.
 
 ## Acceptance checks
 
 - Run the real model on two unfamiliar development images with different dimensions. Verify the inspector refers to the matching request and image.
+- Match one displayed token ID to worker output or verify an explicit unavailable reason. Reject incomplete local weights without network access.
 - Round-trip one shared example through Swift and Python. Reject an invalid version, stale generation, invalid point and malformed response.
 - Cancel during inference and terminate a test worker. Neither late output nor a restarted worker may replace the selected decision.
 

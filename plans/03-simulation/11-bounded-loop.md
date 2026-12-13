@@ -8,7 +8,7 @@ Read the handoff from [10 · Act once and verify](../../plans/03-simulation/10-s
 
 ## When does a second attempt help?
 
-Run the same step repeatedly under time and action budgets. Track verified conditions and repeated states. Reobserve after interruptions. Stop on unresolved effects and surface a useful question on ambiguity. Add a timeline and independent local cancellation.
+Run the same step repeatedly under time and action budgets. Track verified conditions and repeated states. Reobserve after interruptions. Stop on unresolved effects and surface a useful question on ambiguity. Add a timeline and independent local cancellation. Implement [simulation breakpoints](../../LAB.md#agent-debugging) before dispatch and after verification.
 
 Use the [agentic AI exercise](../../LEARNING.md#agentic-ai) to pair an ordinary run with one interrupted at the same step. Show the expected transition, new evidence, selected recovery and remaining budget together.
 
@@ -16,6 +16,7 @@ Use the [agentic AI exercise](../../LEARNING.md#agentic-ai) to pair an ordinary 
 
 ## Acceptance checks
 
+- Pause at each breakpoint. Confirm one step yields at most one action and a stopped callback cannot advance the world.
 - Inject a hung worker, delayed callback, unexpected layout, exhausted budget and takeover during each active state. Verify zero dispatches after stop and no repeated uncertain effects.
 - Run real-model trials on held-out worlds. Report verified completion, false claims, deferrals, actions, time and repeated states by family.
 

@@ -21,4 +21,4 @@ From a verified episode, propose reusable subgoals, parameters, preconditions, e
 
 Document the candidate, scope, supporting evidence and a counterexample using invented data.
 
-Next session · [20 · Test for harmful reuse](../../plans/06-memory/20-transfer.md)
+Next session · [19a · Learn from an explicit demonstration](../../plans/06-memory/19a-demonstrations.md)

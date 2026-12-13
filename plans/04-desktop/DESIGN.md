@@ -20,7 +20,7 @@ Choose **Why this photo?** to compare the June 18 date and sunset against the al
 
 ### Technical details · Capture and dispatch
 
-Overlay the model point on the masked capture. Trace the conversion to window and display points with scale, offset and capture time. Show which observation channels were available. Place the approval scope beside the final focus and freshness checks. A rejected proposal has no dispatch ID.
+Overlay the model point on the masked capture. Trace the conversion to window and display points with scale, offset and capture time. Show which observation channels were available. Place the approval scope beside the final focus and freshness checks. Show a committed intent separately from evidence that the action was sent. A rejected proposal has no sent event.
 
 Use the [shared inspector](../../PLAN.md#technical-inspector) for this step.
 
@@ -34,8 +34,13 @@ You control when the pointer moves. Reviewing a saved decision cannot operate th
 
 *The photo library is an invented example. Its labels, dates and results belong in design and test fixtures only. The operator must work without prior knowledge of this task.*
 
+### Interrupted action
+
+While checking, show the last confirmed effect and any pending intent separately. On restart an unresolved intent blocks input. Offer **Check outcome** or **Take over**. A saved record can never send another click.
+
 ## Build sessions
 
 - [12 · Observe a selected surface](./12-observe.md)
 - [13 · Compare observation channels](./13-channels.md)
+- [13a · Record intent before input](./13a-action-journal.md)
 - [14 · Deliver one reviewed click](./14-reviewed-input.md)

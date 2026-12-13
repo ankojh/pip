@@ -34,8 +34,14 @@ The model received a clue from this conversation. The next run still starts with
 
 *The photo library is an invented example. Its labels, dates and results belong in design and test fixtures only. The operator must work without prior knowledge of this task.*
 
+### Reviewed sequences
+
+In Assistant, review each step on a disposable surface. At a handoff show the source fact, proposed text and destination side by side. **Switch windows yourself** pauses the run. After the person resumes, show a fresh preview of the destination and request approval for just the next action. Keep Lab comparisons isolated.
+
 ## Build sessions
 
 - [15 · Edit context blocks](./15-context-blocks.md)
 - [16 · Save a reproducible comparison](./16-presets.md)
+- [16a · Review a sequence in one window](./16a-reviewed-sequences.md)
+- [16b · Review a cross-app handoff](./16b-cross-app.md)
 - [17 · Compare planning strategies](./17-planning.md)

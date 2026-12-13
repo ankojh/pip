@@ -8,7 +8,7 @@ Read the handoff from [17 · Compare planning strategies](../../plans/05-context
 
 ## Which facts are allowed to outlive a run?
 
-Let the user review a candidate preference, its source, scope and expiry. Support edit, reject, approve and delete. Keep working state, inference caches and approved knowledge separate. Begin with local structured lookup and show retrieval reasons.
+Let the user review a candidate preference, its source, scope and expiry. Follow [knowledge management](../../LAB.md#knowledge-management). Separate read and write permissions. Support edit, reject, approve, quarantine, reviewed export and delete. Keep working state, inference caches and approved knowledge separate. Begin with local structured lookup and show retrieval reasons.
 
 **Scope limit** · No implicit write permission, secrets or stored approvals.
 

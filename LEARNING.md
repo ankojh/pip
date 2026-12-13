@@ -233,7 +233,7 @@ Compare reactive control, a revisable plan and hierarchical subgoals. Vary avail
 
 For example, Pip may treat a brief success indicator as proof that a change persisted. In round one it proposes checking the resulting state. In round two it sees cases where that check is delayed and proposes a bounded wait. Test both changes on unfamiliar surfaces, including immediate successes where extra waiting wastes time. If performance stalls or regresses, keep the earlier version.
 
-Start with [R1 · Learn across rounds](plans/06-memory/R1-learning-rounds.md). The experiment can propose and test improvements in isolation. Adoption for everyday use is a separate decision. Unrestricted rewriting of the running application or its evaluation rules is outside this plan.
+Start with [R1 · Learn across rounds](plans/06-memory/R1-learning-rounds.md). Continue with [R2 · Choose what to practice](plans/06-memory/R2-practice.md) to test automatic weakness detection and generated practice against random selection. The experiment can propose and test improvements in isolation. Adoption for everyday use is a separate decision. Unrestricted rewriting of the running application or its evaluation rules is outside this plan.
 
 ## 11. Evaluation
 
@@ -247,6 +247,8 @@ Start with [R1 · Learn across rounds](plans/06-memory/R1-learning-rounds.md). T
 [ScreenSpot-Pro](https://arxiv.org/abs/2504.07981) and [OSWorld](https://os-world.github.io/) illustrate two different evaluation questions, locating a target and completing work. Pip needs local checks for both. Neither benchmark alone establishes macOS reliability.
 
 ## How this fits in Pip
+
+Use the [Lab curriculum](LAB.md#learning-curriculum) to find the first session that supports each question. Follow a [worked example](LAB.md#controls-and-lessons) from pixels to a controlled evaluation.
 
 Start with **one failed decision** or **one concept worth learning**. Both paths lead to the same experiment. Keep the actual desktop, the frozen decision and the training copy visibly distinct.
 

@@ -8,7 +8,7 @@ Read the handoff from [20 · Test for harmful reuse](../../plans/06-memory/20-tr
 
 ## What survives an interruption?
 
-Persist an evidence-linked ledger of confirmed conditions, unresolved questions, remaining budgets and pending intents. Show the last confirmed effect separately from the latest proposal. Save ordered intent and result events across restarts.
+Extend the [existing action journal](../04-desktop/13a-action-journal.md) with an evidence-linked ledger of confirmed conditions, unresolved questions, remaining budgets and pending intents. Show the last confirmed effect separately from the latest proposal. Save ordered intent and result events across restarts.
 
 **Scope limit** · Start with read-only recovery. Never automatically replay the last action.
 

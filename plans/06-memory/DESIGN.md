@@ -34,8 +34,20 @@ A preference can help on a fresh run. It never gives Pip permission to click.
 
 *The photo library is an invented example. Its labels, dates and results belong in design and test fixtures only. The operator must work without prior knowledge of this task.*
 
+### Demonstration review
+
+**Show Pip** names the selected window and recording time limit. **Stop recording** opens a review of captured steps. Remove a private segment, then inspect each proposed rule beside its source. Save or discard the demonstration separately from enabling a procedure or approving training data.
+
+### Optional learning experiments
+
+After the transfer review, compare a frozen procedure with successive revisions. Show the examples behind each revision and offer **Restore parent**. Then compare targeted practice against random practice under the same limits. Show regressions alongside gains. No candidate changes Assistant until separately approved.
+
+- [R1 · Learn across rounds](./R1-learning-rounds.md)
+- [R2 · Choose what to practice](./R2-practice.md)
+
 ## Build sessions
 
 - [18 · Review a remembered preference](./18-preferences.md)
 - [19 · Validate a reusable procedure](./19-procedures.md)
+- [19a · Learn from an explicit demonstration](./19a-demonstrations.md)
 - [20 · Test for harmful reuse](./20-transfer.md)

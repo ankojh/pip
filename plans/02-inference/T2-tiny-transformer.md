@@ -6,7 +6,7 @@
 
 ## Why does lower training loss sometimes fail to transfer?
 
-Train a small causal transformer on invented text describing varied observations and choices. Mark it as a text-only teaching model. Split by generator family before preprocessing. Show one sequence as text, IDs, shifted targets and loss mask. Start with one batch, then compare train and validation curves on a bounded dataset.
+Build a small causal transformer from scratch using tensor operations and automatic differentiation. Implement embeddings, position handling, masked multi-head attention, feed-forward blocks, residual paths, normalization, output projection, loss and the training loop. Initialize fresh weights. Train on invented text describing varied observations and choices. Mark it as a text-only teaching model. Split by generator family before preprocessing. Show one sequence as text, IDs, shifted targets and loss mask. Start with one batch, then compare train and validation curves on a bounded dataset.
 
 Let the learner step, pause, checkpoint and restore. First vary learning rate at fixed initialization, order and supervised token budget. Show a single gradient and parameter update alongside the aggregate norms. Offer one architecture comparison only after the training baseline works. Reinitialize compatible models and report parameter counts and compute.
 
@@ -14,6 +14,7 @@ Let the learner step, pause, checkpoint and restore. First vary learning rate at
 
 ## Acceptance checks
 
+- Trace a token through each block and compare one attention calculation and gradient with a hand-sized reference.
 - Check causal masking, shifted targets, padding and loss denominators. A future answer must not affect earlier predictions.
 - Demonstrate a one-batch overfit check and compare training with held-out loss. Retain divergence and failed runs.
 - Resume a checkpoint with the same next batch, optimizer state and scheduler. Compare against uninterrupted training within declared tolerances.

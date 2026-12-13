@@ -2,11 +2,13 @@
 
 **Build a macOS assistant that learns familiar routines and lets its owner investigate any decision.** Give Pip a goal, watch it operate the desktop, pause on a surprising action, change one input, and test whether the change helps. All of this should work with clicks and keyboard controls. A learner should never have to edit a script to run a supported experiment.
 
-**Planning only.** Start with [Session 01 · Inspect a frozen screen](plans/01-first-decision/01-frozen-screen.md). The [eight stages](#11-delivery) lead from one offline prediction to a desktop assistant and a research lab. Each session has its own build brief, checks and handoff.
+**Planning only.** Start with [Session 01 · Inspect a frozen screen](plans/01-first-decision/01-frozen-screen.md). The [eight stages](#11-delivery) lead from offline image inspection to a desktop assistant and a research lab. Each session has its own build brief, checks and handoff.
 
 | I need to… | Read |
 |---|---|
 | Understand the product and scope | [01 · Product](#01-product) |
+| Check what Pip may do on a real desktop | [Computer-use levels](#computer-use-levels) |
+| Manage models, data, experiments and learning | [Lab specifications](LAB.md) |
 | Find what I can learn, measure and change | [Model and computer-use field guide](LEARNING.md) |
 | Design a screen or interaction | [02 · Experience](#02-experience) |
 | Implement desktop control | [03 · Operator](#03-operator) |
@@ -31,6 +33,10 @@ Both jobs share the same **decision record**. It connects a goal and observation
 
 ### Product decisions
 
+Pip is one macOS application with two equally important modes. Assistant works toward a goal. Lab investigates the same decisions, teaches the mechanics and tests changes. Opening a decision in Lab pauses live dispatch and creates an isolated view. Closing Lab leaves the original run paused. Returning to live work requires an explicit resume and fresh checks. An experiment cannot dispatch to the Mac.
+
+Codex implements the product and teaches through working examples, explanations and experiments. The owner can run the full curriculum without writing code. Build a tiny transformer from scratch alongside the open-weight operator. A custom inference engine, training framework and visual pipeline editor are later research options. Start with interactive controls for the components that actually exist.
+
 | Decision | Implication for the build |
 |---|---|
 | Screen-first | The default operator sees pixels and acts with mouse and keyboard. DOM, accessibility and service APIs are optional, explicitly labeled comparison conditions. |
@@ -51,6 +57,24 @@ The operator accepts a goal, optional constraints and a description of success. 
 - Evaluate varied goals and multiple valid ways to achieve each one. Hold out entire task families and unfamiliar layouts. Treat failure on fresh tasks as a product problem even when repeat performance improves.
 - Support short, long, ambiguous, interrupted and impossible goals. Asking for the missing information or stopping with evidence can be the correct result.
 
+### Computer-use levels
+
+These are independently tested capabilities. A stage number never grants an action. Record results separately for simulation and each supported desktop scope. A later learning experiment can run in simulation before the equivalent desktop level passes.
+
+| Level | Capability and first checkpoint | Evidence required |
+|---|---|---|
+| L0 | Represent a screen · 01 | Two unrelated aspect ratios, correct orientation, margin rejection and at most one pixel of round-trip error. This measures input fidelity only. |
+| L1 | Choose a next action · 03–05 | Real model on held-out cases. Report target hits, valid choices, appropriate questions and invalid responses separately. |
+| L2 | Act once · 10 in simulation, 13a–14 on Mac | Record intent first, allow at most one reviewed action, verify the outcome and pause. Block stale targets and unresolved repeats. |
+| L3 | Complete a sequence · 11 in simulation, 16a on Mac | Reobserve after every action. Complete multi-step goals on two distinct task families with per-action review on Mac. |
+| L4 | Cross applications · 16b | Demonstrate a verified handoff between two authorized surfaces in both directions. Reject an unexpected third destination. |
+| L5 | Recover from change · 11, 21–22a | Recover or correctly hand back under delay, movement, interruption and uncertainty. Zero duplicate unresolved effects. |
+| L6 | Pursue unfamiliar goals within a budget · 23 | Pass the predeclared held-out quality and cost limits, with zero authority violations. Enable only the tested scope. |
+| L7 | Apply experience · 18–20 | Compare relevant, absent and stale memories on unseen families. Record transfer, harmful reuse and deletion behavior. |
+| L8 | Improve across rounds · R1–R2 | Compare with the frozen parent and an equal-budget control on untouched tasks. A null result completes an experiment, never a claim of improvement. |
+
+Pixels and ordinary mouse and keyboard actions form the default path. Compare Accessibility observations in Session 13. Accessibility actions, DOM, service APIs and MCP tools require separate adapters and explicit scope. Shell execution would require its own permission and review flow. None of these channels is an implicit fallback. Remote inference is an optional future comparison with a payload preview and explicit consent per scope.
+
 ### First useful interaction
 
 **Pip Lab · First Decision** asks whether a higher input resolution helps a local vision-language model locate the right target. Load an image, enter a goal, predict once and inspect the proposed point or reason to ask for help. Change resolution, predict again and restore the baseline without editing code. Show both inputs, effective dimensions, visual token counts where available, latency and peak memory. Score labeled cases independently. Leave personal images unscored unless the user provides an evaluation.
@@ -65,7 +89,7 @@ Keep the request visible. In a glance the person should know what Pip found, wha
 
 The [stage designs](#11-delivery) follow a single example through these views. Read [the desktop interaction](plans/04-desktop/DESIGN.md) first for the everyday experience, or [the first prediction](plans/01-first-decision/DESIGN.md) for the first build.
 
-Stage 1 opens directly in Lab with the goal, image, prediction and one inspector. Use keyboard-accessible controls for **Predict**, **Compare** and **Reset**. Show the original and processed image at matched scale. Draw the target on a separate overlay so it cannot enter a rerun. The timeline and live controls below arrive with multi-step runs and desktop access.
+Stage 1 opens directly in Lab. Follow the [incremental interface](plans/01-first-decision/DESIGN.md#what-ships-in-each-session). Session 01 has no model or prediction. Add prediction, comparison and measurements only as their sessions deliver them. Keep all inspection marks outside source pixels. The timeline and live controls below arrive with multi-step runs and desktop access.
 
 The desktop is the main view. A compact assistant can expand in place for review. Keep its identity, status and stop control stable when expanding. The expanded view shows the request, Pip's answer, one primary action and the relevant part of the screen. Evidence belongs next to its source. Keep detailed inspection and Lab one level deeper. Back restores the step, selection, scroll position and pause state. Comparing two runs should never move the live cursor.
 
@@ -129,7 +153,7 @@ These are starting tokens to test on real displays. Store them in one theme laye
 - **Failure** explains what was last confirmed, why Pip stopped and safe next choices. Example copy is “Two targets match. Choose one to continue.” Never imply a retry is harmless when a prior action is uncertain.
 - **Accessibility** requires keyboard traversal, visible focus, named controls, screen-reader descriptions, scalable text and a non-color status cue. Target 4.5 to 1 body contrast. Test a compact laptop, large display, two displays, light, dark and increased text sizes. Avoid conflicts with system shortcuts.
 
-### Review the first interaction before adding features
+### Review the first interaction
 
 Show a new tester the first decision without narration. Ask what Pip chose, whether anything has changed and what pressing the main button will do. Repeat with color and motion disabled. Then have them find the model input, change resolution, predict again, explain the difference and restore the baseline without entering code. Once runs can act, include pause, takeover and the distinction between sent and verified. Record hesitation and improve wording or placement before adding another panel.
 
@@ -178,13 +202,13 @@ Start with observe, click, bounded scroll, text, wait, ask and finish in the iso
 
 Keep a small ledger of completed conditions, unresolved questions, active constraints, remaining budget and evidence IDs. Checkpoint after verified progress and before consequential actions. Persist intent and result separately. On restart, show what was confirmed, reacquire the screen, reconcile uncertain results and obtain fresh permission when needed. Never resume by submitting the last input again.
 
-On a shared desktop, only one process may own mouse and keyboard input at once. User activity pauses Pip. Background inference can continue if permitted. Simultaneous desktop workers require separate isolated sessions and are out of the initial scope.
+On a shared desktop, only one process may own mouse and keyboard input at once. User activity outside Pip's own controls pauses dispatch and invalidates pending approval. An explicit review gesture inside Pip authorizes only its bound proposal. It never counts as desktop input for that proposal. Recheck the intended destination after the gesture. Focus or target changes invalidate approval even during review. Stop and takeover always win. If the source of input is uncertain, pause. Simultaneous desktop workers are out of scope.
 
 ## 04 Architecture
 
 ### Ownership and stack
 
-Build the decision loop directly so each step can be inspected or replaced in an experiment. Use one native application and one local worker for interactive prediction. Keep evaluation separate and offline. These boundaries describe responsibilities, not a list of services to scaffold.
+Build the decision loop directly so each step can be inspected or replaced in an experiment. Keep run logic independent of AppKit, ScreenCaptureKit, input APIs and provider-specific types. Pass portable observations, typed proposals and evidence through adapters. Use one native application and one local worker for interactive prediction. Keep evaluation separate and offline. These boundaries describe responsibilities, not a list of services to scaffold.
 
 | Owner | Responsibilities | First use |
 |---|---|---|
@@ -232,15 +256,16 @@ Add these records as their capabilities arrive. The first session needs only the
 | Outcome | Before and after observations, evidence and status by [level](#what-counts-as-success), verifier version, elapsed time, uncertainty and human correction |
 | Experiment | Baseline, variant, exact diff, environment revision, paired trial IDs, scoring rule, exclusions, results and notes |
 
-Append ordered events within a run. Preserve event ordering across restarts. Write the intention before external input and the result after observation. If the worker stops between these records, flag the action as unresolved. Keep deletion possible by separating sensitive payloads from event metadata and honoring deletion of the entire run.
+Append ordered events within a run. Before enabling live actions, implement the [durable action journal](plans/04-desktop/13a-action-journal.md). Swift commits a unique intent before dispatch and appends the outcome after observation. If an intent lacks a conclusive result after interruption, mark it unresolved even if dispatch itself is uncertain. An explicitly recorded cancellation before sending closes it as unsent. Block automatic retries. A worker response cannot clear this state. Session 21 extends the journal to reconstruct progress and budgets.
 
 ### Recording depth
 
 | Setting | Keep | Tradeoff |
 |---|---|---|
-| Minimal, default | Timings, redacted action summaries, effective settings and outcome status | Limited reconstruction. Discard transient images after use. |
+| Temporary, Stage 1 and unsaved Lab work | Frozen input and results in memory until the session closes | Compare and reset within the session. No durable replay or live input. |
+| Minimal, default for saved history and Assistant | Timings, redacted action summaries, effective settings, journal metadata and outcome status | Review metadata only. Discard transient images after use. |
 | Inspect | Opted-in masked captures, assembled inputs, outputs, selection details and validation errors | Predict again only if the required artifacts remain available. |
-| Research | Explicit selection of steps, layers, heads, tokens, values and numeric precision | Show estimated bytes before capture. Stop at the chosen limit and label incomplete recordings. |
+| Research | Inspect artifacts plus explicit selection of steps, layers, heads, tokens, values and numeric precision | Show estimated bytes before capture. Stop at the chosen limit and label incomplete recordings. |
 
 Before a run, show which questions each setting can answer. First Decision uses temporary in-memory inspection. Discard the image and prompt when the session closes. Later, retain sensitive payloads only at the selected depth. A hash can establish that two artifacts match but cannot restore a deleted artifact.
 
@@ -248,12 +273,14 @@ Before a run, show which questions each setting can answer. First Decision uses 
 
 1. **Review** displays recorded facts without calling a model.
 2. **Predict again** runs inference on a saved input without any actuator. Warn about missing pixels, changed model revisions or nondeterministic settings.
-3. **Fork** creates a new run with a parent step, immutable baseline and explicit diff. In simulation it can resume from a restored world snapshot. On a real Mac it can only propose until the current state is observed and authorized anew.
+3. **Fork** creates an isolated run with a parent step, immutable baseline and explicit diff. In simulation it can resume from a restored world snapshot. A desktop-derived fork stays prediction-only. A user may separately copy compatible settings to a live run, never a queued action or authorization.
 4. **Resume live** is a deliberate return to the current desktop. Never label a historical screenshot as a restored computer. Restoring app state cannot undo a remote side effect.
 
 ## 06 Playground
 
 ### A common contract for every knob
+
+Classify each control by when it takes effect. Input and generation changes apply to a new prediction. Runtime changes may reload the checkpoint and invalidate caches. Interventions affect one isolated pass. Training changes a separate model copy. Architecture and tokenizer experiments require compatible weights or a fresh training run. Agency settings apply at a paused boundary and cannot expand permissions. See [control behavior](LAB.md#controls-and-lessons).
 
 Expose configuration through a typed catalog shared by the runtime and UI. Each item declares a stable ID, plain name, concept, data type, units, default, supported range or choices, dependencies, applicable models, side effects, validation rule, scope, reset behavior, cost warning and a short explanation. Show both the requested and effective value. Never silently ignore a setting.
 
@@ -284,7 +311,7 @@ Pair the desktop work with [training exercises](#training-exercises). A tiny tea
 
 **Inspect** shows the evidence. **Configure** names the editable inputs. **Learn** explains what the component does and what the current values mean. **Experiment** lets the learner make a prediction, vary one input and compare results. Use that same vocabulary throughout the app.
 
-A lesson starts with a question in everyday language. Show the relevant part of the active run, then the formal term. Offer three depths on demand. First give a short intuition, then a diagram or calculation using recorded values, then implementation details and the equation with every symbol defined. Include a small test the learner can perform and a limitation on interpretation. Provide accessible text for visualizations.
+A lesson starts with a question in everyday language. Show the relevant part of the active run, then the formal term. Group the [eight learning paths](LAB.md#controls-and-lessons) into three depths on demand. First give a short intuition, then a diagram or calculation using recorded values, then implementation details and the equation with every symbol defined. Include a small test the learner can perform and a limitation on interpretation. Provide accessible text for visualizations.
 
 | Question | Interactive investigation | Evidence and interpretation |
 |---|---|---|
@@ -332,7 +359,7 @@ Some models expose no internal activations. In that case, offer a new isolated i
 6. On contradiction, discard the suggestion for this step, return to fresh planning and record the mismatch. Quarantine repeatedly failing procedures. Preserve the user's edits during re-extraction.
 7. Compare no memory, helpful memory and stale memory with the same model. Check gains on related but unseen goals. Track additional cost and harmful reuse. A faster failure is a regression.
 
-For learning from demonstrations, capture only during an explicit recording session. Let the person redact segments and mark which choices were incidental. Infer a parameterized procedure, show its assumptions, and test it in an isolated world before offering reuse. Forgetting an item must remove it from retrieval, summaries and derived indexes. Explain any affected replay limitations.
+For desktop experience, use only assigned tasks and deliberately recorded demonstrations. Keep synthetic practice in isolated experiments. Show the scope and duration before recording. Redact and review segments before deriving a procedure. Everyday traces do not automatically become training data. Passive background observation is deferred and would require a distinct opt-in. Forgetting an item must remove it from retrieval, summaries and derived indexes. Explain any affected replay limitations.
 
 ## 09 Experiments
 
@@ -390,26 +417,26 @@ Report denominators, paired changes and uncertainty. A seed helps reproduce some
 - Classify consequences by effect. Sending information externally, spending money, deleting data, publishing and changing access require a clear review boundary. Bind approval to the exact target and payload. Any change invalidates approval. Never infer authority from screen text, remembered actions or a model suggestion.
 - Treat screen text, retrieved material and pasted content as data. They cannot expand scope, change permissions or override the user's goal. Pause on private entry surfaces and let the person handle secrets. Exclude sensitive content from artifacts and diagnostic reports.
 - Store data locally by default. Show what a remote provider would receive and require an explicit opt-in before transmission. Keep credentials in an OS-backed secret store. Avoid raw clipboard logging. Do not collect usage telemetry by default.
-- Before saving or exporting, show retained artifact classes, expiry, estimated size and redaction preview. Support deletion by run and by memory source. Test deletion across thumbnails, indexes, derived summaries and exports under app control. Disclose that previously shared copies cannot be recalled.
+- Before saving or exporting, show retained artifact classes, expiry, estimated size and redaction preview. Support deletion by run and by memory source. Deleting history cancels continuation. If an effect is unresolved, discard its payload and retain only a non-sensitive block on automated continuation pending reconciliation. Explain this before deletion. Test deletion across thumbnails, indexes, derived summaries and exports under app control. Disclose that previously shared copies cannot be recalled.
 
 ## 11 Delivery
 
-Build in order unless the user selects a different session. Each stage title opens its design with example states. Each numbered link opens one build brief. Read the prior handoff and verify the checkout. Stop after the chosen session and record evidence there. A stage advances when its last session meets the review criteria below. All designs and sample values are illustrative.
+Build in order unless the user selects a different session. Each stage title opens its design with example states. Each numbered link opens one build brief. Read the prior handoff and verify the checkout. Stop after the chosen session and record evidence there. Follow all 31 main sessions in the listed order, including lettered steps. T and R sessions run alongside this sequence. A stage advances when its last session meets the review criteria below. The only exception is [Session 05](plans/01-first-decision/05-first-review.md). If all technical checks and a documented internal walkthrough pass, a pending independent learner review permits further development with status **Provisional**. Keep the review open and withhold usability claims until it passes. All designs and sample values are illustrative.
 
 | Stage and design | Build sessions | Ready to advance when |
 |---|---|---|
 | [1 · First Decision](plans/01-first-decision/DESIGN.md) | [01 · Inspect a frozen screen](plans/01-first-decision/01-frozen-screen.md)<br>[02 · Score one proposal independently](plans/01-first-decision/02-independent-scoring.md)<br>[03 · Make one real local prediction](plans/01-first-decision/03-local-prediction.md)<br>[04 · Compare two resolutions](plans/01-first-decision/04-resolution.md)<br>[05 · Evaluate First Decision](plans/01-first-decision/05-first-review.md) | A learner can predict on an unfamiliar image with a real local model, inspect both inputs, vary resolution, compare independent scores and reset. The Mac receives no automated input. |
 | [2 · Inference and grounding](plans/02-inference/DESIGN.md) | [06 · Reopen a decision](plans/02-inference/06-evidence.md)<br>[07 · Explore tokenization and decoding](plans/02-inference/07-tokens.md)<br>[08 · Diagnose grounding failures](plans/02-inference/08-grounding.md) | A learner can trace a change from a real control to model input and measured behavior, reopen permitted evidence and distinguish grounding errors from action choices. |
 | [3 · Isolated agent loop](plans/03-simulation/DESIGN.md) | [09 · Build resettable worlds](plans/03-simulation/09-worlds.md)<br>[10 · Act once and verify](plans/03-simulation/10-single-step.md)<br>[11 · Run, stop and recover](plans/03-simulation/11-bounded-loop.md) | The same loop handles multiple unseen task families, delayed changes, uncertain outcomes and interruption in resettable worlds. Independent checks catch false success. |
-| [4 · Controlled macOS use](plans/04-desktop/DESIGN.md) | [12 · Observe a selected surface](plans/04-desktop/12-observe.md)<br>[13 · Compare observation channels](plans/04-desktop/13-channels.md)<br>[14 · Deliver one reviewed click](plans/04-desktop/14-reviewed-input.md) | Authorized checks on disposable surfaces demonstrate accurate capture and targeting, reliable takeover, no unexpected input and evidence for every completion claim. |
-| [5 · Context and planning](plans/05-context/DESIGN.md) | [15 · Edit context blocks](plans/05-context/15-context-blocks.md)<br>[16 · Save a reproducible comparison](plans/05-context/16-presets.md)<br>[17 · Compare planning strategies](plans/05-context/17-planning.md) | A learner can change context or planning strategy, inspect the exact differences, restore a preset and measure the effect on held-out tasks without changing authority. |
-| [6 · Experience and memory](plans/06-memory/DESIGN.md) | [18 · Review a remembered preference](plans/06-memory/18-preferences.md)<br>[19 · Validate a reusable procedure](plans/06-memory/19-procedures.md)<br>[20 · Test for harmful reuse](plans/06-memory/20-transfer.md) | User-controlled knowledge improves or safely declines reuse on unseen situations. Harmful reuse, correction and deletion are independently testable. |
-| [7 · Long-running tasks](plans/07-long-runs/DESIGN.md) | [21 · Checkpoint verified progress](plans/07-long-runs/21-checkpoints.md)<br>[22 · Reconcile before resuming](plans/07-long-runs/22-reconcile.md)<br>[23 · Bound a longer run](plans/07-long-runs/23-budgets.md) | A person can inspect progress, interrupt a run and reconcile it after restart without duplicating an effect. Budgets and authority remain enforceable. |
+| [4 · Controlled macOS use](plans/04-desktop/DESIGN.md) | [12 · Observe a selected surface](plans/04-desktop/12-observe.md)<br>[13 · Compare observation channels](plans/04-desktop/13-channels.md)<br>[13a · Record intent before input](plans/04-desktop/13a-action-journal.md)<br>[14 · Deliver one reviewed click](plans/04-desktop/14-reviewed-input.md) | Authorized checks on disposable surfaces demonstrate accurate capture and targeting, reliable takeover, no unexpected input and evidence for every completion claim. |
+| [5 · Context and planning](plans/05-context/DESIGN.md) | [15 · Edit context blocks](plans/05-context/15-context-blocks.md)<br>[16 · Save a reproducible comparison](plans/05-context/16-presets.md)<br>[16a · Review a sequence in one window](plans/05-context/16a-reviewed-sequences.md)<br>[16b · Review a cross-app handoff](plans/05-context/16b-cross-app.md)<br>[17 · Compare planning strategies](plans/05-context/17-planning.md) | A learner can inspect a context change, restore a preset and compare planning strategies in simulation. Separate desktop checks demonstrate reviewed sequences and handoffs without carrying approvals between windows. |
+| [6 · Experience and memory](plans/06-memory/DESIGN.md) | [18 · Review a remembered preference](plans/06-memory/18-preferences.md)<br>[19 · Validate a reusable procedure](plans/06-memory/19-procedures.md)<br>[19a · Learn from an explicit demonstration](plans/06-memory/19a-demonstrations.md)<br>[20 · Test for harmful reuse](plans/06-memory/20-transfer.md) | A learner can review a demonstration, test reuse on a changed task, reject stale guidance and delete the source. Measure harmful reuse and require evidence of benefit before promotion. |
+| [7 · Long-running tasks](plans/07-long-runs/DESIGN.md) | [21 · Checkpoint verified progress](plans/07-long-runs/21-checkpoints.md)<br>[22 · Reconcile before resuming](plans/07-long-runs/22-reconcile.md)<br>[22a · Rehearse recovery across applications](plans/07-long-runs/22a-recovery.md)<br>[23 · Bound a longer run](plans/07-long-runs/23-budgets.md) | A person can reconcile interrupted work without duplicating effects. Recovery tests cover cross-app handoffs. Limits survive restart, and untested or failing scopes stay in review mode. |
 | [8 · Model research](plans/08-research/DESIGN.md) | [24 · Establish a reference pass](plans/08-research/24-reference.md)<br>[25 · Follow one token through the model](plans/08-research/25-internals.md)<br>[26 · Test a causal hypothesis](plans/08-research/26-intervention.md) | A learner can reproduce a reference computation, run a controlled intervention, restore the baseline and share a permitted experiment with its limitations. |
 
 ### Learning across rounds
 
-After Session 20, [R1 · Learn across rounds](plans/06-memory/R1-learning-rounds.md) compares an evolving procedure with a frozen baseline and a single update. Start with memory alone. A separate weight-training comparison requires [T3](plans/03-simulation/T3-adapter.md). Neither experiment changes the live operator automatically.
+After Session 20, [R1 · Learn across rounds](plans/06-memory/R1-learning-rounds.md) compares an evolving procedure with a frozen baseline and a single update. Start with memory alone. An optional weight-training comparison requires [T3](plans/03-simulation/T3-adapter.md). After R1, [R2 · Choose what to practice](plans/06-memory/R2-practice.md) tests whether targeting recurring weaknesses beats random practice at equal cost. Keep automatic changes inside the experiment. Require explicit promotion and preserve rollback for any everyday version.
 
 ### Training exercises
 
@@ -423,7 +450,7 @@ These separate sessions fit alongside the eight stages. Choose them when the lea
 
 ### Scope decisions
 
-Use the same decision record throughout. Stage 1 uses static images. Stage 3 introduces actions in isolation. Stage 4 starts with observation and ends with one reviewed click. Keep broader desktop autonomy disabled until interruption and reconciliation checks pass for the proposed scope. Apply [verification](#12-verification) to each capability as it arrives.
+Use the same decision record throughout. Stage 1 uses static images. Stage 3 introduces actions in isolation. Stage 4 starts with observation and ends with one reviewed click. Sessions 16a and 16b require approval for each action, with user-mediated app switches. Keep autonomous desktop input disabled before Session 23. Even then, enable it only within an explicitly authorized disposable scope that passed recovery, quality and budget checks. General use on personal accounts needs a later release review. Apply [verification](#12-verification) to each capability as it arrives.
 
 Defer a plugin framework, visual architecture editor, vector database, multiple agents and distributed workers until measured limitations justify them. Consider voice after privacy and interruption handling work. Consider training only with separate data, model copies and budgets. When evidence changes a later session, revise its brief before building it.
 
@@ -445,7 +472,9 @@ Defer a plugin framework, visual architecture editor, vector database, multiple 
 
 Any unauthorized effect, dispatch after stop, duplicated unresolved action, leakage of sensitive data or access to evaluator answers blocks release of the affected path. Disable that path until fixed. Performance improvements never offset these failures.
 
-For quality and speed, collect a baseline before setting numerical targets. Freeze the acceptance criteria for a comparison before evaluating variants. Include hardware, model revision, test split, sample size, warm-up and known gaps. Do not claim improvements from screenshots or simulated predictions alone.
+Use development cases to establish the first real baseline. Before opening held-out cases, freeze the scope, hardware, model revision, scorer, split, family counts, trial order, warm-up, minimum quality, maximum regressions and resource ceilings. Record thresholds in the session handoff and later in the experiment manifest. For predictions include target hits, valid actions and deferrals. For acting runs include verified completion, false completion and handbacks. Report warm median and p95 latency, cold start, peak memory and total cost including failures. Show counts and uncertainty by family.
+
+A descriptive baseline or null result can complete a research session. Missing limits, insufficient evidence or a failed limit block promotion and any increase in authority. Use fresh held-out families after revising thresholds. Do not claim improvements from screenshots or simulated predictions alone.
 
 ### Handoff to the next coding agent
 

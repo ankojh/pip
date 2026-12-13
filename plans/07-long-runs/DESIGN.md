@@ -34,8 +34,13 @@ Resuming safely means finding out what already happened before deciding what to 
 
 *The photo library is an invented example. Its labels, dates and results belong in design and test fixtures only. The operator must work without prior knowledge of this task.*
 
+### Recovery across windows
+
+At an interrupted handoff show the previous destination beside the current one, the last verified change and remaining limits. Offer **Resume review** only after reconciliation. When evidence is incomplete, explain what the person needs to check.
+
 ## Build sessions
 
 - [21 · Checkpoint verified progress](./21-checkpoints.md)
 - [22 · Reconcile before resuming](./22-reconcile.md)
+- [22a · Rehearse recovery across applications](./22a-recovery.md)
 - [23 · Bound a longer run](./23-budgets.md)

@@ -25,4 +25,4 @@ Use disposable worlds. Keep the model, permissions, evaluator and total trial bu
 
 ## Handoff
 
-Record the version comparison and how the learner distinguished iterative improvement from extra practice. Leave adoption pending a separate choice. Return to [Session 21](../07-long-runs/21-checkpoints.md) when ready.
+Record the version comparison and how the learner distinguished iterative improvement from extra practice. Leave adoption pending a separate choice. Continue the learning track with [R2 · Choose what to practice](R2-practice.md). Return to [Session 21](../07-long-runs/21-checkpoints.md) when ready.

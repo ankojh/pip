@@ -21,4 +21,4 @@ Offer fresh observation, reconciliation, takeover and stop. Require fresh author
 
 Report recovery outcomes and block any path with duplicated or unauthorized effects.
 
-Next session · [23 · Bound a longer run](../../plans/07-long-runs/23-budgets.md)
+Next session · [22a · Rehearse recovery across applications](../../plans/07-long-runs/22a-recovery.md)

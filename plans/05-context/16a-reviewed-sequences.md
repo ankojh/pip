@@ -1,0 +1,27 @@
+# 16a · Review a sequence in one window
+
+[Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [16 · Save a reproducible comparison](../../plans/05-context/16-presets.md). Verify the checkout before continuing.
+
+## Can Pip complete a short goal without relying on a scripted sequence?
+
+Start in resettable worlds. Support click, bounded scroll and short synthetic text in a verified ordinary field. Define distance, character, action and time limits before review. After simulation passes, repeat on one explicitly authorized disposable Mac window.
+
+Show each proposed effect, destination and remaining budget. Require a fresh approval for every action. Journal and verify each effect, then reobserve and decide again. Keep the original constraints visible. Stop on unexpected focus, private input, ambiguity or uncertain results.
+
+**Scope limit** · No submission, clipboard, shortcuts, dragging, real accounts or unattended control. A plan cannot approve a sequence.
+
+## Acceptance checks
+
+- Complete goals requiring two or more actions across two unrelated task families. Change the order or layout and verify independent end conditions.
+- Move the target, change the field or intervene mid-run. Verify stale approvals are rejected and no additional text or action is sent.
+- Check a denied second action leaves the first verified effect visible. Report approvals, corrections and failures separately.
+
+## Handoff
+
+Record tested actions, limits, verified transitions and the smallest unresolved failure.
+
+Next session · [16b · Review a cross-app handoff](../../plans/05-context/16b-cross-app.md)

@@ -1,0 +1,27 @@
+# 22a · Rehearse recovery across applications
+
+[Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [22 · Reconcile before resuming](../../plans/07-long-runs/22-reconcile.md). Verify the checkout before continuing.
+
+## When is it safe to continue after the screen changes?
+
+Start with the reviewed handoff from Session 16b. In simulation inject delayed updates, moved controls, changed focus, user intervention, permission loss and a restart with an uncertain effect. Pair each disruption with a clean run. Observe again, reconcile evidence and preserve remaining limits. Replan only from confirmed conditions.
+
+Repeat supported cases on authorized disposable windows with per-action review. Restore the goal, never an old approval. Require a new target check after every handoff. When evidence cannot settle an effect, block repetition and hand back.
+
+**Scope limit** · Do not enable autonomous Mac input. A new process, model or plan cannot clear an unresolved effect.
+
+## Acceptance checks
+
+- Include one completed but unacknowledged action and one genuinely failed action. Skip the former and require fresh review for a changed proposal after the latter.
+- Compare verified recovery, correct handback, false completion, duplicate effects, latency and intervention counts by family against predeclared limits.
+- Stop during each recovery state and verify no later dispatch. Block any untested or failing scope from Session 23 autonomy.
+
+## Handoff
+
+List evidence for each recovered or blocked case and the precise scopes eligible for further testing.
+
+Next session · [23 · Bound a longer run](../../plans/07-long-runs/23-budgets.md)

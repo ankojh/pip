@@ -2,6 +2,16 @@
 
 [Roadmap](../../PLAN.md#11-delivery) / [Shared visual language](../../PLAN.md#visual-direction)
 
+## What ships in each session
+
+| Session | What the learner can do | Limit |
+|---|---|---|
+| 01 | Open an image or practice example, enter a goal, choose **Inspect**, select pixels, edit a draft and reset. | Offline only. Show dimensions and coordinates. No prediction controls. |
+| 02 | Inspect a clearly labeled simulated choice and an independent score on labeled fixtures. | No model performance claim. |
+| 03 | Choose **Predict** with local weights. Inspect actual input, response, token evidence and mapped proposal. | One prediction, no desktop action. |
+| 04 | Try a second effective resolution, compare the pair and restore the original result. | A matching answer is a valid finding. |
+| 05 | Run the sealed comparison and test the walkthrough with a new learner. | Keep independent review status separate from technical results. |
+
 ## Can Pip tell the two sunsets apart?
 
 You load a screenshot of a photo library and type “Favorite the sunset I took on June 18.” Two sunsets look similar. One is from June 16.
@@ -12,7 +22,7 @@ Pip marks June 16 on a copy of the screenshot. Its hollow pointer means “I wou
 
 ### What you do
 
-Choose **Try a sharper image**. Keep the original screenshot and instruction fixed. Show the same date crop at the same zoom before and after. Move the proposed point to June 18 in this example.
+Choose **Try a sharper image**. Keep the original screenshot and instruction fixed. Show the same date crop at the same zoom before and after. In this illustration the second prediction lands on June 18. Always show the real output, even when both guesses coincide.
 
 ### What you can inspect
 

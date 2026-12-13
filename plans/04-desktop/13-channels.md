@@ -21,4 +21,4 @@ Collect matched, authorized snapshots of pixels and available Accessibility data
 
 Document where each channel helped or failed and which conditions have comparable coverage.
 
-Next session · [14 · Deliver one reviewed click](../../plans/04-desktop/14-reviewed-input.md)
+Next session · [13a · Record intent before input](../../plans/04-desktop/13a-action-journal.md)

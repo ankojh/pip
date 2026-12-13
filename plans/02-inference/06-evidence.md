@@ -4,7 +4,7 @@
 
 **Status** · Planned
 
-Read the handoff from [05 · Evaluate First Decision](../../plans/01-first-decision/05-first-review.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
+Read the handoff from [05 · Evaluate First Decision](../../plans/01-first-decision/05-first-review.md). Confirm Session 05 is Complete or meets the documented Provisional criteria. Carry any pending independent learner review forward. Verify the checkout before continuing.
 
 ## What can be reconstructed from a saved run?
 

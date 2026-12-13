@@ -5,7 +5,7 @@
 ## Start a change
 
 1. Check the working tree, applicable instructions and existing tests. Preserve unrelated edits. For planning-only requests, edit documentation only.
-2. For implementation, choose the requested session in [delivery](./PLAN.md#11-delivery) or resume the earliest unfinished one. Read its stage design, build brief and previous handoff. Start with [Session 01](./plans/01-first-decision/01-frozen-screen.md) on a documentation-only checkout. Treat sample screens and measurements as illustrations. Never hard-code them into Pip.
+2. For implementation, choose the requested session in [delivery](./PLAN.md#11-delivery) or resume the earliest unfinished one. Follow the linked order including lettered steps such as 13a. T and R sessions are separate learning tracks. Read the stage design, build brief, relevant [Lab specifications](./LAB.md) and previous handoff. Start with [Session 01](./plans/01-first-decision/01-frozen-screen.md) on a documentation-only checkout. Treat sample screens and measurements as illustrations. Never hard-code them into Pip.
 3. State the user outcome, the concept someone can explore, the evidence they can inspect, and how success will be tested. Identify an independent evaluation condition before tuning.
 4. Read [experience](./PLAN.md#02-experience), [boundaries](./PLAN.md#10-boundaries) and the relevant technical sections. For a new control, use the [playground contract](./PLAN.md#06-playground). For data format changes, review [evidence](./PLAN.md#05-evidence).
 5. Use the project's actual build and test tools. At the documentation-only stage there is no prescribed executable command. When adding the first runnable component, document reproducible setup, test and launch commands here and verify them in a clean environment.
@@ -24,6 +24,6 @@
 
 ## Finish a change
 
-Apply the relevant [verification checks](./PLAN.md#12-verification). For build work, update the session status from Planned to In progress, Blocked or Complete. Append a short handoff with changed files, commands actually run, results, outstanding checks and the next dependency. Keep private inputs out. Resume partial work in the same file. Mark Complete only after its checks pass, including any stage review. Distinguish automatic checks, manual review and untested claims. A mock cannot establish real model performance.
+Apply the relevant [verification checks](./PLAN.md#12-verification). For build work, update the session status from Planned to In progress, Blocked or Complete. Append a short handoff with changed files, commands actually run, results, outstanding checks and the next dependency. Keep private inputs out. Resume partial work in the same file. Mark Complete only after its checks pass, including any stage review. Session 05 alone may be Provisional under the [delivery rule](./PLAN.md#11-delivery). Continue with 06 in that case and keep the independent review outstanding. Distinguish automatic checks, manual review and untested claims. A mock cannot establish real model performance.
 
 Keep the plan and these links current when an interface, constraint or decision changes. Record important tradeoffs where the affected requirement lives. Do not copy the whole plan into this file or create a second roadmap. Commit or publish only within the scope of the current request.

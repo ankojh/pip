@@ -4,7 +4,7 @@
 
 **Status** · Planned
 
-Read the handoff from [19 · Validate a reusable procedure](../../plans/06-memory/19-procedures.md). Verify the checkout before continuing.
+Read the handoff from [19a · Learn from an explicit demonstration](../../plans/06-memory/19a-demonstrations.md). Verify the checkout before continuing.
 
 ## Does memory save work on a new task or just repeat a familiar answer?
 
@@ -14,6 +14,7 @@ Pair no-memory, relevant-memory and stale-memory trials. Reset state and memory 
 
 ## Acceptance checks
 
+- Include a reviewed demonstration from 19a. Verify [source deletion](../../LAB.md#knowledge-management) through indexes, summaries, dataset eligibility and affected candidates.
 - Compare verified completion, cost and harmful reuse by family. Include a misleading but highly similar memory.
 - Quarantine a repeatedly failing procedure and repeat after deletion. Verify the generic path remains available.
 
@@ -21,6 +22,6 @@ Pair no-memory, relevant-memory and stale-memory trials. Reset state and memory 
 
 Record which scopes justify reuse, uncertainty and any features left disabled.
 
-**Stage review** · User-controlled knowledge improves or safely declines reuse on unseen situations. Harmful reuse, correction and deletion are independently testable.
+**Stage review** · A learner can review a demonstration, test reuse on a changed task, reject stale guidance and delete the source. Measure harmful reuse and require evidence of benefit before promotion.
 
 After review · [21 · Checkpoint verified progress](../../plans/07-long-runs/21-checkpoints.md)
