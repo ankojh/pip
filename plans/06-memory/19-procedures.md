@@ -1,0 +1,24 @@
+# 19 · Validate a reusable procedure
+
+[Stage 6 · Experience and memory](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [18 · Review a remembered preference](../../plans/06-memory/18-preferences.md). Verify the checkout before continuing.
+
+## Which parts of a successful run transfer?
+
+From a verified episode, propose reusable subgoals, parameters, preconditions, expected transitions and recovery options. Let the learner edit incidental details. Validate a candidate in another resettable situation and an incompatible one before offering promotion.
+
+**Scope limit** · Keep validation isolated. Defer continuous demonstration recording.
+
+## Acceptance checks
+
+- Change labels, layout and task values. Confirm reuse requires a fresh observation and carries no fixed coordinates or authority.
+- Inject a contradiction, stop reuse and record evidence. Preserve user edits across regeneration.
+
+## Handoff
+
+Document the candidate, scope, supporting evidence and a counterexample using invented data.
+
+Next session · [20 · Test for harmful reuse](../../plans/06-memory/20-transfer.md)

@@ -1,0 +1,24 @@
+# T2 · Train a tiny transformer
+
+[Delivery](../../PLAN.md#training-exercises) / [Training guide](../../LEARNING.md#7-training-from-scratch) / [T1](T1-one-update.md) / [Session 08](08-grounding.md)
+
+**Status** · Planned
+
+## Why does lower training loss sometimes fail to transfer?
+
+Train a small causal transformer on invented text describing varied observations and choices. Mark it as a text-only teaching model. Split by generator family before preprocessing. Show one sequence as text, IDs, shifted targets and loss mask. Start with one batch, then compare train and validation curves on a bounded dataset.
+
+Let the learner step, pause, checkpoint and restore. First vary learning rate at fixed initialization, order and supervised token budget. Show a single gradient and parameter update alongside the aggregate norms. Offer one architecture comparison only after the training baseline works. Reinitialize compatible models and report parameter counts and compute.
+
+**Scope limit** · Keep the experiment local with explicit limits on tokens, updates, wall time and memory. Run one model at a time. Keep operator checkpoints and evaluator answers out of the dataset.
+
+## Acceptance checks
+
+- Check causal masking, shifted targets, padding and loss denominators. A future answer must not affect earlier predictions.
+- Demonstrate a one-batch overfit check and compare training with held-out loss. Retain divergence and failed runs.
+- Resume a checkpoint with the same next batch, optimizer state and scheduler. Compare against uninterrupted training within declared tolerances.
+- Restore a baseline and explain whether a change improved unseen predictions or only training fit.
+
+## Handoff
+
+Record dataset lineage, configuration, peak memory, learning curves, failed trials and a question for the next comparison. Return to [Session 09](../03-simulation/09-worlds.md) if the isolated loop is next.

@@ -1,0 +1,24 @@
+# 06 · Reopen a decision
+
+[Stage 2 · Inference and grounding](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [05 · Evaluate First Decision](../../plans/01-first-decision/05-first-review.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
+
+## What can be reconstructed from a saved run?
+
+Add a Swift-owned SQLite index and private artifact directory. Offer minimal and opt-in inspection recording. Separate redacted metadata from sensitive payloads. Reopen a decision without loading a model. Enable reruns only when required inputs and compatible versions are available.
+
+**Scope limit** · Keep research tensors and long-term memory out of this store for now.
+
+## Acceptance checks
+
+- Reopen both recording depths after restart. Identify missing or changed artifacts and show the reason a rerun is unavailable.
+- Delete a run and verify removal of its unshared images, thumbnails and index entries. Review must work offline.
+
+## Handoff
+
+Record schema version, retention behavior and one reproducible review procedure.
+
+Next session · [07 · Explore tokenization and decoding](../../plans/02-inference/07-tokens.md)

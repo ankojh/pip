@@ -1,0 +1,26 @@
+# 14 · Deliver one reviewed click
+
+[Stage 4 · Controlled macOS use](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [13 · Compare observation channels](../../plans/04-desktop/13-channels.md). Verify the checkout before continuing.
+
+## Can a person interrupt the decision before it changes the desktop?
+
+Allow one bounded Core Graphics click on a disposable authorized surface after explicit review. Bind approval to the observation, position, target and action. Recheck focus, scope, transforms and freshness immediately before posting. Afterward verify and pause. Provide an independent stop path.
+
+**Scope limit** · No typing, shortcuts, external effects, live accounts or unattended desktop runs.
+
+## Acceptance checks
+
+- Simulate focus change, shifted target, lock, permission loss and user activity between approval and dispatch. Require a fresh decision. Confirm late responses cannot act.
+- In authorized manual review, inspect one successful click, takeover and a hung worker. Record any untested race and block unsafe paths.
+
+## Handoff
+
+Record the tested surface scope, stop behavior and remaining limitations before expanding input.
+
+**Stage review** · Authorized checks on disposable surfaces demonstrate accurate capture and targeting, reliable takeover, no unexpected input and evidence for every completion claim.
+
+After review · [15 · Edit context blocks](../../plans/05-context/15-context-blocks.md)

@@ -1,0 +1,28 @@
+# 11 · Run, stop and recover
+
+[Stage 3 · Isolated agent loop](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [10 · Act once and verify](../../plans/03-simulation/10-single-step.md). Verify the checkout before continuing.
+
+## When does a second attempt help?
+
+Run the same step repeatedly under time and action budgets. Track verified conditions and repeated states. Reobserve after interruptions. Stop on unresolved effects and surface a useful question on ambiguity. Add a timeline and independent local cancellation.
+
+Use the [agentic AI exercise](../../LEARNING.md#agentic-ai) to pair an ordinary run with one interrupted at the same step. Show the expected transition, new evidence, selected recovery and remaining budget together.
+
+**Scope limit** · Keep execution inside disposable worlds. Do not enable macOS input.
+
+## Acceptance checks
+
+- Inject a hung worker, delayed callback, unexpected layout, exhausted budget and takeover during each active state. Verify zero dispatches after stop and no repeated uncertain effects.
+- Run real-model trials on held-out worlds. Report verified completion, false claims, deferrals, actions, time and repeated states by family.
+
+## Handoff
+
+Summarize the recovery baseline and any failures that block the move to desktop observation.
+
+**Stage review** · The same loop handles multiple unseen task families, delayed changes, uncertain outcomes and interruption in resettable worlds. Independent checks catch false success.
+
+After review · [12 · Observe a selected surface](../../plans/04-desktop/12-observe.md)

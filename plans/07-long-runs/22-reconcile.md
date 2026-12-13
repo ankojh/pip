@@ -1,0 +1,24 @@
+# 22 · Reconcile before resuming
+
+[Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [21 · Checkpoint verified progress](../../plans/07-long-runs/21-checkpoints.md). Verify the checkout before continuing.
+
+## What should Pip do when an effect might already have happened?
+
+Offer fresh observation, reconciliation, takeover and stop. Require fresh authority for a live continuation. Resolve an uncertain operation only with adequate new evidence. Otherwise keep it blocked or hand back. Replan from the last confirmed conditions.
+
+**Scope limit** · Never assume a missing acknowledgement permits retry.
+
+## Acceptance checks
+
+- Inject a crash at every state, a delayed result and a changed destination. Independently count duplicate effects and post-stop actions.
+- Demonstrate recovery when an operation succeeded, failed or remains unknowable. Verify budget accounting survives all three.
+
+## Handoff
+
+Report recovery outcomes and block any path with duplicated or unauthorized effects.
+
+Next session · [23 · Bound a longer run](../../plans/07-long-runs/23-budgets.md)

@@ -1,0 +1,24 @@
+# 21 · Checkpoint verified progress
+
+[Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
+
+**Status** · Planned
+
+Read the handoff from [20 · Test for harmful reuse](../../plans/06-memory/20-transfer.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
+
+## What survives an interruption?
+
+Persist an evidence-linked ledger of confirmed conditions, unresolved questions, remaining budgets and pending intents. Show the last confirmed effect separately from the latest proposal. Save ordered intent and result events across restarts.
+
+**Scope limit** · Start with read-only recovery. Never automatically replay the last action.
+
+## Acceptance checks
+
+- Interrupt a simulated run before dispatch, after dispatch and after verification. Check order and recover the correct ledger each time.
+- Reopen with a deleted artifact and show the gap. A historical snapshot cannot regain live authority.
+
+## Handoff
+
+Record the interruption matrix, persisted fields and unresolved cases.
+
+Next session · [22 · Reconcile before resuming](../../plans/07-long-runs/22-reconcile.md)
