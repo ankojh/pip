@@ -19,6 +19,8 @@ Link one decision to a selected token or patch, embedding, residual stream, norm
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Instruments.swift, Research.swift and worker/research.py expose tokenizer comparisons, head matrices, layer projections, MLP suppression and donor interventions. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify reference tolerances, donor alignment, matched controls and exact restoration.
+
 **2026-12-13 · Research.swift.** Reconstructed a masked attention head. Review accessibility and trace limit behavior. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record a worked example, unavailable activations and actual storage cost.

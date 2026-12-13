@@ -1,0 +1,20 @@
+{"seed":31,"family":"Select two","mode":"direct","success":true,"result":"Verified by state","actions":["click","click","click"],"calls":3,"tokens":1577,"seconds":2.1853,"peakMLXGB":4.0958}
+{"seed":31,"family":"Select two","mode":"plan","success":false,"result":"Repeated unchanged state","actions":["click","click","click"],"calls":3,"tokens":1731,"seconds":2.8502,"peakMLXGB":4.1278}
+{"seed":31,"family":"Find below fold","mode":"plan","success":false,"result":"Asked for help","actions":["click","ask"],"calls":2,"tokens":1128,"seconds":1.8988,"peakMLXGB":4.076}
+{"seed":31,"family":"Find below fold","mode":"direct","success":false,"result":"Asked for help","actions":["click","click","click","click","click","scroll","ask"],"calls":7,"tokens":4070,"seconds":6.2487,"peakMLXGB":4.1436}
+{"seed":31,"family":"Fill a field","mode":"direct","success":true,"result":"Verified by state","actions":["click","type"],"calls":2,"tokens":1058,"seconds":1.4962,"peakMLXGB":4.0946}
+{"seed":31,"family":"Fill a field","mode":"plan","success":true,"result":"Verified by state","actions":["click","type"],"calls":2,"tokens":1140,"seconds":1.7298,"peakMLXGB":4.1201}
+{"seed":31,"family":"Two windows","mode":"plan","success":false,"result":"Incorrect source fact. Transfer blocked.","actions":["handoff"],"calls":1,"tokens":574,"seconds":0.9809,"peakMLXGB":4.0721}
+{"seed":31,"family":"Two windows","mode":"direct","success":true,"result":"Verified by state","actions":["handoff","click","type"],"calls":3,"tokens":1657,"seconds":2.4355,"peakMLXGB":4.1205}
+{"seed":31,"family":"Missing control","mode":"direct","success":false,"result":"Repeated unchanged state","actions":["click","click","click","click","click"],"calls":5,"tokens":2781,"seconds":4.2645,"peakMLXGB":4.1025}
+{"seed":31,"family":"Missing control","mode":"plan","success":true,"result":"Asked for help","actions":["ask"],"calls":1,"tokens":553,"seconds":0.9345,"peakMLXGB":4.0753}
+{"seed":32,"family":"Select two","mode":"plan","success":true,"result":"Verified by state","actions":["click","click"],"calls":2,"tokens":1125,"seconds":1.8023,"peakMLXGB":4.086}
+{"seed":32,"family":"Select two","mode":"direct","success":false,"result":"Budget exhausted","actions":["click","click","click","click","click","click","click","click"],"calls":8,"tokens":4637,"seconds":6.1386,"peakMLXGB":4.1519}
+{"seed":32,"family":"Find below fold","mode":"direct","success":true,"result":"Verified by state","actions":["scroll","click"],"calls":2,"tokens":1046,"seconds":1.6349,"peakMLXGB":4.0615}
+{"seed":32,"family":"Find below fold","mode":"plan","success":true,"result":"Verified by state","actions":["scroll","click"],"calls":2,"tokens":1136,"seconds":1.9861,"peakMLXGB":4.0804}
+{"seed":32,"family":"Fill a field","mode":"plan","success":true,"result":"Verified by state","actions":["click","type"],"calls":2,"tokens":1147,"seconds":1.8075,"peakMLXGB":4.1278}
+{"seed":32,"family":"Fill a field","mode":"direct","success":true,"result":"Verified by state","actions":["click","type"],"calls":2,"tokens":1064,"seconds":1.5721,"peakMLXGB":4.0587}
+{"seed":32,"family":"Two windows","mode":"direct","success":true,"result":"Verified by state","actions":["handoff","click","type"],"calls":3,"tokens":1664,"seconds":2.4862,"peakMLXGB":4.1211}
+{"seed":32,"family":"Two windows","mode":"plan","success":true,"result":"Verified by state","actions":["handoff","click","type"],"calls":3,"tokens":1783,"seconds":2.8284,"peakMLXGB":4.1365}
+{"seed":32,"family":"Missing control","mode":"plan","success":true,"result":"Asked for help","actions":["ask"],"calls":1,"tokens":537,"seconds":0.784,"peakMLXGB":4.0752}
+{"seed":32,"family":"Missing control","mode":"direct","success":true,"result":"Asked for help","actions":["ask"],"calls":1,"tokens":529,"seconds":0.9641,"peakMLXGB":4.016}

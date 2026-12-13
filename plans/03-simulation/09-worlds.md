@@ -19,6 +19,10 @@ Generate several small interactive surfaces with invented content, shuffled layo
 
 ## Handoff
 
+**2026-12-13 · Verification.** Verified synthetic handoffs, scroll limits and duplicate write prevention for eight seeds. See the separate behavioral scores for 20 model trials. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Scenario.swift, AgentLab.swift and AgentView.swift add five synthetic tasks, independent outcomes, bounded stepping and simulation forks. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Exercise new seeds and false completion, handoff failure, cancellation and stale state.
+
 **2026-12-13 · World.swift.** Checked deterministic layouts and alternative paths. Extend beyond selection and handoff. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the reset procedure, supported actions, scorer checks and held-out families.

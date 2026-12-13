@@ -5,12 +5,19 @@ import UniformTypeIdentifiers
 
 struct Report: Codable {
   struct Weight: Codable { let piece: String, id: Int, weight: Double, score: Double? }
+  struct Layer: Codable {
+    let layer: Int, piece: String, probability: Double, residual: Double, mlp: Double, logit: Double
+  }
+  struct Policy: Codable { let method: String, step: Int, accuracy: Double }
+  let lens: [Layer]?, matrix: [[Double]]?, diagnostics: [[Double]]?, trajectory: [Policy]?
   let title: String, lines: [String], attention: [Weight]?, curve: [[Double]]?
 }
 enum Study: String, CaseIterable {
-  case update, train, reference, rounds
+  case tokens, update, train, alignment, reference, rounds
   var title: String {
     switch self {
+    case .tokens: return "Tokens"
+    case .alignment: return "Preferences"
     case .update: return "One update"
     case .train: return "Tiny transformer"
     case .reference: return "Attention"
@@ -19,9 +26,11 @@ enum Study: String, CaseIterable {
   }
   var question: String {
     switch self {
+    case .tokens: return "Can a single space change an embedding?"
+    case .alignment: return "What does an agent learn from preferences and rewards?"
     case .update: return "Can a model learn without changing its answer?"
     case .train: return "Does lower loss transfer to new examples?"
-    case .reference: return "Does this attention head change the winning token?"
+    case .reference: return "Which parts of a transformer change the next token?"
     case .rounds: return "Does targeting failures beat random practice?"
     }
   }
@@ -42,6 +51,13 @@ struct ResearchView: View {
   @State private var head = 3
   @State private var position = -1
   @State private var seed = 17
+  @State private var recipe = Recipe()
+  @State private var donor = "A good way to teach is"
+  @State private var intervention = "head"
+  @State private var beta = 0.5
+  @State private var noise = 0.0
+  @State private var targeted = false
+  @State private var learnWithVision = false
   @State private var result: Report?
   @State private var previous: Report?
   @State private var parameters: [String: Any] = [:]
@@ -49,6 +65,15 @@ struct ResearchView: View {
   var request: [String: Any] {
     var q: [String: Any] = ["op": "research", "experiment": study.rawValue]
     switch study {
+    case .tokens:
+      q["text"] = text
+      q["donor"] = donor
+    case .alignment:
+      q["seed"] = seed
+      q["steps"] = steps
+      q["rate"] = rate
+      q["beta"] = beta
+      q["noise"] = noise
     case .update:
       q["label"] = label
       q["temperature"] = temp
@@ -57,15 +82,24 @@ struct ResearchView: View {
       q["steps"] = steps
       q["width"] = width
       q["rate"] = rate
+      q.merge(recipe.payload) { _, v in v }
       q["adapter"] = adapter
       q["resume"] = resume
       q["save"] = save
     case .reference:
       q["text"] = text
+      q["intervention"] = intervention
+      if intervention == "patch" { q["donor"] = donor }
       q["layer"] = layer
       q["head"] = head
       q["position"] = position
-    case .rounds: q["seed"] = seed
+    case .rounds:
+      q["seed"] = seed
+      if learnWithVision {
+        q["targeted"] = targeted
+        q["experiment"] = "learning"
+        q["model"] = lab.settings.model
+      }
     }
     return q
   }
@@ -84,7 +118,7 @@ struct ResearchView: View {
         earlier = description(parameters)
         parameters = q
         result = report
-        lab.note = "Finished on CPU. No changes to the operator."
+        lab.note = "Experiment finished. No changes to the operator."
       } catch { if lab.ticket == t { lab.note = error.localizedDescription } }
       if lab.ticket == t {
         lab.busy = false
@@ -105,7 +139,9 @@ struct ResearchView: View {
       do {
         let report = try JSONSerialization.jsonObject(with: JSONEncoder().encode(result))
         let data = try JSONSerialization.data(
-          withJSONObject: ["schema": 1, "request": parameters, "report": report],
+          withJSONObject: [
+            "schema": 1, "request": parameters.filter { $0.key != "model" }, "report": report,
+          ],
           options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
       } catch { lab.note = error.localizedDescription }
@@ -155,6 +191,13 @@ struct ResearchView: View {
     }.padding(24).onChange(of: study) { reset() }
   }
   func reset() {
+    learnWithVision = false
+    targeted = false
+    recipe = Recipe()
+    donor = "A good way to teach is"
+    intervention = "head"
+    beta = 0.5
+    noise = 0
     rate = study == .train ? 0.01 : 0.1
     temp = 2
     steps = 50
@@ -174,6 +217,24 @@ struct ResearchView: View {
   }
   @ViewBuilder var settings: some View {
     switch study {
+    case .tokens:
+      Text(
+        "Compare two strings with the local GPT-2 tokenizer. Try punctuation, whitespace, or a different writing system."
+      )
+      TextField("Original", text: $text, axis: .vertical)
+      TextField("Variation", text: $donor, axis: .vertical)
+    case .alignment:
+      Text(
+        "Fit three policies to the same synthetic task. Add noise to labels and see how the policies generalize."
+      )
+      Stepper("Seed \(seed)", value: $seed, in: 0...999)
+      Stepper("Updates \(steps)", value: $steps, in: 1...300, step: 5)
+      Text("Learning rate \(rate,specifier:"%.2f")")
+      Slider(value: $rate, in: 0...1, step: 0.01)
+      Text("Preference scale / KL cost β \(beta,specifier:"%.2f")")
+      Slider(value: $beta, in: 0.05...2, step: 0.05)
+      Text("Label noise \(noise,format:.percent)")
+      Slider(value: $noise, in: 0...0.5, step: 0.05)
     case .update:
       Text(
         "Start with three scores  [2, 1, 0]. Pick a label. Temperature affects sampling. Learning rate changes the weights."
@@ -189,7 +250,7 @@ struct ResearchView: View {
       Slider(value: $rate, in: 0...1, step: 0.01)
     case .train:
       Text(
-        "Train from random weights on invented state and action pairs. Start from seed 77 or resume saved weights and optimizer."
+        "Train from random weights on invented state and action pairs. Choose a seed or resume saved weights and optimizer."
       )
       Stepper("Steps \(steps)", value: $steps, in: 1...300, step: 5)
       Picker("Width", selection: $width) {
@@ -197,14 +258,28 @@ struct ResearchView: View {
       }
       Text("Learning rate \(rate,specifier:"%.3f")")
       Slider(value: $rate, in: 0...0.1, step: 0.001)
+      RecipeControls(recipe: $recipe)
       Toggle("Resume the teaching checkpoint", isOn: $resume)
       Toggle("Replace teaching checkpoint on completion", isOn: $save)
-      Toggle("Try a rank 2 adapter", isOn: $adapter)
+      Toggle("Fit an output adapter", isOn: $adapter)
+      if adapter {
+        Picker("Rank", selection: $recipe.rank) {
+          ForEach([1, 2, 4, 8], id: \.self) { Text("\($0)").tag($0) }
+        }
+      }
     case .reference:
       Text(
-        "GPT-2 · separate teaching checkpoint. Suppress one head, compare its neighbor, then restore both. Use 2–64 tokens."
+        "GPT-2 · separate teaching checkpoint. Compare each intervention to its neighbor and restore both. Use 2–64 tokens."
       )
       TextField("Text", text: $text, axis: .vertical)
+      Picker("Intervention", selection: $intervention) {
+        Text("Suppress head").tag("head")
+        Text("Suppress MLP").tag("mlp")
+        Text("Patch from donor").tag("patch")
+      }
+      if intervention == "patch" {
+        TextField("Donor with same token count", text: $donor, axis: .vertical)
+      }
       Button("Copy current goal") { text = lab.goal }
       Stepper("Layer \(layer)", value: $layer, in: 0...11)
       Stepper("Head \(head)", value: $head, in: 0...11)
@@ -212,13 +287,31 @@ struct ResearchView: View {
         position < 0 ? "Query · last token" : "Query · position \(position)", value: $position,
         in: -1...63)
     case .rounds:
-      Text(
-        "An agent can give up before a result arrives. Learn how long to wait from verified trials. Compare two rounds against a single update from the same budget."
-      )
+      Toggle("Use the local vision model", isOn: $learnWithVision)
+      if learnWithVision {
+        Toggle("Compare targeted and random practice", isOn: $targeted)
+        if targeted {
+          Text(
+            "Group recurring mistakes in six cases. Draw six fresh cases from the weakest category and compare with six random cases. Use one rule update per branch. Validate before final evaluation."
+          )
+        } else {
+          Text(
+            "Let the Decision checkpoint propose a reusable rule after seeing practice outcomes. Keep it only if it improves validation with zero regressions. Compare to one update on a separate final family."
+          )
+        }
+        Text(
+          "Up to 60 calls or 8 minutes. Synthetic inputs only. Your notes, memories and desktop remain outside this experiment."
+        ).font(.caption)
+      } else {
+        Text(
+          "An agent can give up before a result arrives. Learn how long to wait from verified trials. Compare two rounds against a single update from the same budget."
+        )
+      }
       Stepper("Seed \(seed)", value: $seed, in: 0...999)
     }
   }
   @ViewBuilder func report(_ r: Report) -> some View {
+    Instruments(report: r)
     if let curve = r.curve {
       Chart {
         ForEach(curve.indices, id: \.self) { i in

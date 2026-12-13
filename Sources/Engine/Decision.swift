@@ -42,7 +42,28 @@ public struct Action: Codable, Equatable {
   }
 }
 
+public struct Sampling: Codable, Equatable {
+  public var topK = 0, seed = 17
+  public var topP = 1.0, minP = 0.0, penalty = 1.0
+  public var trace = false
+  public init() {}
+  public var valid: Bool {
+    (0...500).contains(topK) && (0...1_000_000).contains(seed) && (0.01...1).contains(topP)
+      && (0...1).contains(minP) && (0.5...2).contains(penalty)
+  }
+  public var payload: [String: Any] {
+    ["topK": topK, "seed": seed, "topP": topP, "minP": minP, "penalty": penalty, "trace": trace]
+  }
+}
+public struct TokenOption: Codable {
+  public let id: Int, piece: String, probability: Double
+}
 public struct RunSettings: Codable, Equatable {
+  public var sampling: Sampling?
+  public var sampler: Sampling {
+    get { sampling ?? Sampling() }
+    set { sampling = newValue }
+  }
   public var edge = 512, limit = 96
   public var temperature = 0.0
   public var notes = ""
@@ -56,6 +77,8 @@ public struct Block: Codable {
   public let text: String, tokens: Int, kept: Bool
 }
 public struct Prediction: Codable {
+  public var trace: [[TokenOption]]?
+  public var tensorShape: [Int]?
   public var memoryIDs: [UUID]?
   public let blocks: [Block]
   public let action: Action?

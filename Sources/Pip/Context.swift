@@ -8,6 +8,7 @@ struct Preset: Codable {
   var temperature: Double
   var planning: Bool
   var structured: Bool?
+  var sampling: Sampling?
   init(_ s: RunSettings) {
     edge = s.edge
     limit = s.limit
@@ -15,11 +16,14 @@ struct Preset: Codable {
     temperature = s.temperature
     planning = s.planning
     structured = s.structured
+    sampling = s.sampling
   }
   func apply(_ s: inout RunSettings) throws {
-    guard schema == 1, [512, 768, 1024].contains(edge), (8...256).contains(limit),
+    guard schema == 1, sampling?.valid != false, [512, 768, 1024].contains(edge),
+      (8...256).contains(limit),
       [512, 1024, 2048, 4096, 8192].contains(budget), (0...1.5).contains(temperature)
     else { throw Failure.message("Unsupported preset") }
+    s.sampling = sampling
     s.edge = edge
     s.limit = limit
     s.budget = budget

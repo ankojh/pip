@@ -22,6 +22,8 @@ Use validation data to select the checkpoint. Compare base, inference-only impro
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Research.swift, Instruments.swift, worker/research.py and worker/alignment.py add architecture, optimization, adapter rank and preference experiments. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check checkpoint continuity and removal of teaching adapters. Operator adaptation still lacks eligible data and a measured feasibility run.
+
 **2026-12-13 · worker/research.py.** Rank-2 adapter tested on teaching model only. Operator adaptation awaits eligible corrections and feasibility tests. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Keep a redacted experiment manifest, comparison, rollback procedure and explicit recommendation to retain or discard the candidate. Continue the main plan with [desktop observation](../04-desktop/12-observe.md) when its prerequisites are met.

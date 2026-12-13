@@ -20,6 +20,10 @@ Allow one bounded Core Graphics click on a disposable authorized surface after e
 
 ## Handoff
 
+**2026-12-13 · Verification.** Added explicit access status and a user-operated button to show the chosen helper. Opened helper A. Focus rejection and unavailable capture, event posting and Accessibility were observed. Mac locked before approved changes. No live effect. Resume with the signed local bundle after unlock and verify both permission panels. [Verification record](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Journal.swift, Rehearsal.swift, RehearsalView.swift and SurfaceApp.swift add redacted receipts and per-effect review of helper clicks, bounded scroll, approved text and manual transfers. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Live verification remains blocked on disposable Mac review. Check lock, field identity, stale approvals, takeover and crash recovery. Keep autonomy disabled.
+
 **2026-12-13 · Rehearsal.swift and PipSurface.** Built disposable review path. No real clicks tested. Requires permissioned focus and interruption review. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the tested surface scope, stop behavior and remaining limitations before expanding input.

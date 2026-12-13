@@ -22,6 +22,8 @@ Use the [agentic AI exercise](../../LEARNING.md#agentic-ai) to pair an ordinary 
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Scenario.swift, AgentLab.swift and AgentView.swift add five synthetic tasks, independent outcomes, bounded stepping and simulation forks. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Exercise new seeds and false completion, handoff failure, cancellation and stale state.
+
 **2026-12-13 · Practice.swift.** Repeated state pauses. Constrained decoding solved three seed 3 examples. More disruption trials needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Summarize the recovery baseline and any failures that block the move to desktop observation.

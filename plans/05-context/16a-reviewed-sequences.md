@@ -22,6 +22,8 @@ Show each proposed effect, destination and remaining budget. Require a fresh app
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Journal.swift, Rehearsal.swift, RehearsalView.swift and SurfaceApp.swift add redacted receipts and per-effect review of helper clicks, bounded scroll, approved text and manual transfers. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Live verification remains blocked on disposable Mac review. Check lock, field identity, stale approvals, takeover and crash recovery. Keep autonomy disabled.
+
 **2026-12-13 · Handoff.swift.** Simulated scroll, focus and typing exercised. Real disposable sequences await Stage 4. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record tested actions, limits, verified transitions and the smallest unresolved failure.

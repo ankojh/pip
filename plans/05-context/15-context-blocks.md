@@ -19,6 +19,8 @@ Expose a draft of eligible history blocks, their order, source, trust and token 
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Context.swift, Planner.swift, AgentLab.swift and worker/agent.py add sampling presets, direct and planned proposals, criticism, voting and paired sweeps. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check actual context, cost accounting, cancellation and model changes on paired cases.
+
 **2026-12-13 · Context.swift.** Token overflow omitted a large note. Reordering and template variations need more tests. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record one paired position or truncation experiment with its budget and displaced evidence.

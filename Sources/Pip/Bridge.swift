@@ -55,7 +55,9 @@ final class Bridge: @unchecked Sendable {
         if self.process === p && p.isRunning { p.terminate() }
       }
     }
-    let seconds: Double = (payload["op"] as? String) == "download" ? 1800 : 120
+    let seconds: Double =
+      (payload["op"] as? String) == "download"
+      ? 1800 : ((payload["experiment"] as? String) == "learning" ? 540 : 120)
     DispatchQueue.global().asyncAfter(deadline: .now() + seconds, execute: timeout)
     defer { timeout.cancel() }
     let id = UUID().uuidString

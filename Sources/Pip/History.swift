@@ -7,6 +7,7 @@ struct Saved: Codable, Identifiable {
   var goal: String?
   var png: Data?
   var trials: [Trial]?
+  var assessment: Assessment?
   func uses(_ id: UUID) -> Bool {
     trials?.contains { $0.answer.memoryIDs?.contains(id) == true } == true
   }
@@ -38,6 +39,7 @@ struct History: View {
                 lab.goal = goal
                 lab.inspect()
                 lab.trials = trials
+                lab.assessment = row.assessment ?? Assessment()
                 lab.reset()
                 lab.space = .inspect
               } catch { lab.note = error.localizedDescription }
@@ -80,7 +82,7 @@ struct DecodeControls: View {
       rows.insert(
         Saved(
           summary: line, goal: full ? lab.goal : nil, png: full ? lab.screen.png : nil,
-          trials: full ? lab.trials : nil), at: 0)
+          trials: full ? lab.trials : nil, assessment: full ? lab.assessment : nil), at: 0)
       guard try JSONEncoder().encode(rows).count < 100_000_000 else {
         throw Failure.message("History limit reached. Remove an older recording.")
       }
@@ -123,6 +125,7 @@ struct DecodeControls: View {
           lab.bridge.stop()
         }
       }
+      SamplingControls()
       ModelOptions()
     }.disabled(lab.busy)
     if let a = lab.current?.answer {
@@ -130,11 +133,12 @@ struct DecodeControls: View {
         Button("Minimal · metrics only") { save(false) }
         Button("Inspection · includes private inputs…") { confirm = true }
       }.confirmationDialog(
-        "Keep the original image, goal, settings, paths, model inputs and all outputs on this Mac until deleted?",
+        "Keep the original image, goal, labels, notes, settings, paths, model inputs and all outputs on this Mac until deleted?",
         isPresented: $confirm
       ) {
         Button("Save inspection") { save(true) }
       }
+      TokenLens(answer: a).id(lab.current?.id)
       DisclosureGroup("Output · \(a.outputs.count) tokens · \(a.reason)") {
         Text(
           a.outputs.indices.map { i in

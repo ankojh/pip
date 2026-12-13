@@ -14,11 +14,19 @@ def dispatch(q):
         from vision import procedure
 
         return procedure(q)
+    if q["op"] == "agent":
+        from agent import agent
+
+        return agent(q)
     if q["op"] == "predict":
         from vision import predict
 
         return predict(q)
     if q["op"] == "research":
+        if q.get("experiment") == "learning":
+            from learning import learning
+
+            return learning(q)
         if q.get("experiment") == "rounds":
             from rounds import rounds
 

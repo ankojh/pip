@@ -14,6 +14,7 @@ import SwiftUI
   }
 }
 struct SurfaceView: View {
+  @State private var reference = "Note " + String(Int.random(in: 1000...9999))
   let options = ["Forest", "Orchard", "Harbor", "Mountain", "River", "Lake"].shuffled()
   @State private var active = Set<String>()
   @State private var draft = ""
@@ -21,6 +22,7 @@ struct SurfaceView: View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Field notes").font(.largeTitle.bold())
       Text("Disposable local practice · " + (CommandLine.arguments.dropFirst().first ?? "Example"))
+      Text("Reference · " + reference).font(.headline.monospaced())
       TextField("Draft title", text: $draft).textFieldStyle(.roundedBorder)
       ScrollView {
         ForEach(options, id: \.self) { item in

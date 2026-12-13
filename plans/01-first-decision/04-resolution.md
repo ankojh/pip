@@ -22,6 +22,8 @@ Display the two previews at matching scale. Compare points in original coordinat
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Scoring.swift, Screen.swift and History.swift add independent rectangles, valid deferrals, simulated proposals, paired instructions and saved learning notes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check multiple regions, missing labels and direct versus indirect goals on unseen layouts.
+
 **2026-12-13 · Comparison.swift.** Paired tensors differ and reset restores the original. Check extreme aspect ratios. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the two effective conditions, controlled fields, derived changes and any unavailable metrics.

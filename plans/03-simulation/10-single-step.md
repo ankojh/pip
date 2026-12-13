@@ -19,6 +19,8 @@ Connect the real predictor to one simulated action under Swift control. Record i
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Scenario.swift, AgentLab.swift and AgentView.swift add five synthetic tasks, independent outcomes, bounded stepping and simulation forks. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Exercise new seeds and false completion, handoff failure, cancellation and stale state.
+
 **2026-12-13 · WorldTests.swift.** Simulated actions, delayed observations and false claims tested. Expand verification ladder. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document one disagreement between visible evidence and ground truth, or the cases checked if none occurred.

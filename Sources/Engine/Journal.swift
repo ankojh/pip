@@ -17,9 +17,26 @@ public struct Surface: Equatable {
       y: frame.minY + (point.y + 0.5) * frame.height / pixels.height)
   }
 }
+/// Redacted facts survive a restart. They never identify an actionable PID or carry consent.
+public struct Receipt: Codable {
+  public let session: UUID, kind: String, window: Int, remaining: Int, calls: Int, tokens: Int,
+    expires: Date
+  public init(
+    session: UUID, kind: String, window: Int, remaining: Int, calls: Int, tokens: Int, expires: Date
+  ) {
+    self.session = session
+    self.kind = kind
+    self.window = window
+    self.remaining = remaining
+    self.calls = calls
+    self.tokens = tokens
+    self.expires = expires
+  }
+}
 public struct Intent: Codable, Identifiable {
   public let id: UUID, date: Date
   public var state: State
+  public var receipt: Receipt?
   public enum State: String, Codable { case pending, sent, cancelled, verified, contradicted }
   public var unresolved: Bool { state == .pending || state == .sent }
 }
@@ -27,7 +44,7 @@ public final class Journal {
   private let store: Vault
   public init(_ store: Vault) { self.store = store }
   public func events() throws -> [Intent] { try store.get("intents", as: [Intent].self) ?? [] }
-  public func transition(_ id: UUID, to state: Intent.State) throws {
+  public func transition(_ id: UUID, to state: Intent.State, receipt: Receipt? = nil) throws {
     try store.transaction {
       var log = try events()
       let current = log.last(where: { $0.id == id })
@@ -41,7 +58,7 @@ public final class Journal {
         break
       default: throw Failure.message("Invalid or duplicate intent")
       }
-      log.append(Intent(id: id, date: Date(), state: state))
+      log.append(Intent(id: id, date: Date(), state: state, receipt: current?.receipt ?? receipt))
       try store.put("intents", log)
     }
   }

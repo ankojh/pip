@@ -25,6 +25,10 @@ Start with the same frozen parent for two isolated branches. Set maximum rounds,
 
 ## Handoff
 
+**2026-12-13 · Verification.** The diagnostic run had no recurrent failures, so both arms used the same random selection. The experiment verified fallback and retention. A real targeting advantage remains untested. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Research.swift and worker/learning.py connect the local vision model to isolated synthetic recursion, one-update controls and targeted versus random practice. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify disjoint examples, negative controls, stalled updates and rollback without adopting procedures.
+
 **2026-12-13 · worker/test_rounds.py.** Compared adaptive and random practice on fresh draws. Full experience-derived learning on unfamiliar families remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the matched budgets, version tree, selection evidence, final comparison, rollback check and any untested hypothesis. Return to [Session 21](../07-long-runs/21-checkpoints.md) if it is next.

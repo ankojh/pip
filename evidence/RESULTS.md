@@ -4,7 +4,37 @@
 
 This is a local development build. Work continued in isolated environments across stages as requested. No desktop promotion gate has passed. The app has no path to send input to an arbitrary captured window. General desktop use, automatic cross-app execution and automatic adoption of learned weights remain disabled.
 
-## Reproduction
+## Verification follow-up · 13 December 2026
+
+The current local bundle compiled and passed signature verification. Ran `uv sync --frozen`, `swift build`, `swift test`, `.venv/bin/python -m pytest -q worker`, `env PIP_MODEL_TEST=1 PIP_RENDER=1 PIP_PILOT_SEED=31 swift test --no-parallel`, `./scripts/build-app.sh`, `.venv/bin/python -m compileall -q worker` and `git diff --check`. The full Swift run passed 25 tests, Python passed 23. Tests that exercise a real model check the protocol, counters and safety boundaries. The independent scores below measure behavior.
+
+**Live app.** The older active process initially lacked Agent. After relaunching the new bundle, the first scrolling task produced a proposal with no coordinates or distance. The host rejected it. Updated the grammar to require fields for each action and use explicit scroll direction with a positive distance. Tightened the missing-control scorer to reject deferrals after an attempted action. In the live simulator, the model scrolled to rows 5–8, selected Birch, and the host confirmed state. Inspected the first observation and forked it. The one-step lesson reduced loss from 1.407606 to 1.307354. A 50-step unsaved training run reduced held-out token loss from 3.90689 to 2.78519 with the rank-2 adapter and recovered the original logits on removal. The synthetic reward lesson reported base 14/80, SFT 59/80, DPO 52/80 and REINFORCE 50/80. Checked six workspaces at each of two sizes and appearances. Moved the coordinate display outside the image after it covered a heading in the narrow layout. Verified the corrected Memory render.
+
+**Mac input.** Opened helper A and entered an invented goal. The focus check rejected review. Pip reported screen recording, event posting and Accessibility unavailable. The user approved enabling both Mac permission settings for Pip, but the console locked before Settings became accessible. No permission was changed or live input posted. Successful capture, real reviewed actions, manual transfer, takeover, revocation and crash recovery still need a logged-in Mac. Live model download, removal and forced system pressure were also left untested.
+
+**Paired simulation.** Seed 0 was used during diagnosis. After changes, direct scored 5/5 and planning scored 4/5 there. Additional layouts 31 and 32 used the same five development families, 512 px, greedy constrained decoding, 96-token output cap, disabled retrieval and alternating order. Each trial allowed 8 actions, 18 calls, 48,000 tokens and 180 seconds. Timings below sum worker calls per trial including failures. The pilot performed warmup predictions before pairing. See [all 20 results](agent-pilot.jsonl).
+
+| Mode | Select two | Scroll | Field | Transfer | Missing | Calls | Tokens | Total | Median | Nearest-rank p95 | Peak MLX |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Direct | 1/2 | 1/2 | 2/2 | 2/2 | 1/2 | 36 | 20,083 | 29.43 s | 2.31 s | 6.25 s | 4.15 GB |
+| Plan | 1/2 | 1/2 | 2/2 | 1/2 | 2/2 | 19 | 10,854 | 17.60 s | 1.80 s | 2.85 s | 4.14 GB |
+
+Both scored 7/10. Each won two pairs, with six ties. Both failed a scroll layout. One incorrect transfer was blocked. One missing-control case led to repeated clicks. No observed false finish. The critic and vote abstained on their separate sample. These are small related samples, insufficient to change defaults or allow autonomy.
+
+**Frozen grounding.** Ran `.venv/bin/python worker/fresh.py` and `.venv/bin/python worker/evaluate.py locate choose missing`. The 16-case format pilot scored 8/8 constrained and 6/8 unconstrained. The broader unconstrained pilot at both 512 and 1024 scored 8/8 named targets, 7/8 indirect goals and 0/2 missing targets per size. The different deferral results across families are a reliability concern. These layouts were previously seen.
+
+**Learning.** Ran both `worker/learning.py` conditions on synthetic examples at seed 17. The recursive candidate tied V0 at 6/6 validation, so the selection gate rejected it and stopped recursion. V0 scored 6/6 final versus 5/6 for the single-update control. The targeted run found no recurring diagnostic errors, reused the random cases as designed and retained V0 in both arms. Neither experiment demonstrates improvement. No operator weights or persistent rules changed.
+
+## Implementation follow-up · 13 December 2026
+
+Ran `swift build`, `.venv/bin/python -m compileall -q worker`, `git diff --check` and `./scripts/build-app.sh`. The Swift targets compiled, Python sources compiled and the local app bundle passed the build script’s signature check. The user deferred tests. No new runtime scores, GUI checks, desktop events, model loading or training runs belong to this pass. The results below describe the earlier build only.
+
+- Decision now includes host-side labels, instruction pairs, saved learning notes, sampling controls and optional top-token traces. Check recorded distributions and sampling against actual model output.
+- Agent includes five development worlds, direct, plan, critic and vote modes, paired runs, forks and explicit simulation checkpoints. Check a new layout and seed for each task, including wrong-source transfers, missing controls, cancellation and stale restorations.
+- Observe includes read-only guidance and separate reviewed helper sequences. The new helper code supports clicks, bounded scrolling, approved text and manually mediated switches. Verify permission loss, changed fields, takeover, focus, delayed effects and crash recovery before promotion. No autonomous desktop path is available.
+- Memory now previews cue conflicts and exclusions. Research includes configurable tiny training, synthetic preference learning, GPT-2 interventions and vision-based procedural updates. Check splits, negative controls, deletion and reproducibility. No eligible training set or model-specific adapter feasibility run exists for the desktop checkpoint.
+
+## Earlier build · reproduction
 
 - Ran `uv sync`, `swift build`, `./scripts/build-app.sh` and launched the resulting bundle with `open .build/Pip.app`. Package signature verification passed. Confirmed the running process. The separate live window inspection tool failed to attach.
 - Ran `env PIP_MODEL_TEST=1 PIP_RENDER=1 swift test --no-parallel`. All 20 tests passed with the cached models, including cancellation, real paired predictions, saved evidence, source removal, fixtures, journal failure and simulated recovery. The tests measure limits and collect failed model trials, so a passing suite does not mean the model solved all tasks.

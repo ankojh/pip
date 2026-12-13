@@ -17,6 +17,8 @@ struct DesktopView: View {
   @State private var role = ""
   @State private var structure = ""
   @State private var rehearsal = false
+  @State private var guidance = false
+  @State private var marker: CGPoint?
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       Picker("Desktop", selection: $rehearsal) {
@@ -45,10 +47,16 @@ struct DesktopView: View {
         HStack {
           Toggle("Mask top 15%", isOn: $mask)
           Toggle("Read visible button names and positions", isOn: $ax)
+          Toggle("Guide me", isOn: $guidance).disabled(lab.busy)
           Text(role).foregroundStyle(.secondary)
         }
         if let frozen, let surface {
-          CanvasView(screen: frozen, selection: $selection)
+          HStack {
+            CanvasView(screen: frozen, selection: $selection, target: guidance ? marker : nil)
+            if guidance {
+              GuideView(screen: frozen, capture: { capture(refresh: true) }, target: $marker)
+            }
+          }
           if !structure.isEmpty {
             ChannelComparison(screen: frozen, structure: structure).id(frozen.id)
           }
@@ -59,6 +67,7 @@ struct DesktopView: View {
             }
             Spacer()
             Button("Inspect copy") {
+              lab.stop()
               lab.screen = frozen
               lab.goal = ""
               lab.baseline = nil
@@ -88,6 +97,7 @@ struct DesktopView: View {
       }
   }
   func clear() {
+    marker = nil
     frozen = nil
     surface = nil
     structure = ""
@@ -111,8 +121,10 @@ struct DesktopView: View {
       } catch { lab.note = error.localizedDescription }
     }
   }
-  func capture() {
-    clear()
+  func capture(refresh: Bool = false) {
+    if !refresh { clear() }
+    selection = nil
+    marker = nil
     guard let w = windows.first(where: { $0.windowID == chosen }), let owner = w.owningApplication
     else { return }
     let t = UUID()
@@ -167,6 +179,8 @@ struct DesktopView: View {
           window: w.windowID, frame: w.frame, pixels: shot.size,
           fingerprint: Data(SHA256.hash(data: shot.png)))
         frozen = shot
+        structure = ""
+        role = ""
         captured = Date()
         if wantAX {
           if let buttons = Structure.buttons(pid: owner.processID, frame: w.frame, redact: redact),

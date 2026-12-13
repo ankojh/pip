@@ -87,7 +87,7 @@ def resize(image, edge):
     return image.resize(dims, Image.Resampling.LANCZOS)
 
 
-def predict(q):
+def predict(q, instruction=None, schema=None):
     start = now()
     goal = q["goal"].strip()
     edge = q.get("edge", 768)
@@ -120,7 +120,7 @@ def predict(q):
     if budget not in (512, 1024, 2048, 4096, 8192):
         raise ValueError("Unsupported context budget")
     planning = q.get("planning", False)
-    prompt = RULES
+    prompt = instruction or RULES
     if planning:
         prompt += "\nInclude a short plan of up to three visible subgoals in an extra 'plan' field. Propose only one action."
     prompt += "\nUser goal: " + goal
@@ -180,12 +180,54 @@ def predict(q):
         if image
         else "no pixels"
     )
+    sampling = q.get("sampling", {})
+    seed = sampling.get("seed", 17)
+    top_p = sampling.get("topP", 1)
+    top_k = sampling.get("topK", 0)
+    min_p = sampling.get("minP", 0)
+    penalty = sampling.get("penalty", 1)
+    if not (
+        type(seed) is int
+        and 0 <= seed < 2**32
+        and 0 < top_p <= 1
+        and type(top_k) is int
+        and 0 <= top_k <= 500
+        and 0 <= min_p <= 1
+        and 0.5 <= penalty <= 2
+    ):
+        raise ValueError("Unsupported sampling settings")
+    mx.random.seed(seed)
+    traces = []
+    processors = []
+    if sampling.get("trace", False):
+
+        def inspect(tokens, scores):
+            # Inspect scores after the repetition processor, before grammar or sampling.
+            if len(traces) < 64:
+                row = scores.reshape(-1, scores.shape[-1])[-1].astype(mx.float32)
+                indices = mx.argpartition(-row, kth=5)[:5]
+                probs = mx.softmax(row)[indices]
+                mx.eval(indices, probs)
+                traces.append(
+                    sorted(
+                        [
+                            dict(id=i, piece=tokenizer.decode([i]), probability=p)
+                            for i, p in zip(indices.tolist(), probs.tolist())
+                        ],
+                        key=lambda x: -x["probability"],
+                    )
+                )
+            return scores
+
+        processors.append(inspect)
     if q.get("structured", False):
         from mlx_vlm.structured import build_json_schema_logits_processor
 
-        inputs["logits_processors"] = [
-            build_json_schema_logits_processor(tokenizer, grammar(planning))
-        ]
+        processors.append(
+            build_json_schema_logits_processor(tokenizer, schema or grammar(planning))
+        )
+    if processors:
+        inputs["logits_processors"] = processors
     before = now()
     tokens = []
     raw = ""
@@ -197,6 +239,10 @@ def predict(q):
         **inputs,
         max_tokens=cap,
         temperature=temp,
+        top_p=top_p,
+        top_k=top_k,
+        min_p=min_p,
+        repetition_penalty=penalty if penalty != 1 else None,
         enable_thinking=False,
         skip_special_tokens=True,
     ):
@@ -207,8 +253,10 @@ def predict(q):
     end = now()
     return dict(
         blocks=audit,
+        trace=traces[: len(tokens)],
+        tensorShape=list(inputs["pixel_values"].shape) if image else [],
         raw=raw,
-        action=parse(raw) if item.generation_tokens < cap else None,
+        action=parse(raw) if not instruction and item.generation_tokens < cap else None,
         prompt=formatted,
         inputs=ids,
         outputs=tokens,
@@ -240,14 +288,35 @@ def load_local(path):
         return _loaded[1:]
     files = [
         "config.json",
-        "model.safetensors",
         "tokenizer.json",
         "preprocessor_config.json",
         "tokenizer_config.json",
     ]
+    index = path / "model.safetensors.index.json"
+    if (path / "model.safetensors").is_file():
+        files.insert(1, "model.safetensors")
+    elif index.is_file() and index.stat().st_size < 16_000_000:
+        parts = sorted(set(json.loads(index.read_text())["weight_map"].values()))
+        if not 0 < len(parts) <= 128 or any(
+            Path(p).name != p or not p.endswith(".safetensors") for p in parts
+        ):
+            raise ValueError("Invalid local shard index")
+        files.extend([index.name, *parts])
+    else:
+        raise ValueError("Missing local model or sharded checkpoint index")
     if not all((path / f).is_file() for f in files):
         raise ValueError(
             "Local Qwen checkpoint missing or incomplete. Select its snapshot directory."
+        )
+    if {p.name for p in path.glob("*.safetensors")} != {
+        f for f in files if f.endswith(".safetensors")
+    }:
+        raise ValueError(
+            "Use a checkpoint folder containing only the referenced weight files"
+        )
+    if sum((path / f).stat().st_size for f in files) > 30_000_000_000:
+        raise ValueError(
+            "Checkpoint exceeds the local weight budget. Choose a smaller quantization."
         )
     config = json.loads((path / "config.json").read_text())
     if (

@@ -23,6 +23,10 @@ Append dispatch acknowledgement and observed result separately. An incomplete in
 
 ## Handoff
 
+**2026-12-13 · Verification.** Verified redacted receipts across database reopen, including refusal of a second intent before confirmation. The new journal test used a temporary database. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Journal.swift, Rehearsal.swift, RehearsalView.swift and SurfaceApp.swift add redacted receipts and per-effect review of helper clicks, bounded scroll, approved text and manual transfers. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Live verification remains blocked on disposable Mac review. Check lock, field identity, stale approvals, takeover and crash recovery. Keep autonomy disabled.
+
 **2026-12-13 · Journal.swift.** Reopen, corrupt data, crash gap and duplicate tests pass. Disk exhaustion tests pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document transaction boundaries, blocked states and the crash test matrix for the first live action.

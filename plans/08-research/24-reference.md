@@ -19,6 +19,8 @@ Choose a small instrumentable checkpoint with a PyTorch and Transformers referen
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Instruments.swift, Research.swift and worker/research.py expose tokenizer comparisons, head matrices, layer projections, MLP suppression and donor interventions. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify reference tolerances, donor alignment, matched controls and exact restoration.
+
 **2026-12-13 · worker/research.py.** GPT-2 reference matched within 0.002. Template and resource fault tests pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the supported checkpoint, tolerance rationale, observed discrepancies and reproducible baseline.

@@ -25,6 +25,10 @@ Use disposable worlds. Keep the model, permissions, evaluator and total trial bu
 
 ## Handoff
 
+**2026-12-13 · Verification.** The model-driven procedural experiment rejected a tie at 6/6 validation. The single update regressed by one outcome on the final family. No adoption. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Research.swift and worker/learning.py connect the local vision model to isolated synthetic recursion, one-update controls and targeted versus random practice. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify disjoint examples, negative controls, stalled updates and rollback without adopting procedures.
+
 **2026-12-13 · worker/rounds.py.** Compared two rounds with parent and single update. New family transfer unverified. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the version comparison and how the learner distinguished iterative improvement from extra practice. Leave adoption pending a separate choice. Continue the learning track with [R2 · Choose what to practice](R2-practice.md). Return to [Session 21](../07-long-runs/21-checkpoints.md) when ready.

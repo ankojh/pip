@@ -19,6 +19,8 @@ Offer fresh observation, reconciliation, takeover and stop. Require fresh author
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** AgentLab.swift, Resources.swift, Rehearsal.swift and Journal.swift add paused simulation checkpoints, budget reservations, memory pressure handling and read-only input history. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Exercise restart, low memory, model replacement and ambiguous outcomes. Desktop promotion remains blocked.
+
 **2026-12-13 · RecoveryTests.swift.** Unknown actions blocked. Delayed result reconciled. Live review pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Report recovery outcomes and block any path with duplicated or unauthorized effects.

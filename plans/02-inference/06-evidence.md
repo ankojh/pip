@@ -19,6 +19,8 @@ Add a Swift-owned SQLite index and private artifact directory. Offer minimal and
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Decision.swift, SignalPath.swift, Sampling.swift and worker/vision.py expose sampling controls, pre-grammar probabilities, input shapes and timing. Local loading accepts indexed shards. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify token alignment and distributions with the selected checkpoint. Check a missing shard.
+
 **2026-12-13 · Vault.swift, History.swift.** SQLite inspection reopened and source deletion tested. Verify history migration and expiry. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record schema version, retention behavior and one reproducible review procedure.

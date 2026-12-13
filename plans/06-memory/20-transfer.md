@@ -20,6 +20,8 @@ Pair no-memory, relevant-memory and stale-memory trials. Reset state and memory 
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Experience.swift and AgentView.swift add scoped cue previews, conflicting-rule suppression, revisions and review of simulated episodes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check transfer, unrelated goals, expiry and complete invalidation of dependent evidence.
+
 **2026-12-13 · TransferTests.swift.** Three matched conditions tested. No promotion justified. Additional held-out families needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record which scopes justify reuse, uncertainty and any features left disabled.

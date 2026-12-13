@@ -22,6 +22,8 @@ Turn reviewed segments into candidate subgoals, parameters, preconditions, expec
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Experience.swift and AgentView.swift add scoped cue previews, conflicting-rule suppression, revisions and review of simulated episodes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check transfer, unrelated goals, expiry and complete invalidation of dependent evidence.
+
 **2026-12-13 · MemoryTests.swift.** Simulator demonstration and discard tested. No real desktop recording or training reuse. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record scope and retention behavior, the proposed procedure and its positive and negative tests using invented data.

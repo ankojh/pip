@@ -19,6 +19,8 @@ Add opt-in ScreenCaptureKit observation and the compact strip. Exclude Pip windo
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Desktop.swift and Guide.swift add user-triggered recapture with read-only guidance. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check masking, window changes and cancellation with an authorized disposable capture.
+
 **2026-12-13 · Desktop.swift.** Built selected window capture and masking. Real permission and display checks pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record supported coordinate mappings and any display configurations still awaiting manual review.

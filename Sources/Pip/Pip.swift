@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum Space: String, CaseIterable, Identifiable {
+  case agent = "Agent"
   case inspect = "Decision"
   case history = "History"
   case practice = "Practice"
@@ -12,6 +13,7 @@ enum Space: String, CaseIterable, Identifiable {
   var id: String { rawValue }
   var guidance: String {
     switch self {
+    case .agent: return "Try the agent in an isolated simulation. No desktop input."
     case .inspect: return "A prediction marks a frozen copy. It cannot move the pointer."
     case .history: return "Only explicitly saved decisions appear here."
     case .practice:
@@ -23,6 +25,7 @@ enum Space: String, CaseIterable, Identifiable {
   }
   var icon: String {
     switch self {
+    case .agent: return "point.3.connected.trianglepath.dotted"
     case .inspect: return "scope"
     case .history: return "clock"
     case .research: return "chart.xyaxis.line"
@@ -44,6 +47,7 @@ struct Frozen {
   @Published var settings = RunSettings()
   @Published var trials = [Trial]()
   @Published var selected = 0
+  @Published var assessment = Assessment()
   @Published var pixel: CGPoint?
   @Published var processed = false
   @Published var compare = false
@@ -51,6 +55,8 @@ struct Frozen {
   @Published var note = "Choose a screen and goal, then inspect the source pixels."
   @Published var space = Space.inspect
   @Published var ticket = UUID()
+  let runtime = RuntimeStatus()
+  let agent = AgentLab()
   let bridge = Bridge()
   let practice = Practice()
   let library = Library()
@@ -66,6 +72,7 @@ struct Frozen {
   func inspect() {
     guard ready else { return }
     stop()
+    assessment = Assessment()
     baseline = Frozen(screen: screen, goal: goal)
     pixel = nil
     processed = false
@@ -88,7 +95,8 @@ struct Frozen {
   }
   func stop() {
     ticket = UUID()
-    rehearsal.cancel()
+    agent.stop()
+    rehearsal.pause("Paused. No approval carried forward.")
     if library.recording { library.discard() }
     practice.proposal = nil
     practice.mark = nil
@@ -110,14 +118,18 @@ struct Frozen {
       note = "Enter a goal for this draft."
     } catch { note = error.localizedDescription }
   }
-  func infer(_ image: Screen, _ text: String, settings s: RunSettings) async throws -> Prediction {
-    let sources = library.sources(text)
+  func infer(_ image: Screen, _ text: String, settings s: RunSettings, memory: Bool = true)
+    async throws -> Prediction
+  {
+    let sources = memory ? library.sources(text) : []
     var answer = try await bridge.send(
       [
         "op": "predict", "image": image.png.base64EncodedString(), "goal": text,
-        "blocks": library.notes(text) + s.notes.split(separator: "\n").map(String.init),
+        "blocks": (memory ? library.notes(text) : [])
+          + s.notes.split(separator: "\n").map(String.init),
         "structured": s.structured, "planning": s.planning, "budget": s.budget,
-        "edge": s.edge, "temperature": s.temperature, "limit": s.limit, "model": s.model,
+        "sampling": s.sampler.payload, "edge": s.edge, "temperature": s.temperature,
+        "limit": s.limit, "model": s.model,
       ], as: Prediction.self)
     guard answer.action?.valid != false, answer.width > 0, answer.height > 0 else {
       throw Failure.message("Invalid worker result")
@@ -159,9 +171,11 @@ struct Frozen {
         .onDisappear {
           lab.stop()
           lab.bridge.stop()
+          lab.agent.forget()
           lab.rehearsal.close()
           lab.screen = .practice
           lab.goal = Lab.example
+          lab.assessment = Assessment()
           lab.baseline = nil
           lab.trials = []
           lab.settings = RunSettings()
@@ -175,7 +189,7 @@ struct Workspace: View {
   @EnvironmentObject var lab: Lab
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 16) {
+      HStack(spacing: 12) {
         Label("P I P", systemImage: "waveform.path").font(.headline).foregroundStyle(Color.signal)
         ForEach(Space.allCases) { s in
           Button {
@@ -191,7 +205,7 @@ struct Workspace: View {
             .padding(.vertical, 16).overlay(alignment: .bottom) {
               if lab.space == s { Rectangle().fill(Color.signal).frame(height: 2) }
             }
-          }.buttonStyle(.plain).accessibilityLabel(s.rawValue)
+          }.buttonStyle(.plain).accessibilityLabel(s.rawValue).help(s.guidance)
         }
         Spacer()
         if lab.busy { ProgressView().controlSize(.small) }
@@ -201,6 +215,7 @@ struct Workspace: View {
       Divider()
       Group {
         switch lab.space {
+        case .agent: AgentView(agent: lab.agent)
         case .inspect: DecisionView()
         case .history: History()
         case .research: ResearchView()
@@ -214,7 +229,7 @@ struct Workspace: View {
         Image(systemName: "lock.shield").foregroundStyle(Color.accentColor)
         Text(lab.note).textSelection(.enabled).lineLimit(3)
         Spacer()
-        Text("LOCAL").font(.system(.caption, design: .monospaced))
+        Resources(runtime: lab.runtime)
       }.padding(14)
     }.background(Color.instrument)
       .tint(Color.signal)
@@ -255,7 +270,8 @@ struct DecisionView: View {
           CompareView(left: first, right: current)
         } else {
           CanvasView(
-            screen: image, selection: $lab.pixel, target: result?.action?.point(in: image.size))
+            screen: image, selection: $lab.pixel, target: result?.action?.point(in: image.size),
+            regions: lab.clean && !lab.processed ? lab.assessment.regions : [])
         }
         HStack {
           Text("\(image.pixels.width) × \(image.pixels.height) px").monospacedDigit()
@@ -306,6 +322,7 @@ struct DecisionView: View {
               }.buttonStyle(.plain)
             }
           }
+          if let trial = lab.current { SignalPath(trial: trial, source: lab.screen.size) }
           if let a = result {
             Divider()
             Text(a.action?.kind.capitalized ?? "Invalid output").font(.headline)
@@ -332,6 +349,7 @@ struct DecisionView: View {
             }
           }
           Divider()
+          Scoring().id(lab.baseline?.screen.id).id(lab.baseline?.goal)
           PixelLesson()
           Divider()
           DecodeControls()

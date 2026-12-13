@@ -22,6 +22,10 @@ Use the [reasoning experiments](../../LEARNING.md#reasoning) to inspect the firs
 
 ## Handoff
 
+**2026-12-13 · Verification.** The paired trials on seeds 31 and 32 scored 7/10 in each mode. Planning consumed 19 calls versus 36 direct. Preserve both as experimental controls. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Context.swift, Planner.swift, AgentLab.swift and worker/agent.py add sampling presets, direct and planned proposals, criticism, voting and paired sweeps. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check actual context, cost accounting, cancellation and model changes on paired cases.
+
 **2026-12-13 · ContextTests.swift.** Direct planning comparison finished. Short plan showed no advantage. Desktop dependency remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the decision on planning defaults, uncertainty and examples worth studying with memory.

@@ -19,6 +19,8 @@ Pair target descriptions and goal-only instructions on fresh screens. Include sm
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Scoring.swift, Screen.swift and History.swift add independent rectangles, valid deferrals, simulated proposals, paired instructions and saved learning notes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check multiple regions, missing labels and direct versus indirect goals on unseen layouts.
+
 **2026-12-13 · worker/fresh.py.** Compared direct, indirect and missing targets. More families required. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Preserve representative failure categories and the baseline for evaluating the isolated loop.

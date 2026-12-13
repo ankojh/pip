@@ -19,6 +19,10 @@ Show prompt blocks, tokenizer boundaries and visual token use for one decision. 
 
 ## Handoff
 
+**2026-12-13 · Verification.** Verified sampling traces with model-backed vote and critic runs. Each retained position had five probabilities with bounded total mass. Full distribution calibration remains open. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Decision.swift, SignalPath.swift, Sampling.swift and worker/vision.py expose sampling controls, pre-grammar probabilities, input shapes and timing. Local loading accepts indexed shards. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify token alignment and distributions with the selected checkpoint. Check a missing shard.
+
 **2026-12-13 · History.swift.** Inspected real token IDs and constrained action decoding. Probability inspection remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record one example where a token change did or did not affect the parsed action.

@@ -22,6 +22,8 @@ Let the learner step, pause, checkpoint and restore. First vary learning rate at
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Research.swift, Instruments.swift, worker/research.py and worker/alignment.py add architecture, optimization, adapter rank and preference experiments. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check checkpoint continuity and removal of teaching adapters. Operator adaptation still lacks eligible data and a measured feasibility run.
+
 **2026-12-13 · worker/research.py.** Causal masking and checkpoint continuation passed. More hardware profiles needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record dataset lineage, configuration, peak memory, learning curves, failed trials and a question for the next comparison. Return to [Session 09](../03-simulation/09-worlds.md) if the isolated loop is next.

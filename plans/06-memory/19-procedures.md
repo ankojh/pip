@@ -19,6 +19,8 @@ From a verified episode, propose reusable subgoals, parameters, preconditions, e
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Experience.swift and AgentView.swift add scoped cue previews, conflicting-rule suppression, revisions and review of simulated episodes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check transfer, unrelated goals, expiry and complete invalidation of dependent evidence.
+
 **2026-12-13 · Experience.swift and worker/vision.py.** Local procedure draft generated. Transfer and mismatch require further validation. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document the candidate, scope, supporting evidence and a counterexample using invented data.

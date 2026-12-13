@@ -22,6 +22,8 @@ Create invented screenshots with varied layouts, text, icons and ambiguous or ab
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Scoring.swift, Screen.swift and History.swift add independent rectangles, valid deferrals, simulated proposals, paired instructions and saved learning notes. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Check multiple regions, missing labels and direct versus indirect goals on unseen layouts.
+
 **2026-12-13 · worker/dataset.py.** Scored regions and rejected split leaks. The simulated predictor UI remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the scorer version, split manifest identifier, accepted answer rules and development examples.

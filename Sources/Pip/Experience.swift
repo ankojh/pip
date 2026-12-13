@@ -4,13 +4,30 @@ import SwiftUI
 struct Experience: Identifiable, Codable, Equatable {
   var id = UUID()
   var cue: String, text: String
+  var revision: Int?
+  var verifiedAt: Date?
+  var exclusion: String?
+  var keywords: Bool?
   var demo = false
   var evidence = [String]()
   var confirmed = false
   var enabled = false
   var expires = Date().addingTimeInterval(30 * 86400)
   var usable: Bool { enabled && (!demo || confirmed) && Date() < expires && !cue.isEmpty }
-  func matches(_ goal: String) -> Bool { usable && goal.localizedCaseInsensitiveContains(cue) }
+  func terms(_ s: String) -> Set<String> {
+    Set(s.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init))
+  }
+  func accepts(_ goal: String) -> Bool {
+    if let exclusion, !exclusion.isEmpty, goal.localizedCaseInsensitiveContains(exclusion) {
+      return false
+    }
+    if keywords == true {
+      let required = terms(cue)
+      return !required.isEmpty && required.isSubset(of: terms(goal))
+    }
+    return !cue.isEmpty && goal.localizedCaseInsensitiveContains(cue)
+  }
+  func matches(_ goal: String) -> Bool { usable && accepts(goal) }
 }
 @MainActor final class Library: ObservableObject {
   @Published var read = false
@@ -22,7 +39,12 @@ struct Experience: Identifiable, Codable, Equatable {
   func load() throws { items = try Vault().get("experience", as: [Experience].self) ?? [] }
   func replace(_ item: Experience, delete: Bool = false, store: Vault? = nil) throws {
     var next = items.filter { $0.id != item.id }
-    if !delete { next.append(item) }
+    if !delete {
+      var stored = item
+      stored.revision = (items.first { $0.id == item.id }?.revision ?? 0) + 1
+      if stored.demo && stored.confirmed && stored.verifiedAt == nil { stored.verifiedAt = Date() }
+      next.append(stored)
+    }
     let db = try store ?? Vault()
     try db.transaction {
       try db.put("experience", next)
@@ -32,6 +54,7 @@ struct Experience: Identifiable, Codable, Equatable {
           rows[i].goal = nil
           rows[i].png = nil
           rows[i].trials = nil
+          rows[i].assessment = nil
           rows[i].summary += " · inspection cleared on source deletion"
         }
         try db.put("history", rows)
@@ -42,7 +65,14 @@ struct Experience: Identifiable, Codable, Equatable {
   }
   func sources(_ goal: String) -> [Experience] {
     guard read else { return [] }
-    return Array(items.reversed().filter { $0.matches(goal) }.prefix(3))
+    let matches = items.reversed().filter { $0.matches(goal) }
+    // Suppress conflicting rules with identical scope rather than choosing silently.
+    return Array(
+      matches.filter { a in
+        !matches.contains { b in
+          a.cue.localizedCaseInsensitiveCompare(b.cue) == .orderedSame && a.text != b.text
+        }
+      }.sorted { $0.terms($0.cue).count > $1.terms($1.cue).count }.prefix(3))
   }
   func notes(_ goal: String) -> [String] {
     sources(goal).map { "Remembered suggestion (ignore on conflict): " + $0.text }
@@ -80,8 +110,14 @@ struct MemoryView: View {
   @ObservedObject var library: Library
   @State private var world = World()
   @State private var pixel: CGPoint?
+  @State private var probe = ""
+  @State private var mismatch = ""
   @State private var forgetting: Experience?
   struct Suggestion: Decodable { let text: String }
+  var validScope: Bool {
+    !probe.isEmpty && !mismatch.isEmpty && library.draft.accepts(probe)
+      && !library.draft.accepts(mismatch)
+  }
   func propose() {
     let t = UUID()
     let source = library.draft
@@ -111,6 +147,8 @@ struct MemoryView: View {
           lab.compare = false
         }
         lab.practice.steps.removeAll { $0.trial.answer.memoryIDs?.contains(item.id) == true }
+        lab.agent.forget()
+        lab.rehearsal.end()
         lab.bridge.stop()
       }
       lab.note =
@@ -165,6 +203,31 @@ struct MemoryView: View {
         VStack(alignment: .leading, spacing: 12) {
           Text(library.draft.demo ? "Procedure candidate" : "Preference").font(.title2.bold())
           TextField("Only if goal contains…", text: $library.draft.cue)
+          Toggle(
+            "Require all cue words in any order",
+            isOn: Binding(
+              get: { library.draft.keywords ?? false }, set: { library.draft.keywords = $0 }))
+          TextField(
+            "Exclude goals containing…",
+            text: Binding(
+              get: { library.draft.exclusion ?? "" }, set: { library.draft.exclusion = $0 }))
+          DisclosureGroup("Preview retrieval") {
+            TextField("Try a matching goal", text: $probe)
+            Text(library.draft.accepts(probe) ? "Draft matches" : "Outside draft scope")
+            TextField("Try a goal it must ignore", text: $mismatch)
+            Text(
+              library.draft.accepts(mismatch)
+                ? "Draft still matches. Narrow the scope." : "Rejected by draft")
+            Text("Current stored rules · \(library.sources(probe).count) selected").bold()
+            ForEach(library.items.filter { $0.matches(probe) }) { item in
+              Text(
+                (library.sources(probe).contains(item)
+                  ? "Included · " : "Omitted by conflict, cap or read setting · ") + item.cue)
+            }
+            Text(
+              "More specific cues first. Up to three. Conflicting texts for the same cue are withheld."
+            ).font(.caption)
+          }
           TextField("Suggestion", text: $library.draft.text, axis: .vertical).lineLimit(2...6)
           DatePicker("Expires", selection: $library.draft.expires, displayedComponents: .date)
           if library.draft.demo {
@@ -178,20 +241,32 @@ struct MemoryView: View {
             Button("Suggest a rule locally") { propose() }.disabled(
               !library.draft.text.isEmpty || !library.draft.evidence.contains("Goal verified"))
             Toggle("I checked transfer and rejection on a mismatch", isOn: $library.draft.confirmed)
+              .disabled(!validScope || !library.draft.evidence.contains("Goal verified"))
           }
           HStack {
             Button("Save disabled") {
               var d = library.draft
               d.enabled = false
+              if d.demo {
+                d.confirmed = d.confirmed && validScope && d.evidence.contains("Goal verified")
+                d.verifiedAt = d.confirmed ? Date() : nil
+              }
               store(d)
             }
-            .disabled(library.draft.cue.isEmpty || library.draft.text.isEmpty || library.recording)
+            .disabled(
+              library.draft.cue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || library.draft.text.isEmpty || library.draft.text.count > 900 || library.recording
+            )
             Button("Discard") { library.discard() }
           }
           Divider()
           ForEach(library.items) { item in
             Text(item.cue).font(.headline)
             Text(item.text)
+            Text(
+              "\(item.demo ? "Procedure":"Preference") · revision \(item.revision ?? 1) · expires \(item.expires.formatted(date:.abbreviated,time:.omitted))"
+            ).font(.caption)
+            if let date = item.verifiedAt { Text("Reviewed \(date.formatted())").font(.caption) }
             Text(
               item.matches(lab.goal) ? "Matches current goal" : "Inactive or outside current scope"
             ).font(.caption)
@@ -218,6 +293,9 @@ struct MemoryView: View {
       ) { item in
         Button("Forget and clear inspections", role: .destructive) { store(item, delete: true) }
       }
+      .onChange(of: library.draft.text) { library.draft.confirmed = false }
+      .onChange(of: probe) { library.draft.confirmed = false }
+      .onChange(of: mismatch) { library.draft.confirmed = false }
       .onDisappear { if library.recording { library.discard() } }
       .task(id: library.recording) {
         guard library.recording else { return }

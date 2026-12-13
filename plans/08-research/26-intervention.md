@@ -19,6 +19,10 @@ On a frozen investigation, compare a clean run, no-op, selected intervention and
 
 ## Handoff
 
+**2026-12-13 · Verification.** GPT-2 head patching and MLP ablation passed the reference guards on the local checkpoint. The default teaching adapter was also removed successfully in the live app. [Commands, results and outstanding checks](../../evidence/RESULTS.md#verification-follow-up--13-december-2026).
+
+**2026-12-13 · Implementation follow-up.** Instruments.swift, Research.swift and worker/research.py expose tokenizer comparisons, head matrices, layer projections, MLP suppression and donor interventions. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Verify reference tolerances, donor alignment, matched controls and exact restoration.
+
 **2026-12-13 · worker/test_research.py.** Suppression, control and restore passed. Export reproduction and learner explanation pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Summarize evidence, uncertainty, reproducibility gaps and the next research question.

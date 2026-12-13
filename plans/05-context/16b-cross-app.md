@@ -22,6 +22,8 @@ Require explicit resume, fresh capture and matching app, window, focus and field
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Journal.swift, Rehearsal.swift, RehearsalView.swift and SurfaceApp.swift add redacted receipts and per-effect review of helper clicks, bounded scroll, approved text and manual transfers. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Live verification remains blocked on disposable Mac review. Check lock, field identity, stale approvals, takeover and crash recovery. Keep autonomy disabled.
+
 **2026-12-13 · HandoffTests.swift.** Two-way simulated transfer and wrong destination rejection pass. Live handoff pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record source and destination evidence, assistance required and examples of rejected transitions.

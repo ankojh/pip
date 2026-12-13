@@ -22,6 +22,8 @@ Repeat supported cases on authorized disposable windows with per-action review. 
 
 ## Handoff
 
+**2026-12-13 · Implementation follow-up.** Journal.swift, Rehearsal.swift, RehearsalView.swift and SurfaceApp.swift add redacted receipts and per-effect review of helper clicks, bounded scroll, approved text and manual transfers. [Build commands and results](../../evidence/RESULTS.md#implementation-follow-up--13-december-2026) cover compilation and packaging only. Tests deferred. Live verification remains blocked on disposable Mac review. Check lock, field identity, stale approvals, takeover and crash recovery. Keep autonomy disabled.
+
 **2026-12-13 · HandoffTests.swift.** Simulated interruption and double-write prevention passed. Real interruption matrix awaits earlier reviews. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 List evidence for each recovered or blocked case and the precise scopes eligible for further testing.
