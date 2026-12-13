@@ -2,7 +2,7 @@
 
 [Stage 2 · Inference and grounding](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [06 · Reopen a decision](../../plans/02-inference/06-evidence.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Show prompt blocks, tokenizer boundaries and visual token use for one decision. 
 - Check that greedy mode disables irrelevant controls. Reset, reopen and compare the effective settings.
 
 ## Handoff
+
+**2026-12-13 · History.swift.** Inspected real token IDs and constrained action decoding. Probability inspection remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record one example where a token change did or did not affect the parsed action.
 

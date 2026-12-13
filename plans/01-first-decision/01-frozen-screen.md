@@ -2,7 +2,7 @@
 
 [Stage 1 · First Decision](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Start from the documentation-only checkout. Verify the checkout before continuing.
 
@@ -24,6 +24,8 @@ Define the image convention once. Use the upright image, origin at top left, x i
 - Review keyboard focus, empty states, light and dark appearance. Record clean setup, launch and test commands in AGENTS.md.
 
 ## Handoff
+
+**2026-12-13 · Screen.swift.** Fit, orientation and frozen bytes passed. Verify keyboard and picker manually. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document the image coordinate convention and how the next session can read a frozen decision.
 

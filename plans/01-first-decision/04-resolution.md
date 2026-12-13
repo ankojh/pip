@@ -2,7 +2,7 @@
 
 [Stage 1 · First Decision](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [03 · Make one real local prediction](../../plans/01-first-decision/03-local-prediction.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Display the two previews at matching scale. Compare points in original coordinat
 - Switch variants, cancel a rerun and reset. Verify the baseline remains intact and no prediction includes an overlay.
 
 ## Handoff
+
+**2026-12-13 · Comparison.swift.** Paired tensors differ and reset restores the original. Check extreme aspect ratios. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the two effective conditions, controlled fields, derived changes and any unavailable metrics.
 

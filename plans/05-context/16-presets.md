@@ -2,7 +2,7 @@
 
 [Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [15 · Edit context blocks](../../plans/05-context/15-context-blocks.md). Verify the checkout before continuing.
 
@@ -19,6 +19,8 @@ Save named settings snapshots and isolated branches with parent decision IDs. Fo
 - Reject unsupported schemas, unsafe references and permission changes. Report incomplete trials and differences in runtime versions.
 
 ## Handoff
+
+**2026-12-13 · ContextTests.swift.** Preset round-trip and bounds checks passed. Clean import of full experiments pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document the manifest schema, reproducible example and limits of replay.
 

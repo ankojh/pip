@@ -2,7 +2,7 @@
 
 [Stage 4 · Controlled macOS use](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [11 · Run, stop and recover](../../plans/03-simulation/11-bounded-loop.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Add opt-in ScreenCaptureKit observation and the compact strip. Exclude Pip windo
 - During authorized manual review, verify overlay exclusion, permission denial and revocation. Offline Lab must stay available.
 
 ## Handoff
+
+**2026-12-13 · Desktop.swift.** Built selected window capture and masking. Real permission and display checks pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record supported coordinate mappings and any display configurations still awaiting manual review.
 

@@ -2,7 +2,7 @@
 
 [Delivery](../../PLAN.md#training-exercises) / [Adaptation guide](../../LEARNING.md#8-adaptation-and-post-training) / [Prerequisite · Session 11](11-bounded-loop.md)
 
-**Status** · Planned
+**Status** · Blocked
 
 ## Does training fix a repeated error on unfamiliar tasks?
 
@@ -21,5 +21,7 @@ Use validation data to select the checkpoint. Compare base, inference-only impro
 - Confirm the candidate does not gain evaluator access or additional authority. Record negative results. A lower training loss cannot pass the task evaluation by itself.
 
 ## Handoff
+
+**2026-12-13 · worker/research.py.** Rank-2 adapter tested on teaching model only. Operator adaptation awaits eligible corrections and feasibility tests. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Keep a redacted experiment manifest, comparison, rollback procedure and explicit recommendation to retain or discard the candidate. Continue the main plan with [desktop observation](../04-desktop/12-observe.md) when its prerequisites are met.

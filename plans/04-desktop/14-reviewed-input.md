@@ -2,7 +2,7 @@
 
 [Stage 4 · Controlled macOS use](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · Blocked
 
 Read the handoff from [13a · Record intent before input](../../plans/04-desktop/13a-action-journal.md). Verify the checkout before continuing.
 
@@ -19,6 +19,8 @@ Allow one bounded Core Graphics click on a disposable authorized surface after e
 - In authorized manual review, inspect one successful click, takeover and a hung worker. Record any untested race and block unsafe paths.
 
 ## Handoff
+
+**2026-12-13 · Rehearsal.swift and PipSurface.** Built disposable review path. No real clicks tested. Requires permissioned focus and interruption review. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the tested surface scope, stop behavior and remaining limitations before expanding input.
 

@@ -2,7 +2,7 @@
 
 [Stage 6 · Experience and memory](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [19a · Learn from an explicit demonstration](../../plans/06-memory/19a-demonstrations.md). Verify the checkout before continuing.
 
@@ -19,6 +19,8 @@ Pair no-memory, relevant-memory and stale-memory trials. Reset state and memory 
 - Quarantine a repeatedly failing procedure and repeat after deletion. Verify the generic path remains available.
 
 ## Handoff
+
+**2026-12-13 · TransferTests.swift.** Three matched conditions tested. No promotion justified. Additional held-out families needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record which scopes justify reuse, uncertainty and any features left disabled.
 

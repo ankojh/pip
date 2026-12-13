@@ -2,7 +2,7 @@
 
 [Stage 3 · Isolated agent loop](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [08 · Diagnose grounding failures](../../plans/02-inference/08-grounding.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Generate several small interactive surfaces with invented content, shuffled layo
 - Reach the same goal by different paths. Reject a success claim after a cosmetic change. Verify the runner has no live input adapter.
 
 ## Handoff
+
+**2026-12-13 · World.swift.** Checked deterministic layouts and alternative paths. Extend beyond selection and handoff. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the reset procedure, supported actions, scorer checks and held-out families.
 

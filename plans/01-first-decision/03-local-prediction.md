@@ -2,7 +2,7 @@
 
 [Stage 1 · First Decision](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [02 · Score one proposal independently](../../plans/01-first-decision/02-independent-scoring.md). Verify the checkout before continuing.
 
@@ -22,6 +22,8 @@ Show the processed image preview, available token counts and grid, raw response,
 - Cancel during inference and terminate a test worker. Neither late output nor a restarted worker may replace the selected decision.
 
 ## Handoff
+
+**2026-12-13 · Bridge.swift, worker/vision.py.** Verified MLX inference, cancellation and restart. Cached Qwen3.5 used. Check additional checkpoint formats. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record runtime revisions, real measurements, missing diagnostics and verified launch and failure behavior.
 

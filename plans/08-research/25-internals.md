@@ -2,7 +2,7 @@
 
 [Stage 8 · Model research](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [24 · Establish a reference pass](../../plans/08-research/24-reference.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Link one decision to a selected token or patch, embedding, residual stream, norm
 - Change selection, hit the recording cap and test keyboard access and a text equivalent for each view.
 
 ## Handoff
+
+**2026-12-13 · Research.swift.** Reconstructed a masked attention head. Review accessibility and trace limit behavior. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record a worked example, unavailable activations and actual storage cost.
 

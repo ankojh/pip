@@ -2,7 +2,7 @@
 
 [Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · Blocked
 
 Read the handoff from [22 · Reconcile before resuming](../../plans/07-long-runs/22-reconcile.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Repeat supported cases on authorized disposable windows with per-action review. 
 - Stop during each recovery state and verify no later dispatch. Block any untested or failing scope from Session 23 autonomy.
 
 ## Handoff
+
+**2026-12-13 · HandoffTests.swift.** Simulated interruption and double-write prevention passed. Real interruption matrix awaits earlier reviews. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 List evidence for each recovered or blocked case and the precise scopes eligible for further testing.
 

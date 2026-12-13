@@ -2,7 +2,7 @@
 
 **Build a macOS assistant that learns familiar routines and lets its owner investigate any decision.** Give Pip a goal, watch it operate the desktop, pause on a surprising action, change one input, and test whether the change helps. All of this should work with clicks and keyboard controls. A learner should never have to edit a script to run a supported experiment.
 
-**Planning only.** Start with [Session 01 · Inspect a frozen screen](plans/01-first-decision/01-frozen-screen.md). The [eight stages](#11-delivery) lead from offline image inspection to a desktop assistant and a research lab. Each session has its own build brief, checks and handoff.
+**Development build.** See [setup and usage](README.md), [test evidence and remaining reviews](evidence/RESULTS.md) and [Session 01](plans/01-first-decision/01-frozen-screen.md). The [eight stages](#11-delivery) lead from offline image inspection to a desktop assistant and a research lab. Each session has its own build brief, checks and handoff.
 
 | I need to… | Read |
 |---|---|
@@ -231,7 +231,7 @@ Use Swift Testing and pytest on their respective sides, with shared invented exa
 
 ### First model and hardware budget
 
-Profile on an Apple M3 Max with 48 GB unified memory. Start with the [4-bit MLX conversion](https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit) of [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) as a candidate. Pin revisions and obtain weights explicitly. No silent downloads or cloud fallback. Check terms before redistribution.
+Profile on an Apple M3 Max with 48 GB unified memory. Start with the [4-bit MLX conversion](https://huggingface.co/mlx-community/Qwen3-VL-4B-Instruct-4bit) of [Qwen3-VL-4B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-4B-Instruct) as a candidate. The first development build uses the existing Qwen3.5 4B 4-bit cache instead, pinned in [the model registry](worker/models.py). Compare the candidate on fresh tasks before choosing a production default. Pin revisions and obtain weights explicitly. No silent downloads or cloud fallback. Check terms before redistribution.
 
 Load one model at a time. Establish a baseline on unfamiliar screens before choosing a default. Compare another size or precision only on matched cases, with the processor, memory use and latency recorded. Include the system's memory pressure and any unobserved costs when interpreting the results.
 

@@ -2,7 +2,7 @@
 
 [Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [16b · Review a cross-app handoff](../../plans/05-context/16b-cross-app.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Use the [reasoning experiments](../../LEARNING.md#reasoning) to inspect the firs
 - Report paired completion, false claims, unnecessary actions and time. Check a plan cannot preapprove future actions.
 
 ## Handoff
+
+**2026-12-13 · ContextTests.swift.** Direct planning comparison finished. Short plan showed no advantage. Desktop dependency remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the decision on planning defaults, uncertainty and examples worth studying with memory.
 

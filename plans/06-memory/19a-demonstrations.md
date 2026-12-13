@@ -2,7 +2,7 @@
 
 [Stage 6 · Experience and memory](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [19 · Validate a reusable procedure](../../plans/06-memory/19-procedures.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Turn reviewed segments into candidate subgoals, parameters, preconditions, expec
 - Revoke the source and check dependent knowledge and datasets. Confirm training eligibility defaults to off.
 
 ## Handoff
+
+**2026-12-13 · MemoryTests.swift.** Simulator demonstration and discard tested. No real desktop recording or training reuse. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record scope and retention behavior, the proposed procedure and its positive and negative tests using invented data.
 

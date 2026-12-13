@@ -2,7 +2,7 @@
 
 [Stage 1 · First Decision](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · Provisional
 
 Read the handoff from [04 · Compare two resolutions](../../plans/01-first-decision/04-resolution.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Use correct points divided by all attempted labeled grounding cases as the prima
 - Confirm real inference and no host input. If only the independent walkthrough is pending, perform and document an internal walkthrough. A passing internal walkthrough and all technical checks permit **Provisional** status and Session 06. Record the outstanding review. Require an independent pass before marking Complete or claiming usability. A failed review requires correction and retest.
 
 ## Handoff
+
+**2026-12-13 · worker/evaluate.py.** Internal prediction, inspection, comparison and reset exercised. Independent learner walkthrough pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Summarize the paired evidence, learner feedback and the most informative follow-up experiment.
 

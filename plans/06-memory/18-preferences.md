@@ -2,7 +2,7 @@
 
 [Stage 6 · Experience and memory](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [17 · Compare planning strategies](../../plans/05-context/17-planning.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Let the user review a candidate preference, its source, scope and expiry. Follow
 - Reject an expired or out-of-scope item. Delete an item and check derived indexes, summaries and subsequent input.
 
 ## Handoff
+
+**2026-12-13 · Experience.swift.** Read consent, scope and expiry checked. Verify owner review and export. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the write policy, deletion coverage and one before-and-after context diff.
 

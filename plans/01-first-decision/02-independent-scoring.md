@@ -2,7 +2,7 @@
 
 [Stage 1 · First Decision](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [01 · Inspect a frozen screen](../../plans/01-first-decision/01-frozen-screen.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Create invented screenshots with varied layouts, text, icons and ambiguous or ab
 - Inspect the serialized operator input for labels, revealing filenames, hidden IDs or expected steps. Keep release answers out of development output.
 
 ## Handoff
+
+**2026-12-13 · worker/dataset.py.** Scored regions and rejected split leaks. The simulated predictor UI remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the scorer version, split manifest identifier, accepted answer rules and development examples.
 

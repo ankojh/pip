@@ -2,7 +2,7 @@
 
 [Stage 4 · Controlled macOS use](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [13 · Compare observation channels](../../plans/04-desktop/13-channels.md). Verify the checkout before continuing.
 
@@ -22,6 +22,8 @@ Append dispatch acknowledgement and observed result separately. An incomplete in
 - Reopen minimal history without payloads and confirm a repeated request ID cannot send twice.
 
 ## Handoff
+
+**2026-12-13 · Journal.swift.** Reopen, corrupt data, crash gap and duplicate tests pass. Disk exhaustion tests pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document transaction boundaries, blocked states and the crash test matrix for the first live action.
 

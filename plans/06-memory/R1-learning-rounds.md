@@ -2,7 +2,7 @@
 
 [Delivery](../../PLAN.md#learning-across-rounds) / [Learning guide](../../LEARNING.md#recursive-self-learning) / [Prerequisite · Session 20](20-transfer.md)
 
-**Status** · Planned
+**Status** · In progress
 
 ## Does a second learning round improve on the first?
 
@@ -24,5 +24,7 @@ Use disposable worlds. Keep the model, permissions, evaluator and total trial bu
 - Count independently verified completions, false claims, harmful reuse, corrections, elapsed time and total model calls. A negative result is a valid learning outcome.
 
 ## Handoff
+
+**2026-12-13 · worker/rounds.py.** Compared two rounds with parent and single update. New family transfer unverified. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the version comparison and how the learner distinguished iterative improvement from extra practice. Leave adoption pending a separate choice. Continue the learning track with [R2 · Choose what to practice](R2-practice.md). Return to [Session 21](../07-long-runs/21-checkpoints.md) when ready.

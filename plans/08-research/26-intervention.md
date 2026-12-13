@@ -2,7 +2,7 @@
 
 [Stage 8 · Model research](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [25 · Follow one token through the model](../../plans/08-research/25-internals.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ On a frozen investigation, compare a clean run, no-op, selected intervention and
 - Export and reproduce a redacted comparison in a clean environment. Ask a learner to explain the evidence and limitations.
 
 ## Handoff
+
+**2026-12-13 · worker/test_research.py.** Suppression, control and restore passed. Export reproduction and learner explanation pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Summarize evidence, uncertainty, reproducibility gaps and the next research question.
 

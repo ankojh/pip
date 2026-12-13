@@ -2,7 +2,7 @@
 
 [Stage 3 · Isolated agent loop](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [10 · Act once and verify](../../plans/03-simulation/10-single-step.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Use the [agentic AI exercise](../../LEARNING.md#agentic-ai) to pair an ordinary 
 - Run real-model trials on held-out worlds. Report verified completion, false claims, deferrals, actions, time and repeated states by family.
 
 ## Handoff
+
+**2026-12-13 · Practice.swift.** Repeated state pauses. Constrained decoding solved three seed 3 examples. More disruption trials needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Summarize the recovery baseline and any failures that block the move to desktop observation.
 

@@ -2,7 +2,7 @@
 
 [Stage 8 · Model research](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [23 · Bound a longer run](../../plans/07-long-runs/23-budgets.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Choose a small instrumentable checkpoint with a PyTorch and Transformers referen
 - Confirm a no-op hook stays within tolerance. Record memory limits and refuse oversized recordings.
 
 ## Handoff
+
+**2026-12-13 · worker/research.py.** GPT-2 reference matched within 0.002. Template and resource fault tests pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the supported checkpoint, tolerance rationale, observed discrepancies and reproducible baseline.
 

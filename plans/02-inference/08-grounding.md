@@ -2,7 +2,7 @@
 
 [Stage 2 · Inference and grounding](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [07 · Explore tokenization and decoding](../../plans/02-inference/07-tokens.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Pair target descriptions and goal-only instructions on fresh screens. Include sm
 - Report paired disagreements, invalid outputs and timing. Check whether a mapping bug explains apparent misses before attributing them to the model.
 
 ## Handoff
+
+**2026-12-13 · worker/fresh.py.** Compared direct, indirect and missing targets. More families required. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Preserve representative failure categories and the baseline for evaluating the isolated loop.
 

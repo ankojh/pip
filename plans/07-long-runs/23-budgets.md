@@ -2,7 +2,7 @@
 
 [Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [22a · Rehearse recovery across applications](../../plans/07-long-runs/22a-recovery.md). Verify the checkout before continuing.
 
@@ -22,6 +22,8 @@ Freeze [release criteria](../../PLAN.md#release-decisions) on development data. 
 - Stop on takeover, expiry, unclear consequences or scope change. Confirm no preset or model can raise limits or authorize consequential actions.
 
 ## Handoff
+
+**2026-12-13 · Models.swift, Recovery.swift.** Verified cache hashes and budget expiry. Acquisition, pressure and matched model switching remain. Autonomy disabled. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the measured switching tradeoff, allowed operating scope and any unverified live behavior.
 

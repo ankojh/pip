@@ -2,7 +2,7 @@
 
 [Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [14 · Deliver one reviewed click](../../plans/04-desktop/14-reviewed-input.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Expose a draft of eligible history blocks, their order, source, trust and token 
 - Replay with a malicious screen instruction and verify it cannot modify permissions. Reset restores the baseline.
 
 ## Handoff
+
+**2026-12-13 · Context.swift.** Token overflow omitted a large note. Reordering and template variations need more tests. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record one paired position or truncation experiment with its budget and displaced evidence.
 

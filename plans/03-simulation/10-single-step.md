@@ -2,7 +2,7 @@
 
 [Stage 3 · Isolated agent loop](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [09 · Build resettable worlds](../../plans/03-simulation/09-worlds.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Connect the real predictor to one simulated action under Swift control. Record i
 - Include a case where a visible response leaves the goal incomplete. Compare the operator assessment with hidden state after the run.
 
 ## Handoff
+
+**2026-12-13 · WorldTests.swift.** Simulated actions, delayed observations and false claims tested. Expand verification ladder. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document one disagreement between visible evidence and ground truth, or the cases checked if none occurred.
 

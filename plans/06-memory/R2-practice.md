@@ -2,7 +2,7 @@
 
 [Delivery](../../PLAN.md#learning-across-rounds) / [Learning guide](../../LEARNING.md#recursive-self-learning) / [Prerequisite · R1](R1-learning-rounds.md)
 
-**Status** · Planned
+**Status** · In progress
 
 ## Can Pip choose practice that improves future performance?
 
@@ -24,5 +24,7 @@ Start with the same frozen parent for two isolated branches. Set maximum rounds,
 - Restore the parent and check candidate retrieval state and adapter settings are absent. Verify adoption cannot grant any new authority.
 
 ## Handoff
+
+**2026-12-13 · worker/test_rounds.py.** Compared adaptive and random practice on fresh draws. Full experience-derived learning on unfamiliar families remains open. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the matched budgets, version tree, selection evidence, final comparison, rollback check and any untested hypothesis. Return to [Session 21](../07-long-runs/21-checkpoints.md) if it is next.

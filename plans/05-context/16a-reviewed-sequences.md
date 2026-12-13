@@ -2,7 +2,7 @@
 
 [Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · Blocked
 
 Read the handoff from [16 · Save a reproducible comparison](../../plans/05-context/16-presets.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Show each proposed effect, destination and remaining budget. Require a fresh app
 - Check a denied second action leaves the first verified effect visible. Report approvals, corrections and failures separately.
 
 ## Handoff
+
+**2026-12-13 · Handoff.swift.** Simulated scroll, focus and typing exercised. Real disposable sequences await Stage 4. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record tested actions, limits, verified transitions and the smallest unresolved failure.
 

@@ -2,7 +2,7 @@
 
 [Delivery](../../PLAN.md#training-exercises) / [Training guide](../../LEARNING.md#7-training-from-scratch) / [T1](T1-one-update.md) / [Session 08](08-grounding.md)
 
-**Status** · Planned
+**Status** · In progress
 
 ## Why does lower training loss sometimes fail to transfer?
 
@@ -21,5 +21,7 @@ Let the learner step, pause, checkpoint and restore. First vary learning rate at
 - Restore a baseline and explain whether a change improved unseen predictions or only training fit.
 
 ## Handoff
+
+**2026-12-13 · worker/research.py.** Causal masking and checkpoint continuation passed. More hardware profiles needed. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record dataset lineage, configuration, peak memory, learning curves, failed trials and a question for the next comparison. Return to [Session 09](../03-simulation/09-worlds.md) if the isolated loop is next.

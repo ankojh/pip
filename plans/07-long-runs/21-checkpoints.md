@@ -2,7 +2,7 @@
 
 [Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [20 · Test for harmful reuse](../../plans/06-memory/20-transfer.md). Confirm the preceding stage passed its review. Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Extend the [existing action journal](../04-desktop/13a-action-journal.md) with a
 - Reopen with a deleted artifact and show the gap. A historical snapshot cannot regain live authority.
 
 ## Handoff
+
+**2026-12-13 · Recovery.swift.** Tested checkpoint recovery. Verify live interruption separately. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record the interruption matrix, persisted fields and unresolved cases.
 

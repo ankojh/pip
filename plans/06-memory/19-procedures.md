@@ -2,7 +2,7 @@
 
 [Stage 6 · Experience and memory](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [18 · Review a remembered preference](../../plans/06-memory/18-preferences.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ From a verified episode, propose reusable subgoals, parameters, preconditions, e
 - Inject a contradiction, stop reuse and record evidence. Preserve user edits across regeneration.
 
 ## Handoff
+
+**2026-12-13 · Experience.swift and worker/vision.py.** Local procedure draft generated. Transfer and mismatch require further validation. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Document the candidate, scope, supporting evidence and a counterexample using invented data.
 

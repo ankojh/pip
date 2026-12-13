@@ -2,7 +2,7 @@
 
 [Stage 7 · Long-running tasks](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · In progress
 
 Read the handoff from [21 · Checkpoint verified progress](../../plans/07-long-runs/21-checkpoints.md). Verify the checkout before continuing.
 
@@ -18,6 +18,8 @@ Offer fresh observation, reconciliation, takeover and stop. Require fresh author
 - Demonstrate recovery when an operation succeeded, failed or remains unknowable. Verify budget accounting survives all three.
 
 ## Handoff
+
+**2026-12-13 · RecoveryTests.swift.** Unknown actions blocked. Delayed result reconciled. Live review pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Report recovery outcomes and block any path with duplicated or unauthorized effects.
 

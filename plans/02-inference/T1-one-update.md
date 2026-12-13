@@ -2,7 +2,7 @@
 
 [Delivery](../../PLAN.md#training-exercises) / [Worked example](../../LEARNING.md#one-decision-forward-and-backward) / [Prerequisite · Session 07](07-tokens.md)
 
-**Status** · Planned
+**Status** · In progress
 
 ## Can the model learn while its visible answer stays the same?
 
@@ -19,5 +19,7 @@ Enable one SGD update to the output biases. Reveal the derivative, learning rate
 - Reset restores the original parameters and clears optimizer state. Explain why one example cannot demonstrate generalization.
 
 ## Handoff
+
+**2026-12-13 · worker/test_research.py.** Gradient and zero rate checked. Learner assessment pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record numerical tolerances, actual before and after values and what a learner could explain. Continue to [T2](T2-tiny-transformer.md) once Session 08 is complete, or return to the main delivery plan.

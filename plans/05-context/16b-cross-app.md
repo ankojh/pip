@@ -2,7 +2,7 @@
 
 [Stage 5 · Context and planning](DESIGN.md) / [Roadmap](../../PLAN.md#11-delivery) / [Working instructions](../../AGENTS.md)
 
-**Status** · Planned
+**Status** · Blocked
 
 Read the handoff from [16a · Review a sequence in one window](../../plans/05-context/16a-reviewed-sequences.md). Verify the checkout before continuing.
 
@@ -21,6 +21,8 @@ Require explicit resume, fresh capture and matching app, window, focus and field
 - Interrupt after a verified write. Reobserve and confirm no duplicate effect or automatic continuation.
 
 ## Handoff
+
+**2026-12-13 · HandoffTests.swift.** Two-way simulated transfer and wrong destination rejection pass. Live handoff pending. See [verification commands and evidence](../../evidence/RESULTS.md).
 
 Record source and destination evidence, assistance required and examples of rejected transitions.
 

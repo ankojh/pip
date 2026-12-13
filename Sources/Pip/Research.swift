@@ -1,0 +1,255 @@
+import Charts
+import Engine
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct Report: Codable {
+  struct Weight: Codable { let piece: String, id: Int, weight: Double, score: Double? }
+  let title: String, lines: [String], attention: [Weight]?, curve: [[Double]]?
+}
+enum Study: String, CaseIterable {
+  case update, train, reference, rounds
+  var title: String {
+    switch self {
+    case .update: return "One update"
+    case .train: return "Tiny transformer"
+    case .reference: return "Attention"
+    case .rounds: return "Self-learning"
+    }
+  }
+  var question: String {
+    switch self {
+    case .update: return "Can a model learn without changing its answer?"
+    case .train: return "Does lower loss transfer to new examples?"
+    case .reference: return "Does this attention head change the winning token?"
+    case .rounds: return "Does targeting failures beat random practice?"
+    }
+  }
+}
+struct ResearchView: View {
+  @EnvironmentObject var lab: Lab
+  @State private var study = Study.update
+  @State private var rate = 0.1
+  @State private var temp = 2.0
+  @State private var label = 1
+  @State private var steps = 50
+  @State private var width = 32
+  @State private var adapter = false
+  @State private var resume = false
+  @State private var save = false
+  @State private var text = "A good way to learn is"
+  @State private var layer = 5
+  @State private var head = 3
+  @State private var position = -1
+  @State private var seed = 17
+  @State private var result: Report?
+  @State private var previous: Report?
+  @State private var parameters: [String: Any] = [:]
+  @State private var earlier = ""
+  var request: [String: Any] {
+    var q: [String: Any] = ["op": "research", "experiment": study.rawValue]
+    switch study {
+    case .update:
+      q["label"] = label
+      q["temperature"] = temp
+      q["rate"] = rate
+    case .train:
+      q["steps"] = steps
+      q["width"] = width
+      q["rate"] = rate
+      q["adapter"] = adapter
+      q["resume"] = resume
+      q["save"] = save
+    case .reference:
+      q["text"] = text
+      q["layer"] = layer
+      q["head"] = head
+      q["position"] = position
+    case .rounds: q["seed"] = seed
+    }
+    return q
+  }
+  func run() {
+    lab.bridge.stop()
+    let t = UUID()
+    let q = request
+    lab.ticket = t
+    lab.busy = true
+    lab.note = "Running an isolated experiment…"
+    Task {
+      do {
+        let report = try await lab.bridge.send(q, as: Report.self)
+        guard lab.ticket == t else { return }
+        previous = result
+        earlier = description(parameters)
+        parameters = q
+        result = report
+        lab.note = "Finished on CPU. No changes to the operator."
+      } catch { if lab.ticket == t { lab.note = error.localizedDescription } }
+      if lab.ticket == t {
+        lab.busy = false
+        lab.bridge.stop()
+      }
+    }
+  }
+  func description(_ q: [String: Any]) -> String {
+    q.keys.sorted().filter { $0 != "op" }.map { "\($0) \(q[$0]!)" }.joined(separator: " · ")
+  }
+  func export() {
+    guard let result else { return }
+    let p = NSSavePanel()
+    p.allowedContentTypes = [.json]
+    p.message =
+      "Includes all displayed settings, input text, tokens and results. Save only shareable examples."
+    if p.runModal() == .OK, let url = p.url {
+      do {
+        let report = try JSONSerialization.jsonObject(with: JSONEncoder().encode(result))
+        let data = try JSONSerialization.data(
+          withJSONObject: ["schema": 1, "request": parameters, "report": report],
+          options: [.prettyPrinted, .sortedKeys])
+        try data.write(to: url, options: .atomic)
+      } catch { lab.note = error.localizedDescription }
+    }
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Picker("Study", selection: $study) {
+        ForEach(Study.allCases, id: \.self) { Text($0.title).tag($0) }
+      }.pickerStyle(.segmented).disabled(lab.busy)
+      Text(study.question).font(.title.bold())
+      HStack(alignment: .top, spacing: 24) {
+        ScrollView {
+          VStack(alignment: .leading, spacing: 16) {
+            settings
+            Divider()
+            Button("Run experiment", systemImage: "play.fill") { run() }.buttonStyle(
+              .borderedProminent
+            ).controlSize(.large)
+            Button("Reset") { reset() }
+            if result != nil { Button("Export with inputs…") { export() } }
+          }.disabled(lab.busy).padding(5)
+        }.frame(width: 280)
+        Divider()
+        ScrollView {
+          if let result {
+            VStack(alignment: .leading, spacing: 14) {
+              Text(result.title).font(.title2.bold())
+              Text(description(parameters)).font(.callout).foregroundStyle(.secondary)
+              report(result)
+              if let previous {
+                Divider()
+                DisclosureGroup("Previous experiment") {
+                  Text(earlier)
+                  report(previous)
+                }
+              }
+            }.frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+          } else {
+            ContentUnavailableView(
+              "Make a prediction first", systemImage: "chart.xyaxis.line",
+              description: Text(
+                "Choose one setting to vary. Run the experiment twice to compare results."))
+          }
+        }
+      }
+    }.padding(24).onChange(of: study) { reset() }
+  }
+  func reset() {
+    rate = study == .train ? 0.01 : 0.1
+    temp = 2
+    steps = 50
+    width = 32
+    label = 1
+    adapter = false
+    resume = false
+    save = false
+    text = "A good way to learn is"
+    layer = 5
+    head = 3
+    position = -1
+    seed = 17
+    result = nil
+    previous = nil
+    parameters = [:]
+  }
+  @ViewBuilder var settings: some View {
+    switch study {
+    case .update:
+      Text(
+        "Start with three scores  [2, 1, 0]. Pick a label. Temperature affects sampling. Learning rate changes the weights."
+      )
+      Picker("Label", selection: $label) {
+        Text("Ask").tag(0)
+        Text("Click").tag(1)
+        Text("Wait").tag(2)
+      }
+      Text("Temperature \(temp,specifier:"%.2f")")
+      Slider(value: $temp, in: 0.1...3, step: 0.1)
+      Text("Learning rate \(rate,specifier:"%.2f")")
+      Slider(value: $rate, in: 0...1, step: 0.01)
+    case .train:
+      Text(
+        "Train from random weights on invented state and action pairs. Start from seed 77 or resume saved weights and optimizer."
+      )
+      Stepper("Steps \(steps)", value: $steps, in: 1...300, step: 5)
+      Picker("Width", selection: $width) {
+        ForEach([16, 32, 64], id: \.self) { Text("\($0)").tag($0) }
+      }
+      Text("Learning rate \(rate,specifier:"%.3f")")
+      Slider(value: $rate, in: 0...0.1, step: 0.001)
+      Toggle("Resume the teaching checkpoint", isOn: $resume)
+      Toggle("Replace teaching checkpoint on completion", isOn: $save)
+      Toggle("Try a rank 2 adapter", isOn: $adapter)
+    case .reference:
+      Text(
+        "GPT-2 · separate teaching checkpoint. Suppress one head, compare its neighbor, then restore both. Use 2–64 tokens."
+      )
+      TextField("Text", text: $text, axis: .vertical)
+      Button("Copy current goal") { text = lab.goal }
+      Stepper("Layer \(layer)", value: $layer, in: 0...11)
+      Stepper("Head \(head)", value: $head, in: 0...11)
+      Stepper(
+        position < 0 ? "Query · last token" : "Query · position \(position)", value: $position,
+        in: -1...63)
+    case .rounds:
+      Text(
+        "An agent can give up before a result arrives. Learn how long to wait from verified trials. Compare two rounds against a single update from the same budget."
+      )
+      Stepper("Seed \(seed)", value: $seed, in: 0...999)
+    }
+  }
+  @ViewBuilder func report(_ r: Report) -> some View {
+    if let curve = r.curve {
+      Chart {
+        ForEach(curve.indices, id: \.self) { i in
+          ForEach(1...2, id: \.self) { j in
+            LineMark(x: .value("Step", curve[i][0]), y: .value("Loss", curve[i][j]))
+              .foregroundStyle(by: .value("Split", j == 1 ? "Training" : "Validation"))
+          }
+        }
+      }.chartXAxisLabel("Optimizer steps").chartYAxisLabel("Loss").frame(height: 205)
+      DisclosureGroup("Loss by step") {
+        Text(
+          curve.map { String(format: "%.0f   %.4f   %.4f", $0[0], $0[1], $0[2]) }.joined(
+            separator: "\n")
+        ).monospacedDigit()
+      }
+    }
+    if let a = r.attention {
+      Text("Position     token · ID     score     weight").font(.caption)
+      ForEach(a.indices, id: \.self) { i in
+        let item = a[i]
+        HStack {
+          Text("\(i)    \(item.piece.debugDescription) · \(item.id)").frame(
+            width: 155, alignment: .leading)
+          Text(item.score.map { String(format: "%.3f", $0) } ?? "masked")
+          ProgressView(value: min(1, item.weight))
+          Text(item.weight, format: .percent.precision(.fractionLength(2)))
+        }.monospacedDigit()
+      }
+    }
+    ForEach(r.lines.indices, id: \.self) { i in
+      Text(r.lines[i]).font(.system(.body, design: .monospaced))
+    }
+  }
+}
