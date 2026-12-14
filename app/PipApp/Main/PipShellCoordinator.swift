@@ -1,12 +1,14 @@
-// AppKit host for the M1·1 SwiftUI shell.
+// AppKit host for the SwiftUI shell and the shipped composition root.
 //
-// This file owns only the macOS window/event plumbing: one non-activating floating
-// panel, a local key monitor that feeds the keyboard ladder, panel resizing per depth,
-// and the read-only replay practice path selected by `PIP_REPLAY_FIXTURE`.
+// This file owns the macOS window/event plumbing: one non-activating floating panel,
+// a local key monitor that feeds the keyboard ladder, panel resizing per depth, the
+// explicit Side Tools presenter, and the read-only replay practice path selected by
+// `PIP_REPLAY_FIXTURE`. The M3 native operator stack and the L4 workbench registries
+// live in `PipCompositionRoot`; effects from the reducer route into that root.
 //
-// It does not post input, request permissions, capture the screen or call a model.
-// Effects requested by the reducer are recorded here; the ones that need a real
-// native implementation are explicitly deferred to their owning milestone.
+// Nothing here prompts for a macOS permission or opens Side Tools during normal
+// computer use. Stop/Take Over, hold, approval and release effects reach the real
+// native safety latch/actuator/runtime in `PipCompositionRoot`.
 
 import AppKit
 import Dispatch
@@ -18,12 +20,18 @@ import SwiftUI
 public final class PipShellCoordinator: NSObject, NSWindowDelegate {
     public let store: PipShellStore
     public let panelController: PipFloatingBarController
+    public let compositionRoot: PipCompositionRoot
     private var keyMonitor: Any?
 
     public override init() {
         let store = PipShellStore()
+        let panelController = PipFloatingBarController()
+        let compositionRoot = PipCompositionRoot(
+            captureExclusionRegistry: panelController.exclusionRegistry
+        )
         self.store = store
-        self.panelController = PipFloatingBarController()
+        self.panelController = panelController
+        self.compositionRoot = compositionRoot
         super.init()
         panelController.panel.delegate = self
         store.effectHandler = { [weak self] effects in
@@ -41,6 +49,7 @@ public final class PipShellCoordinator: NSObject, NSWindowDelegate {
         resizePanel(for: .l0)
         installKeyMonitor()
         loadPracticeReplayIfRequested()
+        compositionRoot.start()
     }
 
     public func stop() {
@@ -48,14 +57,46 @@ public final class PipShellCoordinator: NSObject, NSWindowDelegate {
             NSEvent.removeMonitor(keyMonitor)
             self.keyMonitor = nil
         }
+        compositionRoot.stop()
         panelController.hide()
     }
 
     /// Route one shell action through the reducer, then honor its effects. SwiftUI
     /// controls call the store directly; the store's effect handler reaches the same
-    /// AppKit path, so keyboard and click actions behave identically.
+    /// AppKit path, so keyboard and click actions behave identically. The explicit
+    /// Side-Tools shortcut is handled here before the M1 ladder sees it so it never
+    /// mutates operator depth and never opens automatically.
     public func send(_ action: PipShellAction) {
+        if case .shortcut(.openSideTools) = action {
+            openSideTools(from: .keyboardShortcut)
+            return
+        }
         store.send(action)
+    }
+
+    /// Explicit Side-Tools presenter hook. The shell preserves the L0–L2 snapshot
+    /// taken at open; normal computer use never calls this method on its own.
+    @discardableResult
+    public func openSideTools(
+        tab: L4WorkbenchTab = .agent,
+        from source: L4WorkbenchOpenSource = .programmatic
+    ) -> L4WorkbenchShellOutcome {
+        let ladder = PipKeyboardLadder(
+            depth: store.state.depth,
+            selectedStepId: store.state.selectedStepId,
+            isPaused: store.state.isPaused
+        )
+        return compositionRoot.openSideTools(tab: tab, from: source, ladder: ladder)
+    }
+
+    @discardableResult
+    public func closeSideTools() -> L4WorkbenchShellOutcome {
+        let ladder = PipKeyboardLadder(
+            depth: store.state.depth,
+            selectedStepId: store.state.selectedStepId,
+            isPaused: store.state.isPaused
+        )
+        return compositionRoot.closeSideTools(ladder: ladder)
     }
 
     /// Called by the future dispatch gate (M3·2) before a click whose target
@@ -104,22 +145,31 @@ public final class PipShellCoordinator: NSObject, NSWindowDelegate {
             // Pip focus only; it never activates the target app or posts input.
             panelController.beginDeliberateUIFocus()
 
-        case .holdDispatch, .resumeDispatchWithFreshObservation, .stepOnce, .cancelInFlight:
-            // M1 has no engine/actuator bound. These are recorded UI requests; the
-            // dispatch gate is M2·1 and the native stop/cancel boundary is M3·2.
-            break
+        case .holdDispatch:
+            compositionRoot.nativeRuntime.holdDispatch()
+
+        case .resumeDispatchWithFreshObservation:
+            _ = compositionRoot.nativeRuntime.resumeWithFreshObservation()
+
+        case .stepOnce:
+            _ = compositionRoot.nativeRuntime.stepOnce()
 
         case .releaseHeldInput:
-            // M1 holds no mouse buttons or modifiers. Stop/Take Over still give up
-            // Pip's deliberate key status so the next key event is not captured by a
-            // lingering panel. M3·2 owns the measured native release path; this effect
-            // must never be claimed as implemented.
+            // Stop/Take Over and direct release requests latch the native cutoff and
+            // post any held-input cleanup through the safety controller.
+            compositionRoot.nativeRuntime.releaseHeldInput()
             panelController.endDeliberateUIFocus()
 
-        case .dispatchApproved, .denyDispatch:
-            // M2·1 owns the prepare_dispatch round trip. The L0 card has already
-            // minted and locally bound the ApprovalGrant; nothing is posted here.
-            break
+        case .cancelInFlight:
+            compositionRoot.nativeRuntime.emergencyStop(reason: .userStop)
+
+        case .dispatchApproved(let grant):
+            // The L0 card minted an explicit single-dispatch ApprovalGrant; route it
+            // into the composition root while the native gate rechecks every field.
+            _ = compositionRoot.dispatchApproved(grant)
+
+        case .denyDispatch:
+            compositionRoot.denyPendingDispatch()
 
         case .returnToIdle:
             resizePanel(for: .l0)

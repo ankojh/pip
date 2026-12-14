@@ -6,8 +6,9 @@ import PipSchema
 // `--verify-goldens <schemas/v1/goldens>` keeps the M0·1 contract check available in
 // the same binary: it decodes every committed Schema v1 fixture through
 // `GoldenCatalog.verify` and exits without starting a UI. Launching with no arguments
-// starts the M1·1 floating shell. `--print` reports the scaffold/version without a
-// window, which is useful on a headless build host.
+// starts the floating shell and its shipped `PipCompositionRoot` (L4 workbenches and
+// the fail-closed M3 native operator stack). `--print` reports the scaffold/version
+// without a window, which is useful on a headless build host.
 
 private func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("PipApp: \(message)\n".utf8))
@@ -48,7 +49,8 @@ if arguments.contains("--help") || arguments.contains("-h") {
 
 if arguments.contains("--print") {
     print("PipApp shell \(SchemaV1.version)")
-    print("L0 minimal bar, L1 quick controls, L2 step drawer; no capture or actuation bound in M1·1")
+    print("L0 minimal bar, L1 quick controls, L2 step drawer; L4 Side Tools opens only on explicit action")
+    print("composition root: frozen L4 workbenches and fail-closed M3 native operator stack")
     print("12 frozen IPC message types; Schema v1 goldens verified via --verify-goldens")
     exit(0)
 }
