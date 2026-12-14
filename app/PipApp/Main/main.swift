@@ -1,8 +1,13 @@
 import Foundation
 import PipSchema
 
-// Minimal macOS shell scaffold. It renders no UI yet: M0.1 ships the shared Schema
-// v1 contracts and a verification entry point for the committed goldens.
+// Pip's macOS executable entry point.
+//
+// `--verify-goldens <schemas/v1/goldens>` keeps the M0·1 contract check available in
+// the same binary: it decodes every committed Schema v1 fixture through
+// `GoldenCatalog.verify` and exits without starting a UI. Launching with no arguments
+// starts the M1·1 floating shell. `--print` reports the scaffold/version without a
+// window, which is useful on a headless build host.
 
 private func fail(_ message: String) -> Never {
     FileHandle.standardError.write(Data("PipApp: \(message)\n".utf8))
@@ -28,13 +33,24 @@ if let flagIndex = arguments.firstIndex(of: "--verify-goldens") {
 if arguments.contains("--help") || arguments.contains("-h") {
     print(
         """
-        PipApp schema scaffold \(SchemaV1.version)
-        usage: PipApp [--verify-goldens <schemas/v1/goldens>]
+        PipApp \(SchemaV1.version)
+        usage:
+          PipApp                              start the floating L0–L2 shell
+          PipApp --verify-goldens <dir>       decode every Schema v1 golden fixture
+          PipApp --print                      print build information and exit
+
+        environment:
+          PIP_REPLAY_FIXTURE=<path>           load a read-only M0·3 replay fixture
         """
     )
     exit(0)
 }
 
-print("PipApp schema scaffold \(SchemaV1.version)")
-print("12 frozen IPC message types; no capture or actuation is bound in M0.1")
-print("run with --verify-goldens <schemas/v1/goldens> to decode every fixture")
+if arguments.contains("--print") {
+    print("PipApp shell \(SchemaV1.version)")
+    print("L0 minimal bar, L1 quick controls, L2 step drawer; no capture or actuation bound in M1·1")
+    print("12 frozen IPC message types; Schema v1 goldens verified via --verify-goldens")
+    exit(0)
+}
+
+PipAppMain.run()
