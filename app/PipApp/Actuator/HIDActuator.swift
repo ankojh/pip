@@ -520,6 +520,19 @@ public final class HIDActuator {
                 progress: progress
             )
         }
+        if progress.failed, progress.posted > 0 {
+            let detail = "native gesture sink failed after partial post "
+                + "(posted=\(progress.posted)); outcome is unresolved and is never retried automatically"
+            audit(
+                dispatchId: dispatchId,
+                actionType: actionType,
+                status: "unresolved",
+                check: decision.preDispatchCheck,
+                progress: progress,
+                detail: detail
+            )
+            throw HIDActuatorError.postOutcomeUnknown(detail)
+        }
         if progress.failed {
             return try rejectedAck(
                 dispatchId: dispatchId,

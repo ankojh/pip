@@ -825,3 +825,34 @@ def test_drag_requires_a_bounded_destination_and_coordinate_seam_fails_closed() 
         stability,
         "public func desktopPoint(",
     )
+
+
+def test_native_gesture_partial_post_audits_unresolved_and_throws_post_outcome_unknown() -> None:
+    source = _read(ACTUATOR_ROOT / "HIDActuator.swift")
+    body = _function_body(source, "private func nativeGesture(")
+
+    partial_check = "if progress.failed, progress.posted > 0 {"
+    assert partial_check in body, (
+        "nativeGesture must check for a partial post before returning rejected"
+    )
+    assert "status: \"unresolved\"" in body
+    assert "HIDActuatorError.postOutcomeUnknown(detail)" in body
+    assert "never retried automatically" in body
+    partial_index = body.index(partial_check)
+    rejected_index = body.index("if progress.failed {")
+    assert partial_index < rejected_index, (
+        "the partial-post unresolved branch must run before the plain failed branch"
+    )
+    partial_block = _extract_block(body, body.index("{", partial_index))
+    assert "audit(" in partial_block
+    assert "status: \"unresolved\"" in partial_block
+    assert "progress: progress" in partial_block
+    assert "HIDActuatorError.postOutcomeUnknown(detail)" in partial_block
+    assert "clearFocusExpectation()" in body
+    assert body.index("clearFocusExpectation()") < partial_index
+
+    tests = _read(ACTUATOR_TESTS / "HIDActuatorTests.swift")
+    assert "func testMiddleClickPartialPostThrowsPostOutcomeUnknownWithoutRetry(" in tests
+    assert "case .postOutcomeUnknown = actuatorError" in tests
+    assert 'XCTAssertEqual(harness.audit.snapshot.last?.status, "unresolved")' in tests
+    assert "harness.sink.failOnEvent = 2" in tests

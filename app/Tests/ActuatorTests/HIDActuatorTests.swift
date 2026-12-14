@@ -60,6 +60,32 @@ final class HIDActuatorTests: XCTestCase {
         XCTAssertEqual(fourth.sink.classes, ["move"])
     }
 
+    func testMiddleClickPartialPostThrowsPostOutcomeUnknownWithoutRetry() throws {
+        let harness = ActuatorHarness()
+        let handle = try XCTUnwrap(harness.issueHandle())
+        harness.sink.failOnEvent = 2
+
+        XCTAssertThrowsError(
+            try harness.actuator.middleClick(
+                at: DesktopLocation(x: 300, y: 200),
+                dispatchId: "dsp_middle_partial",
+                handle: handle,
+                runtime: harness.runtime
+            )
+        ) { error in
+            guard let actuatorError = error as? HIDActuatorError,
+                  case .postOutcomeUnknown = actuatorError else {
+                return XCTFail("expected a post-outcome-unknown error, got \(error)")
+            }
+        }
+        XCTAssertEqual(harness.sink.postedEventCount, 1)
+        XCTAssertEqual(harness.audit.snapshot.last?.status, "unresolved")
+        XCTAssertTrue(
+            (harness.audit.snapshot.last?.detail ?? "").contains("never retried automatically")
+        )
+        XCTAssertFalse(harness.tracker.hasHeldPipInput)
+    }
+
     func testMiddleClickAndScopedFocusAreNativeGestures() throws {
         let harness = ActuatorHarness()
         let handle = try XCTUnwrap(harness.issueHandle())
