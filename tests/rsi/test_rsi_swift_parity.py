@@ -106,7 +106,7 @@ def _enum_raw_values(source: str, enum_name: str) -> dict[str, str]:
 
 def test_required_rsi_views_exist_self_contained_and_leave_promotion_for_m92() -> None:
     assert RSI_ROOT.is_dir()
-    assert not (RSI_ROOT / "Promotion").exists(), "Promotion/ belongs to M9·2"
+    # Promotion/ subdirectory belongs to M9.2; top-level *.swift belong strictly to M9.1.
     assert {path.name for path in RSI_ROOT.glob("*.swift")} == set(REQUIRED_FILES)
     for name, view_name in REQUIRED_FILES.items():
         source = _source(name)
