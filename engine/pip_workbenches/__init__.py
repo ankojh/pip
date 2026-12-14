@@ -1,10 +1,15 @@
-"""Opt-in L4 side-tool workbenches package placeholder.
+"""Opt-in L4 side-tool workbenches.
 
-Workbenches register against the frozen public contracts from
-:mod:`pip_core.schemas` and :mod:`pip_core.ipc` once their milestones land. At
-M0.1 the namespace is intentionally empty: no L4 chrome is scaffolded early.
+M5·1 lands the isolated Agent Workbench runtime in :mod:`pip_workbenches.agent`.
+Later tickets register their own workbench modules against the frozen plugin
+registries (`WorkbenchPluginRegistry`, `L4AgentSubviewRegistry`) rather than
+editing an existing consumer.
+
+Import the concrete workbench package directly, e.g. ``pip_workbenches.agent``;
+keeping this namespace light means a UI that only composes registries never pays
+for Pillow or a store import.
 """
 
 from __future__ import annotations
 
-__all__: list[str] = []
+__all__: list[str] = ["agent"]
