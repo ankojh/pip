@@ -7,7 +7,11 @@ name = "pip-engine"
 version = "0.1.0"
 description = "Pip local engine: typed contracts, private IPC framing, and computer-use runtime"
 requires-python = ">=3.11"
-dependencies = ["pydantic>=2.7,<3"]
+dependencies = [
+  "pydantic>=2.7,<3",
+  "pillow>=10.0",
+  "numpy>=1.26",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -18,18 +22,18 @@ dev = [
 
 [tool.setuptools]
 package-dir = {"" = "engine"}
-packages = [
-  "pip_core",
-  "pip_core.schemas",
-  "pip_core.ipc",
-  "pip_eval",
-  "pip_workbenches",
-]
+
+[tool.setuptools.packages.find]
+where = ["engine"]
+include = ["pip_core*", "pip_eval*", "pip_workbenches*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-ra"
 pythonpath = ["engine"]
+markers = [
+  "real_model: tests requiring local model weights/runtime",
+]
 
 [tool.ruff]
 line-length = 100
@@ -43,12 +47,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 "tests/**" = ["B011"]
 
 [tool.mypy]
-packages = ["pip_core"]
+packages = ["pip_core", "pip_eval", "pip_workbenches"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
-
-[[tool.mypy.overrides]]
-module = ["pip_eval", "pip_workbenches"]
-ignore_errors = false
