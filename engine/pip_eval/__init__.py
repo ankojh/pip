@@ -1,8 +1,14 @@
-"""Evaluator package placeholder.
+"""Pip evaluation sandbox: synthetic worlds, generator, evaluator and splits.
 
-The independent evaluator (M0.2/M0.3) lives here. It is deliberately an empty
-namespace at M0.1 so pricing the shared contracts does not reach into evaluator
-ground truth: no operator input may import this package.
+The operator-facing contract is :mod:`pip_eval.worlds`. The generator,
+independent evaluator and split manager carry hidden ground truth and are used
+only by experiment harnesses and tests; no operator input payload may import or
+receive their records.
+
+At M0.2 this package is a working synthetic evaluation sandbox: deterministic
+resettable worlds, six task families, a graded prompt-injection corpus, an
+independent final-state evaluator and a zero-leakage split firewall. It touches
+no live desktop or macOS permission.
 """
 
 from __future__ import annotations
