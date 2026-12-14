@@ -584,6 +584,103 @@ def test_same_label_in_different_window_display_or_epoch_is_a_different_target(
         store2.close()
 
 
+def test_confirm_resume_persists_blocked_dispatch_ids_without_manual_registration(
+    tmp_path: Path,
+) -> None:
+    from m4_support import SyntheticBenchmarkWorld
+
+    task = _pixel_task()
+    world = SyntheticWorld(task.spec)
+    world.reset(task.seed)
+    run_id = world.run_id
+    manager = CheckpointManager(tmp_path / "checkpoints")
+    pending = PendingActionRecord(
+        step_id="step-0001",
+        proposal_id="prop-0001",
+        dispatch_id="dispatch-crashed",
+        action_type=ActionType.CLICK,
+        subgoal="click: submit the form",
+        target=TargetIdentity(
+            label=task.spec.window_title,
+            window_id="window-main",
+            window_title=task.spec.window_title,
+            display_id="display-0",
+            geometry_epoch=0,
+        ),
+    )
+    manager.save(
+        run_id=run_id,
+        generation=0,
+        operator_state=OperatorState.EXECUTING,
+        remaining_budget=CheckpointBudget(
+            max_actions=20,
+            actions_remaining=19,
+            max_duration_ms=300_000,
+            duration_remaining_ms=299_000,
+        ),
+        active_scope=CheckpointScope(
+            scope_id="scope-x",
+            allowed_display_ids=("display-0",),
+            allowed_window_ids=("window-main",),
+            active_display_id="display-0",
+            scoped_window_id="window-main",
+            window_title=task.spec.window_title,
+        ),
+        last_observation_hash=None,
+        last_geometry_epoch=0,
+        last_window_id="window-main",
+        last_display_id="display-0",
+        in_flight_dispatch_id="dispatch-crashed",
+        dispatch_phase=DispatchPhase.AFTER_POST_BEFORE_ACK,
+        pending_action=pending,
+        note="invented unresolved crash",
+    )
+    summary = manager.reconcile_on_restart(
+        run_id,
+        world=SyntheticBenchmarkWorld(world),
+        generation=1,
+    )
+    assert [action.dispatch_id for action in summary.unresolved_actions] == [
+        "dispatch-crashed"
+    ]
+    confirmation = build_resume_confirmation(summary)
+    decision = manager.confirm_resume(summary, confirmation)
+    assert decision.replay_blocked_dispatch_ids == ("dispatch-crashed",)
+
+    proposal = Proposal(
+        proposal_id="prop-blocked",
+        run_id=run_id,
+        step_id="step-blocked",
+        observation_id=summary.fresh_observation_id,
+        observation_hash=summary.fresh_observation_hash,
+        generation=summary.fresh_generation,
+        action_type=ActionType.CLICK,
+        target=ProposalTarget(
+            region=Region(x=1.0, y=1.0, width=10.0, height=10.0)
+        ),
+        expected_visible_change="must never replay an unresolved action",
+        rationale=AbsentField[str](
+            absent_reason=AbsentReason.NOT_APPLICABLE, type_hint="str"
+        ),
+    )
+    # Current instance blocks replay without a manual block_dispatch_ids call.
+    current_recorder = CheckpointRecorder(manager, run_id=run_id)
+    with pytest.raises(DuplicateUnresolvedActionError):
+        current_recorder.on_before_post(proposal, "dispatch-crashed", None)
+
+    # A freshly reloaded manager/recorder after restart also blocks replay.
+    fresh_manager = CheckpointManager(tmp_path / "checkpoints")
+    fresh_summary = fresh_manager.reconcile_on_restart(
+        run_id,
+        world=SyntheticBenchmarkWorld(world),
+        generation=2,
+    )
+    assert fresh_summary.unresolved_actions
+    fresh_recorder = CheckpointRecorder(fresh_manager, run_id=run_id)
+    with pytest.raises(DuplicateUnresolvedActionError):
+        fresh_recorder.on_before_post(proposal, "dispatch-crashed", None)
+
+
 def test_target_identity_shift_rejects_even_when_label_matches() -> None:
     task = _pixel_task()
     world = SyntheticWorld(task.spec)

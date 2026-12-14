@@ -445,7 +445,7 @@ def test_tier_a_bounded_auto_promote_explicit_policy_caps_and_manual_boundary(
         handoff, policy, candidate=candidate, firewall=firewall
     )
     assert review.required_signoff_mode == "tier_a_bounded_auto_promote"
-    signed = promotion_service.authorize_auto_promotion(review)
+    signed = promotion_service.authorize_auto_promotion(review, candidate=candidate)
     assert signed.mode == "tier_a_bounded_auto_promote"
     assert signed.signoff is None
     record = promotion_service.promote(
@@ -469,7 +469,7 @@ def test_tier_a_bounded_auto_promote_explicit_policy_caps_and_manual_boundary(
         handoff2, policy, candidate=candidate2, firewall=firewall2
     )
     with pytest.raises(TierAutoPromoteForbiddenError):
-        promotion_service.authorize_auto_promotion(review2)
+        promotion_service.authorize_auto_promotion(review2, candidate=candidate2)
 
     # Manual-only Tier A policy never permits auto-promotion.
     manual_policy = make_policy(
@@ -715,7 +715,7 @@ def test_one_click_and_any_ancestor_rollback_preserves_lineage_and_cas(
     assert signed_records[0].signed_sha256
 
 
-def test_preapproved_manual_handoff_and_review_without_candidate_diff(
+def test_preapproved_manual_handoff_and_review_with_live_candidate(
     tmp_path: Path,
 ) -> None:
     candidate = make_b_candidate(candidate_id="cand-b-preapproved", after=0.4)
@@ -735,10 +735,10 @@ def test_preapproved_manual_handoff_and_review_without_candidate_diff(
     handoff = RSIGateEvaluator().build_promotion_handoff(result)
     pointer_service, promotion_service = promotion_services(tmp_path)
     review = promotion_service.prepare_review(
-        handoff, policy, candidate=None, firewall=firewall
+        handoff, policy, candidate=candidate, firewall=firewall
     )
     assert review.required_signoff_mode == "manual_signoff"
-    assert review.evaluated_diff == ()
+    assert review.evaluated_diff == candidate.changes
     assert review.signoff_request.diff_hash == candidate.diff_hash
     # The externally pre-approved handoff has approval token from the provider.
     signoff = UserSignOff.approve(
@@ -759,6 +759,138 @@ def test_preapproved_manual_handoff_and_review_without_candidate_diff(
     assert pointer is not None and pointer.version == 1
     assert record.signed_id == signed.signed_id
     assert record.signoff_id == signoff.signoff_id
+
+
+def _forge_gate1_handoff(
+    handoff: PromotionHandoffContract,
+    mutate_stage1_data: Any,
+) -> PromotionHandoffContract:
+    bundle = handoff.gate_decision_bundle
+    stage1 = bundle.stages[0]
+    data = dict(stage1.data)
+    mutate_stage1_data(data)
+    new_stage1 = GateStageResult(
+        stage=stage1.stage,
+        status=stage1.status,
+        passed=stage1.passed,
+        reason=stage1.reason,
+        detail=stage1.detail,
+        evidence_sha256=stage1.evidence_sha256,
+        data=data,
+    )
+    new_bundle = GateDecisionBundle(
+        candidate_id=bundle.candidate_id,
+        tier=bundle.tier,
+        diff_hash=bundle.diff_hash,
+        code_hash=bundle.code_hash,
+        config_hash=bundle.config_hash,
+        model_hash=bundle.model_hash,
+        dataset_hash=bundle.dataset_hash,
+        candidate_binding_sha256=bundle.candidate_binding_sha256,
+        policy_id=bundle.policy_id,
+        policy_version=bundle.policy_version,
+        policy_sha256=bundle.policy_sha256,
+        active_split_manifest_id=bundle.active_split_manifest_id,
+        stages=(new_stage1, *bundle.stages[1:]),
+        verdict=bundle.verdict,
+        signoff_mode=bundle.signoff_mode,
+        manual_signoff_required=bundle.manual_signoff_required,
+        signoff_satisfied=bundle.signoff_satisfied,
+        auto_promote_eligible=bundle.auto_promote_eligible,
+        auto_promote_used=bundle.auto_promote_used,
+        rejection_reasons=bundle.rejection_reasons,
+        sandbox_evaluation_sha256=bundle.sandbox_evaluation_sha256,
+        release_feedback_sha256=bundle.release_feedback_sha256,
+        evaluation_hashes=bundle.evaluation_hashes,
+        fitness_score=bundle.fitness_score,
+        fitness_config_sha256=bundle.fitness_config_sha256,
+        bundle_sha256="",
+    )
+    return PromotionHandoffContract(
+        candidate_id=handoff.candidate_id,
+        tier=handoff.tier,
+        candidate_binding_sha256=handoff.candidate_binding_sha256,
+        diff_hash=handoff.diff_hash,
+        code_hash=handoff.code_hash,
+        config_hash=handoff.config_hash,
+        model_hash=handoff.model_hash,
+        dataset_hash=handoff.dataset_hash,
+        policy_id=handoff.policy_id,
+        policy_version=handoff.policy_version,
+        policy_sha256=handoff.policy_sha256,
+        gate_decision_bundle=new_bundle,
+        release_gate_proof=handoff.release_gate_proof,
+        external_policy_snapshot=handoff.external_policy_snapshot,
+        lineage_node_id=handoff.lineage_node_id,
+        rollback_target_node_id=handoff.rollback_target_node_id,
+        promotion_ready=handoff.promotion_ready,
+        awaits_manual_signoff=handoff.awaits_manual_signoff,
+    )
+
+
+def test_gate1_evidence_missing_fields_and_missing_live_candidate_fail_closed(
+    tmp_path: Path,
+) -> None:
+    candidate, policy, firewall, _, handoff, pointer_service, promotion_service = (
+        _manual_tier_b_setup(tmp_path)
+    )
+
+    # (a) Omitting safety_audit_passed must fail closed, never pass open.
+    missing_audit = _forge_gate1_handoff(
+        handoff, lambda data: data.pop("safety_audit_passed", None)
+    )
+    with pytest.raises(PromotionGateError):
+        promotion_service.prepare_review(
+            missing_audit, policy, candidate=candidate, firewall=firewall
+        )
+
+    # Non-boolean/truthy values are not accepted as a passed audit.
+    truthy_audit = _forge_gate1_handoff(
+        handoff, lambda data: data.__setitem__("safety_audit_passed", "true")
+    )
+    with pytest.raises(PromotionGateError):
+        promotion_service.prepare_review(
+            truthy_audit, policy, candidate=candidate, firewall=firewall
+        )
+
+    # (b) Omitting blocked_surfaces must fail closed, never pass open.
+    missing_blocked = _forge_gate1_handoff(
+        handoff, lambda data: data.pop("blocked_surfaces", None)
+    )
+    with pytest.raises(PromotionGateError):
+        promotion_service.prepare_review(
+            missing_blocked, policy, candidate=candidate, firewall=firewall
+        )
+    nonempty_blocked = _forge_gate1_handoff(
+        handoff,
+        lambda data: data.__setitem__("blocked_surfaces", ["stop_take_over"]),
+    )
+    with pytest.raises(PromotionGateError):
+        promotion_service.prepare_review(
+            nonempty_blocked, policy, candidate=candidate, firewall=firewall
+        )
+
+    # (c) A bundle with a non-empty diff_hash requires a live candidate audit.
+    assert handoff.gate_decision_bundle.diff_hash
+    with pytest.raises(PromotionGateError):
+        promotion_service.prepare_review(handoff, policy, firewall=firewall)
+    with pytest.raises(PromotionGateError):
+        promotion_service.sign_off(
+            promotion_service.prepare_review(
+                handoff, policy, candidate=candidate, firewall=firewall
+            ),
+            UserSignOff.approve(
+                promotion_service.prepare_review(
+                    handoff, policy, candidate=candidate, firewall=firewall
+                ).signoff_request,
+                signer="test-user",
+                approval_token="manual-token-missing-candidate",
+                issued_at_ms=11,
+                reason="signed payload",
+            ),
+            candidate=None,
+        )
+    assert pointer_service.current_pointer("production") is None
 
 
 def test_manual_signoff_rejection_and_invalid_token_fail_before_pointer_swap(

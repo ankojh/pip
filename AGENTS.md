@@ -12,7 +12,7 @@
 
 ## Runnable commands
 
-Verified on linux-x64 with Python 3.12 through `uv` for milestones M0.1 through M2.2. The SwiftPM app is macOS 14+ only; see the caveat below.
+Verified on linux-x64 with Python 3.12 through `uv` across the implemented engine milestones M0·1 through M9·2 (synthetic fixtures and deterministic local checks only). The SwiftPM app is macOS 14+ only; see the caveat below.
 
 ```bash
 # 1. Create the environment and install the editable engine + dev tools.
@@ -33,15 +33,27 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 
 Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`, `make handshake`, `make check`.
 
-Expected result at M2.2: `ruff` and `mypy` report no issues, and `pytest` passes the
-full suite (1217 passed, 3 skipped: schema goldens/validation/hooks, IPC framing/
-envelope/session/queues/ledger/control-plane/live socket/subprocess handshake,
-catalog/perception/models, operator state machine/context/ledger/policy, the M2.2
-decision stack in `tests/decision/`, the merged M2 closed-loop benchmark in
-`tests/integration/m2/`, and Python-Swift parity). The three skips are the
-real-model Apple-silicon paths that no Linux host can exercise. The handshake prints
-six steps and exits 0 while confirming socket mode `0o600` and
+Expected result across the M0·1–M9·2 engine: `ruff` and `mypy` report no issues,
+and `pytest` passes the full Linux-runnable suite with only the real-model
+Apple-silicon paths skipped. The suite covers schema goldens/validation/hooks,
+IPC framing/envelope/session/queues/ledger/control-plane/live socket/subprocess
+handshake, catalog/perception/models, operator state machine/context/ledger/
+policy, contracts, store, the M2 decision stack and closed-loop benchmark,
+experiments/compare, decoder lab, eval, memory, reasoning, LLM internals,
+research session, network extensions, training (SFT/DPO/GRPO), weights,
+M4 crash-safe checkpoints and Phase 1 release suite, M8 training firewalls,
+M9 RSI policy/safety-lock/split-firewall/gates/lessons, M9·2 promotion,
+search, watchdog and Tier B/C extensions, workbench/customization surfaces,
+and Python-Swift parity. The skipped paths require local Apple-silicon
+real-model weights and native macOS capture/actuation; the handshake prints six
+steps and exits 0 while confirming socket mode `0o600` and
 `pre_dispatch_check=not_run`.
+
+Evidence boundaries are explicit: all Linux-runnable checks are
+`synthetic_automated` fixture evidence. They do not establish real-model VLM
+accuracy, native macOS capture/input-dispatch reliability, or native
+Stop/Take Over behaviour under load. The three skips are the real-model
+Apple-silicon paths that no Linux host can exercise.
 
 Swift caveat: `swift build && swift test` requires macOS 14+ with a Swift 5.9+
 toolchain and is **unverified (macOS/SwiftUI excluded on linux-x64)** here. The

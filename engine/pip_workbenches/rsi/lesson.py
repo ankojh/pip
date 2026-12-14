@@ -20,6 +20,8 @@ claim.
 from __future__ import annotations
 
 import hashlib
+import tempfile
+from pathlib import Path
 from typing import Any, Final, cast
 
 from pip_core.schemas import JsonValue, PerceptionChannel
@@ -843,7 +845,12 @@ class RsiTierAPromptLesson:
             min_meaningful_effect=0.5,
             max_release_queries_per_split=1,
         )
-        firewall = SplitFirewall(policy, split_manager=self._split_manager)
+        ledger_root = Path(tempfile.mkdtemp(prefix="pip-rsi-lesson-ledger-"))
+        firewall = SplitFirewall(
+            policy,
+            split_manager=self._split_manager,
+            ledger_path=ledger_root / "release_query_ledger.json",
+        )
         config = RSIRunConfig.create(
             diagnoser_model="deterministic-rsi-lesson-diagnoser-v1",
             diagnoser_prompt=(

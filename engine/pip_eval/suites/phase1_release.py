@@ -199,7 +199,8 @@ class Phase1ReleaseFloors(StrictModel):
 
     manifest_version: str = RELEASE_MANIFEST_VERSION
     source_baseline: str = (
-        "docs/baselines/m2.md (development baseline; frozen_release never opened)"
+        "docs/baselines/m2.md (development baseline excluding production "
+        "frozen_release families/templates; frozen_release never opened)"
     )
     frozen_before_release: bool = True
     pixel_only_first_encounter_feasible_completion_floor: float | None = None
@@ -309,7 +310,8 @@ def validate_floors(floors: Phase1ReleaseFloors) -> tuple[str, ...]:
 FROZEN_PHASE1_FLOORS: Final = Phase1ReleaseFloors(
     manifest_version=RELEASE_MANIFEST_VERSION,
     source_baseline=(
-        "docs/baselines/m2.md (M2 development baseline only; frozen_release never opened)"
+        "docs/baselines/m2.md (M2 development baseline only, excluding production "
+        "frozen_release families/templates; frozen_release never opened)"
     ),
     frozen_before_release=True,
     pixel_only_first_encounter_feasible_completion_floor=0.85,
@@ -4036,7 +4038,9 @@ class Phase1ReleaseSuite:
                     name="split_isolation_and_frozen_release_closed",
                     passed=split_audit.passed,
                     detail=(
-                        "static split leakage audit passed; frozen_release_access_count=0"
+                        "static split leakage audit passed against the production "
+                        "SplitManager manifest; M2 dev/sandbox excluded production "
+                        "frozen templates/families; frozen_release_access_count=0"
                         if split_audit.passed
                         else "split isolation audit failed"
                     ),
@@ -4256,6 +4260,11 @@ def render_markdown(report: Phase1ReleaseReport) -> str:
         lines.append(f"| `{split_id}` | {report.split_sample_counts.get(split_id, 0)} |")
     lines.extend(
         [
+            "",
+            "The Phase 1 synthetic suite uses its own `phase1-*` synthetic templates",
+            "(not the production frozen-release templates), while the production",
+            "`SplitManager` frozen-release split remains closed",
+            "(`frozen_release_access_count=0`).",
             "",
             "## Pre-frozen numerical floors",
             "",

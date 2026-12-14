@@ -227,6 +227,46 @@ def test_release_query_accounting_aggregate_only_and_persistence(tmp_path: Path)
     assert leak_firewall.release_query_count() == 1
 
 
+def test_release_query_persistence_flag_and_frozen_release_requires_ledger(
+    tmp_path: Path,
+) -> None:
+    manager = SplitManager()
+    policy = make_policy(split_manager=manager, max_release_queries_per_split=1)
+    no_ledger = SplitFirewall(policy, split_manager=manager)
+    no_ledger_report = no_ledger.split_isolation_report()
+    assert no_ledger_report.release_query_count_persistent is False
+    with pytest.raises(SplitIsolationError):
+        no_ledger.evaluate_release_finalist(
+            candidate_id="cand-no-ledger",
+            finalist_sha256=sha("finalist-no-ledger"),
+            evaluator=make_release_evaluator(),
+        )
+    assert no_ledger.release_query_count() == 0
+
+    ledger_path = tmp_path / "release_query_ledger.json"
+    first = SplitFirewall(policy, split_manager=manager, ledger_path=ledger_path)
+    assert first.split_isolation_report().release_query_count_persistent is True
+    feedback = first.evaluate_release_finalist(
+        candidate_id="cand-persisted",
+        finalist_sha256=sha("finalist-persisted"),
+        evaluator=make_release_evaluator(),
+    )
+    assert feedback.passed is True
+    assert first.release_query_count() == 1
+
+    second = SplitFirewall(policy, split_manager=manager, ledger_path=ledger_path)
+    assert second.split_isolation_report().release_query_count_persistent is True
+    assert second.release_query_count() == 1
+    assert second.rotation_required is True
+    with pytest.raises(SplitRotationRequiredError):
+        second.evaluate_release_finalist(
+            candidate_id="cand-requery",
+            finalist_sha256=sha("finalist-requery"),
+            evaluator=make_release_evaluator(),
+        )
+    assert second.release_query_count() == 1
+
+
 def test_release_feedback_pass_requires_policy_floors() -> None:
     manager = SplitManager()
     policy = make_policy(split_manager=manager, max_release_queries_per_split=3)

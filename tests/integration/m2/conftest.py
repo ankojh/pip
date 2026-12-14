@@ -36,7 +36,7 @@ def benchmark_report(benchmark_config: M2BenchmarkConfig) -> M2BenchmarkReport:
 def dev_form_run() -> TaskRun:
     """One closed-loop task with its assembled contexts, for leakage checks."""
 
-    manager = SplitManager(release_families=(), seed=0)
+    manager = SplitManager(seed=0)
     task = manager.generate(SplitName.DEV_FAILURE_POOL, "tmpl-form-a", seed=5)
     return run_task(
         task,

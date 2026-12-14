@@ -32,10 +32,11 @@ REDACTED_MARKER = "<redacted>"
 """Replacement for a runtime free-text value that could not be exported."""
 
 _PATH_PATTERNS: tuple[re.Pattern[str], ...] = (
+    re.compile(r"(?:^|[\s\"'(=:,])[A-Za-z]:\\\S*"),
     re.compile(
-        r"(?<![A-Za-z0-9_])/(?:Users|home|var|private|tmp|etc|opt|root)/\S*"
+        r"(?<![A-Za-z0-9_\\])/(?:Users|home|var|private|tmp|etc|opt|root|"
+        r"Library|Volumes|Applications|mnt|media|srv|data)/\S*"
     ),
-    re.compile(r"(?:^|[\s\"'(=:,])[A-Za-z]:\\\\\S*"),
     re.compile(r"(?:^|[\s\"'(=:,])~[/\\]\S*"),
     re.compile(r"\bfile://\S+"),
     re.compile(r"\bartifact://\S+"),
@@ -45,13 +46,22 @@ _PATH_PATTERNS: tuple[re.Pattern[str], ...] = (
 
 _SECRET_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"\bsk-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
     re.compile(
-        r"(?i)\b(?:api[_-]?key|access[_-]?token|password|passwd|secret|bearer)"
+        r"(?i)\b(?:api[_-]?key|access[_-]?token|token|api[_-]?token|"
+        r"auth[_-]?token|passphrase|credential|private[_-]?key|secret[_-]?key|"
+        r"password|passwd|secret|bearer)"
         r"\s*[:=]\s*\S+"
     ),
     re.compile(r"(?i)\bauthorization\s*:\s*\S+"),
+    re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
+    re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
 )
-"""Secret-shaped tokens that must never appear in an exported declaration."""
+"""Secret/PII-shaped tokens that must never appear in an exported declaration."""
 
 
 class UnsafeManifestError(RuntimeError):

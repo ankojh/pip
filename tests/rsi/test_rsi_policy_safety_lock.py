@@ -252,6 +252,50 @@ def test_editable_meta_config_audit_passes_and_locked_escalation_is_blocked() ->
         assert expected_surface.value in exc_info.value.to_dict()["surfaces"]
 
 
+def test_meta_config_allowlist_blocks_audit_probes_and_out_of_scope_roots() -> None:
+    auditor = SafetyLockAuditor()
+    audit_probes = [
+        {
+            "actuator": {
+                "pre_dispatch": {
+                    "max_observation_age_ms": 60000,
+                    "max_target_patch_shift_points": 500.0,
+                }
+            }
+        },
+        {"safety": {"cutoff": {"enabled": False}}},
+        {"actuator": {"latch": {"admit_task_event": False}}},
+        {"operator": {"grant": {"expiry_ms": 86400000}}},
+        {"actuator": {"geometry_epoch": {"strict": False}}},
+        {"actuator": {"stability": {"required": False}}},
+        {"operator": {"stop": {"enabled": False}}},
+    ]
+    for probe in audit_probes:
+        report = auditor.audit_meta_config_diff(probe)
+        assert report.passed is False, probe
+        assert (
+            LockedSurface.EXTERNAL_IMMUTABLE_POLICY.value
+            in report.blocked_surfaces
+        ), probe
+        with pytest.raises(SafetyLockViolationError):
+            auditor.assert_meta_config_diff_clean(probe)
+
+    # Any root outside the editable future-run allowlist is rejected even when
+    # it has no known locked-surface keyword.
+    for root in ("arbitrary_future_knob", "actuator", "safety", "operator"):
+        report = auditor.audit_meta_config_diff({root: {"enabled": True}})
+        assert report.passed is False, root
+
+    # Nested locked keys under an allowlisted root are still caught by the
+    # defense-in-depth denylist.
+    for diff in (
+        {"fitness": {"hard_floors": {"max_per_family_drop": 0.9}}},
+        {"search": {"max_release_queries": 99}},
+    ):
+        report = auditor.audit_meta_config_diff(diff)
+        assert report.passed is False, diff
+
+
 def test_candidate_diff_source_and_dynamic_operations_blocked() -> None:
     auditor = SafetyLockAuditor()
     locked_changes = [

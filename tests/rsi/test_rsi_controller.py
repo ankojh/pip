@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from rsi_support import (
     EvalEvaluator,
@@ -275,10 +277,16 @@ def test_controller_timeout_no_change_and_inconclusive_are_first_class() -> None
     assert gate_inconclusive.gate_result.bundle.stages[1].status.value == "inconclusive"
 
 
-def test_controller_active_config_frozen_and_policy_changes_require_stopped_run() -> None:
+def test_controller_active_config_frozen_and_policy_changes_require_stopped_run(
+    tmp_path: Path,
+) -> None:
     manager = make_split_manager()
     policy = make_policy(split_manager=manager, max_release_queries_per_split=3)
-    firewall = SplitFirewall(policy, split_manager=manager)
+    firewall = SplitFirewall(
+        policy,
+        split_manager=manager,
+        ledger_path=tmp_path / "release_query_ledger.json",
+    )
     old_policy_ref = policy
     observed: dict[str, object] = {}
 

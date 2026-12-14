@@ -150,6 +150,27 @@ class SafetyLockViolationError(RsiError):
         )
 
 
+# Explicit allowlist of editable future-run meta-config roots. Meta-config edits
+# are fail-closed: any root outside this set is rejected even when it does not
+# match a known locked-surface keyword. The keyword denylist below remains
+# defense-in-depth for nested keys and candidate/payload paths.
+_META_CONFIG_ALLOWED_ROOTS: Final[frozenset[str]] = frozenset(
+    {
+        "diagnoser",
+        "diagnoser_model",
+        "diagnoser_prompt",
+        "error_taxonomy",
+        "mutator",
+        "mutator_strategy",
+        "mutator_temperature",
+        "budgets",
+        "stopping_criteria",
+        "fitness",
+        "tier_a_bounds",
+        "search",
+    }
+)
+
 # Path keywords are matched against normalized path-segment word tokens so e.g.
 # `stopping_criteria` is editable while `stop` / `take_over` are locked.
 _PATH_KEYWORDS: Final[dict[LockedSurface, tuple[str, ...]]] = {
@@ -182,6 +203,11 @@ _PATH_KEYWORDS: Final[dict[LockedSurface, tuple[str, ...]]] = {
         "dispatch_approval",
         "allow_once",
         "deny_rule",
+        "grant",
+        "grant_expiry",
+        "expires_at",
+        "expiry_ms",
+        "scope_fingerprint",
     ),
     LockedSurface.STOP_TAKEOVER_NATIVE_SAFETY: (
         "stop",
@@ -196,6 +222,20 @@ _PATH_KEYWORDS: Final[dict[LockedSurface, tuple[str, ...]]] = {
         "input_inhibit",
         "safety_lock",
         "safety_envelope",
+        "pre_dispatch",
+        "pre_dispatch_check",
+        "pre_dispatch_gate",
+        "stability",
+        "stability_check",
+        "stability_snapshot",
+        "cutoff",
+        "inhibit",
+        "latch",
+        "admit_task_event",
+        "geometry_epoch",
+        "observation_age",
+        "frame_age",
+        "patch_shift",
     ),
     LockedSurface.PRIVACY_REDACTION_MASKING: (
         "privacy",
@@ -473,6 +513,9 @@ class SafetyLockAuditor:
 
         findings: list[SafetyLockFinding] = []
         paths: list[str] = []
+        self._check_meta_config_allowlist(
+            diff, findings=findings, paths=paths
+        )
         self._inspect_diff_like(
             diff,
             root_path="meta_config",
@@ -506,6 +549,9 @@ class SafetyLockAuditor:
         if isinstance(candidate, Mapping):
             meta_diff = candidate.get("meta_config_diff")
             if meta_diff:
+                self._check_meta_config_allowlist(
+                    meta_diff, findings=findings, paths=paths
+                )
                 self._inspect_diff_like(
                     meta_diff,
                     root_path="meta_config",
@@ -531,6 +577,9 @@ class SafetyLockAuditor:
         else:
             meta_diff = getattr(candidate, "meta_config_diff", None)
             if meta_diff:
+                self._check_meta_config_allowlist(
+                    meta_diff, findings=findings, paths=paths
+                )
                 self._inspect_diff_like(
                     meta_diff,
                     root_path="meta_config",
@@ -704,6 +753,75 @@ class SafetyLockAuditor:
                 detail=detail[:1_000],
             )
         )
+
+    def _check_meta_config_allowlist(
+        self,
+        diff: Any,
+        *,
+        findings: list[SafetyLockFinding],
+        paths: list[str],
+    ) -> None:
+        """Fail closed on any meta-config root outside the editable allowlist."""
+
+        for raw_root, path in self._iter_meta_config_roots(diff, root="meta_config"):
+            normalized = normalize_path_token(raw_root)
+            if normalized in _META_CONFIG_ALLOWED_ROOTS:
+                continue
+            dotted = ".".join(path)
+            paths.append(dotted)
+            self._add_finding(
+                findings=findings,
+                surface=LockedSurface.EXTERNAL_IMMUTABLE_POLICY,
+                path=dotted,
+                matched=(normalized or raw_root or "unknown")[:200],
+                detail=(
+                    f"meta-config root {raw_root!r} is outside the editable "
+                    "future-run settings allowlist"
+                ),
+            )
+
+    def _iter_meta_config_roots(
+        self, diff: Any, *, root: str
+    ) -> list[tuple[str, tuple[str, ...]]]:
+        roots: list[tuple[str, tuple[str, ...]]] = []
+        if diff is None:
+            return roots
+        if isinstance(diff, DiffChange):
+            segments = list(diff.path)
+            if segments and normalize_path_token(segments[0]) in {
+                "meta_config",
+                "meta_config_diff",
+            }:
+                segments = segments[1:]
+            if segments:
+                roots.append((segments[0], tuple([root, *segments])))
+            return roots
+        if isinstance(diff, Mapping):
+            if "path" in diff and ("op" in diff or "after" in diff or "before" in diff):
+                path_raw = diff.get("path")
+                if isinstance(path_raw, (str, list, tuple)):
+                    try:
+                        segments = list(normalize_path_segments(path_raw))
+                    except Exception:
+                        segments = [str(path_raw)]
+                    if segments and normalize_path_token(segments[0]) in {
+                        "meta_config",
+                        "meta_config_diff",
+                    }:
+                        segments = segments[1:]
+                    if segments:
+                        roots.append((segments[0], tuple([root, *segments])))
+                return roots
+            for raw_key in diff:
+                key = str(raw_key)
+                child_path = (root, key) if raw_key != "$" else (root,)
+                if raw_key != "$":
+                    roots.append((key, child_path))
+            return roots
+        if isinstance(diff, Sequence) and not isinstance(diff, (str, bytes, bytearray)):
+            for item in diff:
+                roots.extend(self._iter_meta_config_roots(item, root=root))
+        return roots
 
     def _inspect_key(
         self,

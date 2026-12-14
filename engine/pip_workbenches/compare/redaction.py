@@ -24,8 +24,16 @@ from pip_eval.experiments.redact import sanitize_text as _m04_sanitize_text
 COMPARE_REDACTION_POLICY = "compare_bundle_v1"
 
 _EXTRA_UNSAFE_PATTERNS: tuple[re.Pattern[str], ...] = (
+    # Email, SSN, bare secret tokens and extended private-path roots are
+    # inherited from the M0·4 firewall; these remain defense-in-depth duplicates
+    # for direct Compare callers and classify PII findings explicitly.
     re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"),
     re.compile(r"\b\d{3}-\d{2}-\d{4}\b"),
+    re.compile(r"\bgh[pousr]_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\bgithub_pat_[A-Za-z0-9_]{20,}\b"),
+    re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"),
+    re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
     re.compile(
         r"(?i)\b(?:token|api[_-]?token|auth[_-]?token|passphrase|credential|"
         r"private[_-]?key|secret[_-]?key)\s*[:=]\s*\S+"

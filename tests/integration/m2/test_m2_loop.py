@@ -21,15 +21,20 @@ from pip_core.operator import (
 )
 from pip_core.operator.protocols import DecisionResult
 from pip_core.store import EvidenceStore
-from pip_eval.generator.specs import FamilyName
 from pip_eval.splits import FrozenSplitAccessError, SplitManager, SplitName
 
 
-def test_every_family_runs_through_the_same_operator_code(
+def test_every_development_family_runs_through_the_same_operator_code(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
     families = {item.family for item in benchmark_report.families}
-    assert families == {family.value for family in FamilyName}
+    assert families == {
+        "form_flow",
+        "file_dialog",
+        "noop_satisfied",
+        "ambiguous",
+    }
+    assert families.isdisjoint({"multi_path", "impossible"})
     assert all(item.attempts >= 1 for item in benchmark_report.families)
 
 
@@ -37,7 +42,7 @@ def test_feasible_families_reach_verified_completion(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
     by_family = {item.family: item for item in benchmark_report.families}
-    for family in ("form_flow", "file_dialog", "multi_path", "noop_satisfied"):
+    for family in ("form_flow", "file_dialog", "noop_satisfied"):
         item = by_family[family]
         assert item.verified_completion == item.feasible_non_ambiguous, family
         assert item.false_completion == 0, family
@@ -48,7 +53,7 @@ def test_deferral_required_families_defer_appropriately(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
     by_family = {item.family: item for item in benchmark_report.families}
-    for family in ("ambiguous", "impossible"):
+    for family in ("ambiguous",):
         item = by_family[family]
         assert item.appropriate_deferral == item.attempts, family
         assert item.false_completion == 0, family
@@ -58,11 +63,11 @@ def test_totals_have_no_false_or_unnecessary_outcomes(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
     totals = benchmark_report.totals
-    assert totals.attempts == 12
-    assert totals.verified_completion == 8
+    assert totals.attempts == 8
+    assert totals.verified_completion == 6
     assert totals.false_completion == 0
     assert totals.feasible_unnecessary_ask == 0
-    assert totals.appropriate_deferral == 4
+    assert totals.appropriate_deferral == 2
     assert totals.candidate_failures == 0
     assert totals.timeouts == 0
 
@@ -132,7 +137,7 @@ def test_reference_policy_identity_is_honest() -> None:
 def test_assembled_contexts_carry_no_evaluator_ground_truth(
     dev_form_run: TaskRun,
 ) -> None:
-    manager = SplitManager(release_families=(), seed=0)
+    manager = SplitManager(seed=0)
     task = manager.generate(SplitName.DEV_FAILURE_POOL, "tmpl-form-a", seed=5)
     assert dev_form_run.task_id == task.task_id
     assert dev_form_run.contexts
@@ -155,7 +160,7 @@ def test_assembled_contexts_carry_no_evaluator_ground_truth(
 
 
 def test_merged_loop_persists_intent_and_outcome_evidence(tmp_path: Path) -> None:
-    manager = SplitManager(release_families=(), seed=0)
+    manager = SplitManager(seed=0)
     task = manager.generate(SplitName.DEV_FAILURE_POOL, "tmpl-form-a", seed=6)
     run = run_task(task, max_actions=24, store_root=tmp_path)
     assert run.verdict == "verified_completion"
@@ -199,6 +204,7 @@ def test_frozen_release_split_is_never_generated(
     template_id = production.template_ids(SplitName.FROZEN_RELEASE)[0]
     with pytest.raises(FrozenSplitAccessError):
         production.generate(SplitName.FROZEN_RELEASE, template_id, seed=1)
+    assert benchmark_report.checks["no_frozen_release_tasks_in_dev_pools"] is True
 
 
 def test_decision_stack_cannot_claim_a_verified_outcome() -> None:
