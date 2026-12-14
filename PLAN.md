@@ -458,6 +458,18 @@ Keep each item small and independently verifiable. Do not request live macOS per
 - [ ] **M1.3** Wire the typed customization catalog with first progressive controls (input resolution, model/profile selector, predict-only fork, diff preview, and reset). Verify changed pixels reach the model while untouched settings stay invariant.
 - [ ] **M1.4** Run held-out grounding and prediction checks, verify progressive disclosure UX (minimal on L0, effortless depth to L1–L3), and record real measurements and bottlenecks before moving to M2.
 
+**M2 status (internal baseline, not a release).** M2.1's typed run controller,
+pinned context envelope, progress ledger and policy/approval gate and M2.2's
+constrained decoding, adaptive Tier 0–2 routing, multi-signal verification and
+structured recovery are implemented in `engine/pip_core/operator/`. The merged
+all-family synthetic benchmark lives in `tests/integration/m2/`; its redacted
+internal baseline is committed at [`docs/baselines/m2.md`](./docs/baselines/m2.md)
+(all six families, zero false completions, appropriate deferral on
+ambiguous/impossible tasks, a matched-budget tier comparison and a recovery probe).
+Its decision source is a deterministic AX/OCR reference policy, **not** a
+vision-language model, and native macOS capture/actuation plus the measured Stop/
+Take Over path remain unverified until M3.
+
 ### Later options
 
 Consider voice control only after interruption and privacy controls are proven. Consider a visual node/graph canvas for agent and RSI flows only after text/structured L4 workbenches have proven reusable components. Consider isolated VM/remote desktop workers only after single-Mac computer use is rock-solid. Every addition must measurably improve computer-use performance or unlock a genuine flow-manipulation capability.

@@ -12,7 +12,7 @@
 
 ## Runnable commands
 
-Verified on linux-x64 with Python 3.12 through `uv` for milestone M0.1. The SwiftPM app is macOS 14+ only; see the caveat below.
+Verified on linux-x64 with Python 3.12 through `uv` for milestones M0.1 through M2.2. The SwiftPM app is macOS 14+ only; see the caveat below.
 
 ```bash
 # 1. Create the environment and install the editable engine + dev tools.
@@ -33,11 +33,15 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 
 Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`, `make handshake`, `make check`.
 
-Expected result at M0.1: `ruff` and `mypy` report no issues, `pytest` passes the full
-suite (438 tests: schema goldens/validation/hooks, IPC framing/envelope/session/
-queues/ledger/control-plane/live socket/subprocess handshake, and Python-Swift
-parity), and the handshake prints six steps and exits 0 while confirming socket
-mode `0o600` and `pre_dispatch_check=not_run`.
+Expected result at M2.2: `ruff` and `mypy` report no issues, and `pytest` passes the
+full suite (1217 passed, 3 skipped: schema goldens/validation/hooks, IPC framing/
+envelope/session/queues/ledger/control-plane/live socket/subprocess handshake,
+catalog/perception/models, operator state machine/context/ledger/policy, the M2.2
+decision stack in `tests/decision/`, the merged M2 closed-loop benchmark in
+`tests/integration/m2/`, and Python-Swift parity). The three skips are the
+real-model Apple-silicon paths that no Linux host can exercise. The handshake prints
+six steps and exits 0 while confirming socket mode `0o600` and
+`pre_dispatch_check=not_run`.
 
 Swift caveat: `swift build && swift test` requires macOS 14+ with a Swift 5.9+
 toolchain and is **unverified (macOS/SwiftUI excluded on linux-x64)** here. The
