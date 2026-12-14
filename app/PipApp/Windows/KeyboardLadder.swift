@@ -153,10 +153,9 @@ public struct PipKeyboardLadder: Equatable {
     /// empty workbench.
     public static let sideToolsUnavailableReason =
         "Side Tools (L4) arrive in M5. Nothing is opened until a workbench exists."
-    /// L3 stage controls belong to M1·3; the ladder can still show the L3 container
-    /// so Esc depth behavior is exercised end to end.
+    /// L3 stage tuning now has real controls; opening it is not a failure.
     public static let stageTuningNotice =
-        "Stage tuning controls arrive in M1·3. The L3 container is visible; controls are not wired yet."
+        "Stage tuning: at most five common controls per stage, with advanced controls folded."
     /// The exact backtracking sequence asserted by the ladder test.
     public static let escapeDepthBacktrack: [PipDepth] = [.l3, .l2, .l1, .l0]
 

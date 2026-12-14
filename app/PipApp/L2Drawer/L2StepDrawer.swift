@@ -322,8 +322,18 @@ public enum L2StageChip: String, Codable, CaseIterable, Identifiable {
         rawValue.capitalized
     }
 
-    /// Stage tuning opens the L3 container (controls arrive in M1·3).
+    /// Stage tuning opens the L3 container.
     public var targetDepth: PipDepth { .l3 }
+
+    /// Catalog stage this chip tunes. Chips without a dedicated M1 stage map to
+    /// the nearest stage that actually has controls.
+    public var catalogStage: ConfigStage {
+        switch self {
+        case .perception, .grounding: return .perception
+        case .context, .prompt, .reasoning, .sampling: return .reasoning
+        case .memory, .policy, .verifier: return .execution
+        }
+    }
 }
 
 // MARK: - Coordinate readout

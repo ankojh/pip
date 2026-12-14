@@ -142,7 +142,7 @@ public final class PipShellCoordinator: NSObject, NSWindowDelegate {
         case .l2:
             size = CGSize(width: 720, height: 660)
         case .l3:
-            size = CGSize(width: 470, height: 190)
+            size = CGSize(width: 470, height: 620)
         }
         panelController.panel.setContentSize(size)
         panelController.recenter(contentSize: size)

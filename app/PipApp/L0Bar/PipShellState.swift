@@ -44,6 +44,7 @@ public struct PipShellState: Equatable {
     public var reasoningEffort: PipReasoningEffort
     public var actionBudget: Int
     public var recordingDepth: PipRecordingDepth
+    public var l3Stage: ConfigStage
     public var imageLayer: L2ImageLayer
     public var steps: [L2StepPresentation]
     public var selectedStepId: String?
@@ -70,6 +71,7 @@ public struct PipShellState: Equatable {
         reasoningEffort: PipReasoningEffort = .medium,
         actionBudget: Int = 20,
         recordingDepth: PipRecordingDepth = .minimal,
+        l3Stage: ConfigStage = .perception,
         imageLayer: L2ImageLayer = .raw,
         steps: [L2StepPresentation] = [],
         selectedStepId: String? = nil,
@@ -95,6 +97,7 @@ public struct PipShellState: Equatable {
         self.reasoningEffort = reasoningEffort
         self.actionBudget = actionBudget
         self.recordingDepth = recordingDepth
+        self.l3Stage = l3Stage
         self.imageLayer = imageLayer
         self.steps = steps
         self.selectedStepId = selectedStepId
@@ -156,6 +159,7 @@ public enum PipShellAction: Equatable {
     case setImageLayer(L2ImageLayer)
     case setRecordingDepth(PipRecordingDepth)
     case stageJump(L2StageChip)
+    case selectL3Stage(ConfigStage)
     case deepAction(L2DeepAction, stepId: String)
     case setProfile(name: String, model: String)
     case setMode(PipExecutionMode)
@@ -375,14 +379,10 @@ public enum PipShellReducer {
             return reduceShortcut(&state, shortcut: shortcut, nowMS: nowMS)
 
         case .open(let depth):
+            state.depth = depth
             if depth == .l3 {
-                state.depth = .l3
-                state.notice = PipShellNotice(
-                    message: PipKeyboardLadder.stageTuningNotice,
-                    isUnavailable: true
-                )
-            } else {
-                state.depth = depth
+                // The L3 inspector owns the catalog; opening it is not a failure.
+                state.notice = nil
             }
             return [.resizePanel(state.depth)]
 
@@ -414,11 +414,13 @@ public enum PipShellReducer {
 
         case .stageJump(let chip):
             state.depth = .l3
-            state.notice = PipShellNotice(
-                message: "\(chip.label) stage: \(PipKeyboardLadder.stageTuningNotice)",
-                isUnavailable: true
-            )
+            state.l3Stage = chip.catalogStage
+            state.notice = nil
             return [.resizePanel(.l3)]
+
+        case .selectL3Stage(let stage):
+            state.l3Stage = stage
+            return []
 
         case .deepAction(let deepAction, let stepId):
             guard let step = state.steps.first(where: { $0.stepId == stepId }) else {
@@ -557,7 +559,9 @@ public enum PipShellReducer {
             return reduce(&state, .stop(reason: "Emergency stop shortcut"), nowMS: nowMS)
         case .depthChanged(_, _, let notice):
             if let notice {
-                state.notice = PipShellNotice(message: notice, isUnavailable: true)
+                // Depth changes are navigational, not failures. The L3 inspector is
+                // fully wired, so its entry notice is informational.
+                state.notice = PipShellNotice(message: notice, isUnavailable: false)
             } else if state.notice?.isUnavailable == true {
                 state.notice = nil
             }

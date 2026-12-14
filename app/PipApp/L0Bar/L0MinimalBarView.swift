@@ -55,20 +55,7 @@ public struct PipShellRootView: View {
         case .l2:
             L2StepDrawer(store: store)
         case .l3:
-            VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-                Text("Stage Tuning · L3")
-                    .font(PipTypeRole.body.font(in: theme, weight: .semibold))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-                Text(PipKeyboardLadder.stageTuningNotice)
-                    .font(PipTypeRole.metadata.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(PipSpacing.betweenControls)
-            .frame(width: 420, alignment: .leading)
-            .background(PipSurfaceBackground(cornerRadius: PipRadius.medium))
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(Text("Stage tuning at L3. Controls arrive in M1.3."))
+            L3StageTuningInspectorView(store: store)
         }
     }
 
