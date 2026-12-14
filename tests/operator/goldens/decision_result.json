@@ -1,0 +1,82 @@
+{
+  "diagnostics": {
+    "completion_tokens": 12,
+    "latency_ms": 42,
+    "model_id": "invented-model",
+    "model_revision": "rev-1",
+    "notes": [
+      "golden fixture"
+    ],
+    "parse_error": null,
+    "prompt_tokens": 100,
+    "timed_out": false
+  },
+  "generation": 3,
+  "proposal": {
+    "action_type": "click",
+    "expected_visible_change": "the invented form advances",
+    "generation": 3,
+    "observation_hash": "4f1d9aa6b1aa5826435308fac1761016dba7c5f0fcd03b461d121dcb47fd8172",
+    "observation_id": "obs-0003",
+    "payload": null,
+    "proposal_id": "prop-golden-001",
+    "rationale": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "str"
+    },
+    "run_id": "run-golden",
+    "schema_version": "1.0",
+    "step_id": "step-0003",
+    "target": {
+      "coordinates": {
+        "display_bounds": null,
+        "display_id": "display-0",
+        "point": {
+          "x": 120.0,
+          "y": 80.0
+        },
+        "space": "desktop_points"
+      },
+      "element_ref": null,
+      "region": null
+    }
+  },
+  "reasoning_trace": {
+    "candidate_scores": [],
+    "edited_text": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "str"
+    },
+    "flow_type": "single_pass",
+    "provenance": "native_thinking",
+    "raw_text": "invented reasoning text",
+    "raw_token_count": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "int"
+    },
+    "run_id": "run-golden",
+    "schema_version": "1.0",
+    "step_id": "step-0003",
+    "summary_text": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "str"
+    },
+    "thinking_token_count": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "int"
+    },
+    "token_budget": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": "int"
+    },
+    "trace_id": "trace-golden-001"
+  },
+  "record_type": "decision_result",
+  "schema_version": "1.0"
+}

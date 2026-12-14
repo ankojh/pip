@@ -1,0 +1,15 @@
+{
+  "action_type": "click",
+  "dispatch_id": "dispatch-golden-001",
+  "observation_hash": "4f1d9aa6b1aa5826435308fac1761016dba7c5f0fcd03b461d121dcb47fd8172",
+  "observation_id": "obs-0003",
+  "outcome_verdict": "confirmed",
+  "payload_hash": "af9a149b0e1f4612f32fc4be1a7f7e1ee0bc179d5d1654e3ee2843848467a58c",
+  "proposal_id": "prop-golden-001",
+  "record_type": "step_history_entry",
+  "recorded_at_ms": 1060000,
+  "schema_version": "1.0",
+  "step_id": "step-0003",
+  "summary": "click -> confirmed (expected: the invented form advances)",
+  "target_hash": "51429c85d875c932d0cc7edc091172feda6bc2e163c039ece9aab65a18edf127"
+}

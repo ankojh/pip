@@ -1,0 +1,15 @@
+{
+  "attempt": 1,
+  "crop": null,
+  "evidence_refs": [
+    "dispatch:dispatch-golden-001",
+    "observation:obs-0003"
+  ],
+  "kind": "reconcile_unknown",
+  "question": "Did the invented form advance?",
+  "rationale": "the last effect could not be classified; inspect before retrying",
+  "record_type": "recovery_action",
+  "recovery_id": "recovery-golden-001",
+  "replan_hint": null,
+  "schema_version": "1.0"
+}
