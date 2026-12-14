@@ -23,7 +23,7 @@ app/.swiftpm/
 *.sqlite3
 data/private/
 captures/
-weights/
+/weights/
 
 # OS noise
 .DS_Store

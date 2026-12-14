@@ -40,7 +40,7 @@ from pip_core.operator.routing import (
 )
 from pip_core.schemas import ActionType, PerceptionChannel, Proposal, Region
 from pip_eval.generator import TaskGenerator
-from pip_eval.generator.specs import FamilyName
+from pip_eval.generator.specs import FamilyName, TaskInstance
 from pip_eval.splits import FrozenSplitAccessError, SplitManager, SplitName
 
 BENCHMARK_VERSION = "m2.2.benchmark.v1"
@@ -119,10 +119,11 @@ class StaleCaptureWorld:
 class M2BenchmarkConfig:
     """Deterministic benchmark configuration.
 
-    ``release_families=()`` builds a *development manifest* that keeps every
-    template cluster whole while exposing all six families to dev/validation. The
-    production manifest (which withholds ``multi_path`` and ``impossible``) stays
-    closed; the frozen release split is never generated for metrics or tuning.
+    The benchmark always uses the production ``SplitManager`` manifest: its
+    ``dev_failure_pool`` and ``sandbox_validation`` splits contain only
+    non-release families/clusters, while every production frozen-release
+    template and family (``multi_path`` and ``impossible``) stays withheld and
+    closed. The frozen release split is never generated for metrics or tuning.
     """
 
     seeds_per_template: int = 1
@@ -368,14 +369,20 @@ def render_markdown(report: M2BenchmarkReport) -> str:
         "",
         "## Split and threshold provenance",
         "",
-        "- Development manifest: every template cluster stays whole and all six M0·2",
-        "  families are exposed to `dev_failure_pool` / `sandbox_validation`.",
+        "- Production split manifest: `dev_failure_pool` / `sandbox_validation`",
+        "  contain only non-release template clusters/families; production frozen-",
+        "  release families and templates are excluded from calibration and",
+        "  evaluation.",
         "- Frozen release split: **not opened** — never generated, never read for",
         "  metrics, threshold fitting or diagnosis (`frozen_release_access_count = 0`).",
-        f"- Production manifest release families (kept closed here): "
+        f"- Production manifest release families (withheld from dev/sandbox and kept "
+        f"closed here): "
         f"{', '.join(f'`{name}`' for name in report.parent_manifest.release_families)}.",
         f"- Production frozen templates (unopened): "
         f"{', '.join(f'`{name}`' for name in report.parent_manifest.frozen_template_ids)}.",
+        "- Every calibration/dev/sandbox task id, template family and family is",
+        "  disjoint from the production frozen-release split (training split-",
+        "  firewall audit passes).",
     ]
     if fit is not None:
         lines.extend(
@@ -415,7 +422,8 @@ def render_markdown(report: M2BenchmarkReport) -> str:
             "`false_completion / (verified + false_completion)`. `Unnecessary ask`",
             "counts clarifications or aborts on feasible, non-ambiguous tasks.",
             "`Deferral` is `appropriate_deferral / deferral_required` over the",
-            "ambiguous and impossible families. `Recovered` counts tasks that hit a",
+            "development deferral-required families (`ambiguous` here; production",
+            "frozen-release `impossible` is withheld). `Recovered` counts tasks that hit a",
             "contradicted step and still finished with a verified outcome.",
             "",
             "## Verdict breakdown",
@@ -499,6 +507,30 @@ def render_markdown(report: M2BenchmarkReport) -> str:
     return "\n".join(lines)
 
 
+def build_calibration_tasks(
+    config: M2BenchmarkConfig | None = None,
+) -> tuple[TaskInstance, ...]:
+    """Return the exact production-manifest dev tasks used for calibration."""
+
+    cfg = config if config is not None else M2BenchmarkConfig()
+    manager = SplitManager(seed=cfg.split_seed)
+    frozen = manager.manifest().assignment(SplitName.FROZEN_RELEASE)
+    frozen_templates = set(frozen.template_ids)
+    frozen_families = set(frozen.family_ids)
+    tasks: list[TaskInstance] = []
+    for template_id in manager.template_ids(SplitName.DEV_FAILURE_POOL):
+        task = manager.generate(SplitName.DEV_FAILURE_POOL, template_id, seed=1)
+        if task.template_id in frozen_templates or task.family_id in frozen_families:
+            raise M2BenchmarkError(
+                "calibration task overlaps the production frozen-release split",
+                task_id=task.task_id,
+                template_id=task.template_id,
+                family_id=task.family_id.value,
+            )
+        tasks.append(task)
+    return tuple(tasks)
+
+
 class M2BenchmarkSuite:
     """Run the merged M2 benchmark and build the redacted report."""
 
@@ -510,21 +542,32 @@ class M2BenchmarkSuite:
         return self._config
 
     def run(self) -> M2BenchmarkReport:
-        """Execute every family, the tier arms and the recovery probe."""
+        """Execute every development family, tier arms and recovery probe."""
 
-        manager = SplitManager(release_families=(), seed=self._config.split_seed)
-        if manager.template_ids(SplitName.FROZEN_RELEASE):
+        manager = SplitManager(seed=self._config.split_seed)
+        frozen = manager.manifest().assignment(SplitName.FROZEN_RELEASE)
+        frozen_template_ids = set(frozen.template_ids)
+        frozen_family_ids = set(frozen.family_ids)
+        dev_templates = set(manager.template_ids(SplitName.DEV_FAILURE_POOL))
+        sandbox_templates = set(manager.template_ids(SplitName.SANDBOX_VALIDATION))
+        if (dev_templates | sandbox_templates) & frozen_template_ids:
             raise M2BenchmarkError(
-                "the development manifest must not own frozen release templates"
+                "production dev/sandbox pools must not own frozen release templates"
             )
+        if manager.template_ids(SplitName.FROZEN_RELEASE) != sorted(frozen_template_ids):
+            raise M2BenchmarkError("production frozen release templates are invalid")
         families = TaskGenerator().families()
         family_info = {family.family_id: family for family in families}
+        development_families = tuple(
+            family
+            for family in families
+            if family.family_id not in frozen_family_ids
+        )
 
         # Calibration pass on development data only: thresholds are fitted from
         # the dev failure pool, then the reported baseline runs under them.
         calibration: list[TaskRun] = []
-        for template_id in manager.template_ids(SplitName.DEV_FAILURE_POOL):
-            task = manager.generate(SplitName.DEV_FAILURE_POOL, template_id, seed=1)
+        for task in build_calibration_tasks(self._config):
             calibration.append(
                 dataclasses.replace(
                     run_task(
@@ -566,7 +609,7 @@ class M2BenchmarkSuite:
                         )
                     )
         metrics: list[FamilyMetrics] = []
-        for family in families:
+        for family in development_families:
             family_runs = [run for run in runs if run.family is family.family_id]
             info = family_info[family.family_id]
             metrics.append(
@@ -581,7 +624,14 @@ class M2BenchmarkSuite:
 
         tiers = self._tier_arms(manager, thresholds)
         recovery = self._recovery_probe(manager, thresholds)
-        checks = self._checks(runs)
+        checks = self._checks(
+            runs,
+            development_family_ids={
+                family.family_id for family in development_families
+            },
+            frozen_template_ids=frozen_template_ids,
+            frozen_family_ids=frozen_family_ids,
+        )
         parent = self._parent_manifest()
         if parent.frozen_opened:
             raise M2BenchmarkError("the frozen release split was opened")
@@ -715,7 +765,13 @@ class M2BenchmarkSuite:
         )
 
     @staticmethod
-    def _checks(runs: Sequence[TaskRun]) -> dict[str, bool]:
+    def _checks(
+        runs: Sequence[TaskRun],
+        *,
+        development_family_ids: set[FamilyName] | None = None,
+        frozen_template_ids: set[str] | None = None,
+        frozen_family_ids: set[FamilyName] | None = None,
+    ) -> dict[str, bool]:
         import inspect
         import re
 
@@ -728,13 +784,27 @@ class M2BenchmarkSuite:
         imports_evaluator = bool(
             re.search(r"^\s*(?:from|import)\s+pip_eval\b", operator_sources, re.M)
         )
+        expected_families = (
+            development_family_ids
+            if development_family_ids is not None
+            else {family.value for family in FamilyName}  # type: ignore[assignment]
+        )
+        frozen_templates = frozen_template_ids or set()
+        frozen_families = frozen_family_ids or set()
         return {
             "operator_core_imports_no_evaluator_ground_truth": not imports_evaluator,
             "zero_false_completions": all(
                 run.verdict != "false_completion" for run in runs
             ),
-            "all_families_exercised": len({run.family for run in runs})
-            == len(FamilyName),
+            "all_development_families_exercised": len(
+                {run.family for run in runs}
+            )
+            == len(expected_families),
+            "no_frozen_release_tasks_in_dev_pools": all(
+                run.template_id not in frozen_templates
+                and run.family not in frozen_families
+                for run in runs
+            ),
             "every_run_completed_or_deferred": all(
                 run.state in {"complete", "stopped", "paused"} for run in runs
             ),
@@ -759,6 +829,7 @@ __all__ = [
     "ParentManifest",
     "StaleCaptureWorld",
     "TierArm",
+    "build_calibration_tasks",
     "build_default_report",
     "render_markdown",
 ]

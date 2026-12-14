@@ -160,6 +160,35 @@ def test_export_scrubs_a_hand_built_failure_detail() -> None:
     assert "/home/" not in json.dumps(exported)
 
 
+_REDACTION_AUDIT_INPUTS = [
+    r"C:\Users\alice\notes.txt",
+    "/Volumes/Backup/alice/secret.txt",
+    "/Library/Keychains/login.keychain",
+    "ghp_" + "a" * 36,
+    "github_pat_" + "b" * 36,
+    "xoxb-" + "c" * 24,
+    "AKIAIOSFODNN7EXAMPLE",
+    (
+        "eyJhbGciOiJIUzI1NiJ9."
+        "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        "dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"
+    ),
+    "alice@example.com",
+    "/Users/alice/notes.txt",
+]
+
+
+@pytest.mark.parametrize("text", _REDACTION_AUDIT_INPUTS)
+def test_redaction_covers_private_paths_bare_secrets_and_pii(text: str) -> None:
+    from pip_eval.experiments.redact import find_unsafe_text, sanitize_text
+
+    assert find_unsafe_text(text)
+    sanitized, count = sanitize_text(text)
+    assert count >= 1
+    assert sanitized == "<redacted>"
+    assert find_unsafe_text(sanitized) == []
+
+
 def test_export_refuses_a_private_path_in_the_declaration() -> None:
     spec = build_spec(
         arms=[

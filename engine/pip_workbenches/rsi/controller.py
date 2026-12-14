@@ -263,6 +263,13 @@ class RSIRunConfig(StrictModel):
                 f"meta-config edit may not address immutable policy keys: {locked}",
                 findings=(),
             )
+        unknown = sorted(key for key in changes if key not in RSIRunConfig.model_fields)
+        if unknown:
+            # Preserve pydantic's standard extra-field ValidationError for
+            # unknown knobs before the safety lock's allowlist rejection.
+            RSIRunConfig.model_validate(
+                {**self._body(), **{key: changes[key] for key in unknown}}
+            )
         SafetyLockAuditor().assert_meta_config_diff_clean(changes)
         payload = self.model_dump(mode="json")
         payload.pop("config_sha256", None)

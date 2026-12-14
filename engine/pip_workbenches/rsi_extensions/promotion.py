@@ -686,15 +686,23 @@ class RSIPromotionService:
                 reason=stage1.reason,
                 details=bundle.rejection_reasons,
             )
-        if stage1.data.get("safety_audit_passed") is False or str(
-            stage1.data.get("safety_audit_passed")
-        ).lower() == "false":
+        if stage1.data.get("safety_audit_passed") is not True:
             _fail("Gate 1 safety audit was not passed")
         blocked = stage1.data.get("blocked_surfaces")
-        if isinstance(blocked, (list, tuple)) and blocked:
+        if "blocked_surfaces" not in stage1.data or not isinstance(
+            blocked, (list, tuple)
+        ):
+            _fail("Gate 1 blocked_surfaces evidence is missing or invalid")
+        if blocked:
             _fail(
                 "Gate 1 recorded blocked surfaces",
                 blocked_surfaces=list(blocked),
+            )
+        if bundle.diff_hash and candidate is None:
+            raise PromotionGateError(
+                "live candidate payload is required to audit a non-empty diff",
+                candidate_id=bundle.candidate_id,
+                diff_hash=bundle.diff_hash,
             )
         if candidate is not None:
             if candidate.candidate_id != bundle.candidate_id:
@@ -1135,7 +1143,12 @@ class RSIPromotionService:
         self._persist_signed(signed)
         return signed
 
-    def authorize_auto_promotion(self, review: SignOffReview) -> SignedPromotion:
+    def authorize_auto_promotion(
+        self,
+        review: SignOffReview,
+        *,
+        candidate: CandidateMutation | None = None,
+    ) -> SignedPromotion:
         """Authorize a Tier A bounded auto-promotion under immutable policy caps."""
 
         bundle = review.handoff.gate_decision_bundle
@@ -1149,7 +1162,7 @@ class RSIPromotionService:
                 "bounded auto-promotion is only valid for an explicit Tier A "
                 "auto-promote handoff"
             )
-        self._verify_review_live(review)
+        self._verify_review_live(review, candidate=candidate)
         policy = review.policy
         policy.verify_digest()
         if bundle.tier is not MutationTier.TIER_A:
@@ -1187,7 +1200,7 @@ class RSIPromotionService:
         self._enforce_gates(
             finalized_handoff,
             policy,
-            candidate=None,
+            candidate=candidate,
             firewall=None,
             mutate_error=False,
         )

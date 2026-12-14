@@ -25,9 +25,9 @@ def test_tier_arms_use_matched_caps_and_report_every_call(
 ) -> None:
     assert len(benchmark_report.tiers) == 4
     for arm in benchmark_report.tiers:
-        assert arm.attempts == 6
-        assert arm.completion_attempts == 4
-        assert arm.verified_completion == 4
+        assert arm.attempts == 4
+        assert arm.completion_attempts == 3
+        assert arm.verified_completion == 3
         assert arm.false_completion == 0
         assert arm.timeouts == 0
         assert arm.candidate_failures == 0
@@ -58,7 +58,7 @@ def test_tier_2_spends_more_candidates_for_the_same_outcome(
 
 
 def test_forced_tier_is_recorded_on_every_trace() -> None:
-    manager = SplitManager(release_families=(), seed=0)
+    manager = SplitManager(seed=0)
     task = manager.generate(SplitName.DEV_FAILURE_POOL, "tmpl-form-a", seed=1)
     run = run_task(
         task,
@@ -75,7 +75,7 @@ def test_router_thresholds_are_fitted_on_development_data_only(
     fit = benchmark_report.thresholds.fit
     assert fit is not None
     assert fit.split == "dev_failure_pool"
-    assert fit.sample_size == 6
+    assert fit.sample_size == 4
     assert fit.method == "density_p50"
     assert 0.0 <= benchmark_report.thresholds.margin_floor <= 1.0
     assert 0.0 < benchmark_report.thresholds.density_floor <= 1.0
@@ -135,34 +135,45 @@ def test_report_is_deterministic_and_redacted(
     assert "Null finding" in first
     assert not re.search(r"/home/|/Users/|ak-[0-9a-f]{32}", first)
     assert benchmark_report.checks["zero_false_completions"] is True
-    assert benchmark_report.checks["all_families_exercised"] is True
+    assert benchmark_report.checks["all_development_families_exercised"] is True
 
 
 def test_report_totals_carry_raw_denominators(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
     totals = benchmark_report.totals
-    assert totals.attempts == 12
-    assert totals.deferral_required == 4
-    assert totals.feasible_non_ambiguous == 8
+    assert totals.attempts == 8
+    assert totals.deferral_required == 2
+    assert totals.feasible_non_ambiguous == 6
     assert totals.verdicts == {
-        "appropriate_deferral": 4,
-        "verified_completion": 6,
+        "appropriate_deferral": 2,
+        "verified_completion": 4,
         "verified_noop": 2,
     }
 
 
-def test_suite_uses_a_development_manifest_and_keeps_the_release_closed(
+def test_suite_uses_production_manifest_and_keeps_release_closed(
     benchmark_report: M2BenchmarkReport,
 ) -> None:
-    # The development manifest keeps the frozen split empty so all six families
-    # are exercised; the production manifest withholds the release families and
-    # the benchmark never generates it.
-    development = SplitManager(release_families=(), seed=0)
-    assert development.template_ids(SplitName.FROZEN_RELEASE) == []
+    # The benchmark uses the production manifest's dev/sandbox pools only; the
+    # production frozen-release families and templates remain withheld/closed.
     production = SplitManager(seed=0)
+    frozen = production.manifest().assignment(SplitName.FROZEN_RELEASE)
     assert production.template_ids(SplitName.FROZEN_RELEASE) != []
     assert benchmark_report.parent_manifest.frozen_opened is False
+    assert benchmark_report.parent_manifest.release_families == tuple(
+        sorted(family.value for family in frozen.family_ids)
+    )
+    assert benchmark_report.parent_manifest.frozen_template_ids == tuple(
+        sorted(frozen.template_ids)
+    )
+    dev_template_ids = set(production.template_ids(SplitName.DEV_FAILURE_POOL))
+    sandbox_template_ids = set(
+        production.template_ids(SplitName.SANDBOX_VALIDATION)
+    )
+    assert (dev_template_ids | sandbox_template_ids).isdisjoint(
+        set(frozen.template_ids)
+    )
 
 
 def test_score_units_are_not_conflated_in_the_operator_api() -> None:

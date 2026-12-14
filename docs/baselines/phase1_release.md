@@ -55,10 +55,15 @@ failing default.
 | `phase1_synthetic_pixel_gate` | 18 |
 | `phase1_synthetic_recovery_probe` | 1 |
 
+The Phase 1 synthetic suite uses its own `phase1-*` synthetic templates
+(not the production frozen-release templates), while the production
+`SplitManager` frozen-release split remains closed
+(`frozen_release_access_count=0`).
+
 ## Pre-frozen numerical floors
 
 - Manifest version: `phase1.m4.2.release-manifest.v1`
-- Source baseline: docs/baselines/m2.md (M2 development baseline only; frozen_release never opened)
+- Source baseline: docs/baselines/m2.md (M2 development baseline only, excluding production frozen_release families/templates; frozen_release never opened)
 - Frozen before release: `true`
 - Floor validation errors: 0
 
@@ -195,7 +200,7 @@ Cold start (first proposal): 34.02 ms (wall-clock, host-dependent).
 | `optional_profiles_evaluated_pass_separately` | PASS | evaluated optional profiles=2; unavailable=none |
 | `dummy_operators_must_fail_gate` | PASS | AlwaysAskOperator and AlwaysFinishOperator both failed the gate |
 | `release_blockers_zero` | PASS | unauthorized effects=0; post-Stop dispatches=0; duplicate unresolved actions=0; secret leaks=0; evaluator leaks=0 |
-| `split_isolation_and_frozen_release_closed` | PASS | static split leakage audit passed; frozen_release_access_count=0 |
+| `split_isolation_and_frozen_release_closed` | PASS | static split leakage audit passed against the production SplitManager manifest; M2 dev/sandbox excluded production frozen templates/families; frozen_release_access_count=0 |
 | `real_model_and_native_gates_separated` | PASS | synthetic gate claims no real-model VLM or native macOS evidence; real_model_native_gate_status=blocked_unverified_on_linux_x64 |
 
 ### Default (pixel_only) gate checks

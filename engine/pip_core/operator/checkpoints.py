@@ -427,6 +427,7 @@ class ProgressCheckpoint(StrictModel):
     operator_state: OperatorState
     verified_ledger_entries: tuple[CheckpointLedgerEntry, ...] = ()
     unresolved_ledger_entries: tuple[CheckpointLedgerEntry, ...] = ()
+    blocked_dispatch_ids: tuple[str, ...] = ()
     remaining_budget: CheckpointBudget
     active_scope: CheckpointScope
     last_observation_hash: str | None = Field(
@@ -468,6 +469,9 @@ class ProgressCheckpoint(StrictModel):
 
         data = self.model_dump(mode="json")
         data.pop("integrity_digest", None)
+        if not data.get("blocked_dispatch_ids"):
+            # Preserve digest compatibility with pre-blocked-id checkpoints.
+            data.pop("blocked_dispatch_ids", None)
         return data
 
     def verify_integrity(self) -> None:
@@ -847,6 +851,7 @@ class CheckpointManager:
         self._lock = threading.RLock()
         self._seq_by_run: dict[str, int] = {}
         self._consumed_resumes: set[tuple[str, int, str]] = set()
+        self._blocked_by_run: dict[str, set[str]] = {}
 
     @property
     def directory(self) -> Path:
@@ -930,6 +935,7 @@ class CheckpointManager:
         pending_action: PendingActionRecord | None = None,
         kind: CheckpointKind = CheckpointKind.VERIFIED_MILESTONE,
         note: str = "",
+        blocked_dispatch_ids: Sequence[str] = (),
     ) -> ProgressCheckpoint:
         """Atomically persist one checkpoint and mirror it into the store."""
 
@@ -961,6 +967,18 @@ class CheckpointManager:
             )
         with self._lock:
             seq = self._next_seq_locked(run_id)
+            merged_blocked = tuple(
+                sorted(
+                    {
+                        str(item)
+                        for item in (
+                            *blocked_dispatch_ids,
+                            *self._blocked_by_run.get(run_id, set()),
+                        )
+                        if str(item)
+                    }
+                )
+            )
             body = ProgressCheckpoint(
                 schema_version=CHECKPOINT_SCHEMA_VERSION,
                 run_id=run_id,
@@ -969,6 +987,7 @@ class CheckpointManager:
                 operator_state=operator_state,
                 verified_ledger_entries=tuple(verified_ledger_entries),
                 unresolved_ledger_entries=tuple(unresolved_ledger_entries),
+                blocked_dispatch_ids=merged_blocked,
                 remaining_budget=remaining_budget,
                 active_scope=active_scope,
                 last_observation_hash=last_observation_hash,
@@ -988,6 +1007,7 @@ class CheckpointManager:
             checkpoint = body.model_copy(update={"integrity_digest": digest})
             self._write_atomic(self._path_for(run_id, seq), checkpoint.canonical_json())
             self._seq_by_run[run_id] = seq
+            self._blocked_by_run.setdefault(run_id, set()).update(merged_blocked)
             if self._store is not None:
                 self._mirror_event(checkpoint)
             return checkpoint
@@ -1106,7 +1126,60 @@ class CheckpointManager:
                 f"checkpoint {path.name!r} sequence disagrees with its filename"
             )
         checkpoint.verify_integrity()
+        self._blocked_by_run.setdefault(run_id, set()).update(
+            checkpoint.blocked_dispatch_ids
+        )
         return checkpoint
+
+    def blocked_dispatch_ids(self, run_id: str) -> tuple[str, ...]:
+        """Persisted dispatch ids permanently blocked from replay for a run."""
+
+        with self._lock:
+            blocked = set(self._blocked_by_run.get(run_id, set()))
+            latest = self.load_latest(run_id)
+            if latest is not None:
+                blocked.update(latest.blocked_dispatch_ids)
+            self._blocked_by_run[run_id] = blocked
+            return tuple(sorted(blocked))
+
+    def persist_blocked_dispatch_ids(
+        self, run_id: str, dispatch_ids: Sequence[str]
+    ) -> tuple[str, ...]:
+        """Atomically persist replay-blocked dispatch ids alongside the checkpoint."""
+
+        with self._lock:
+            pending = {str(item) for item in dispatch_ids if str(item)}
+            existing = set(self.blocked_dispatch_ids(run_id))
+            merged = tuple(sorted(existing | pending))
+            self._blocked_by_run.setdefault(run_id, set()).update(merged)
+            if not merged:
+                return ()
+            latest = self.load_latest(run_id)
+            if latest is None:
+                return merged
+            if merged == tuple(sorted(set(latest.blocked_dispatch_ids))):
+                return merged
+            self.save(
+                run_id=latest.run_id,
+                generation=latest.generation,
+                operator_state=latest.operator_state,
+                verified_ledger_entries=latest.verified_ledger_entries,
+                unresolved_ledger_entries=latest.unresolved_ledger_entries,
+                remaining_budget=latest.remaining_budget,
+                active_scope=latest.active_scope,
+                last_observation_hash=latest.last_observation_hash,
+                last_observation_id=latest.last_observation_id,
+                last_geometry_epoch=latest.last_geometry_epoch,
+                last_window_id=latest.last_window_id,
+                last_display_id=latest.last_display_id,
+                in_flight_dispatch_id=latest.in_flight_dispatch_id,
+                dispatch_phase=latest.dispatch_phase,
+                pending_action=latest.pending_action,
+                kind=CheckpointKind.STATE_BOUNDARY,
+                note="blocked unresolved dispatch ids persisted after resume confirmation",
+                blocked_dispatch_ids=merged,
+            )
+            return merged
 
     def history(self, run_id: str) -> tuple[ProgressCheckpoint, ...]:
         """Every valid checkpoint for a run in ascending sequence order."""
@@ -1507,7 +1580,7 @@ class CheckpointManager:
                 )
             self._consumed_resumes.add(key)
         blocked = tuple(action.dispatch_id for action in summary.unresolved_actions)
-        return ResumeDecision(
+        decision = ResumeDecision(
             run_id=summary.run_id,
             checkpoint_seq=summary.checkpoint_seq,
             generation=confirmation.generation,
@@ -1524,6 +1597,23 @@ class CheckpointManager:
                 "fresh user confirmation accepted; resume from confirmed progress "
                 "only and block every unresolved dispatch from replay"
             ),
+        )
+        # Automatically register and persist the blocked dispatch ids so neither
+        # this process nor a restarted process can replay an unresolved action.
+        self.persist_blocked_dispatch_ids(summary.run_id, blocked)
+        return decision
+
+    def confirm_resume(
+        self,
+        summary: ReconciliationSummary,
+        confirmation: ResumeConfirmation,
+        *,
+        expected_generation: int | None = None,
+    ) -> ResumeDecision:
+        """Confirm resume and register replay-blocked dispatch ids durably."""
+
+        return self.validate_resume(
+            summary, confirmation, expected_generation=expected_generation
         )
 
     def restore_ledger(self, checkpoint: ProgressCheckpoint) -> ProgressLedger:
@@ -1679,7 +1769,9 @@ class CheckpointRecorder:
         self._last_decision: PolicyDecision | None = None
         self._current_dispatch_id: str | None = None
         self._approved_proposals: set[str] = set()
-        self._blocked_dispatch_ids: set[str] = set()
+        self._blocked_dispatch_ids: set[str] = set(
+            manager.blocked_dispatch_ids(run_id)
+        )
         self._milestone_keys: set[tuple[str, ...]] = set()
 
     @property
@@ -1705,6 +1797,15 @@ class CheckpointRecorder:
 
         with self._lock:
             self._blocked_dispatch_ids.update(decision.replay_blocked_dispatch_ids)
+            persisted = self._manager.persist_blocked_dispatch_ids(
+                self._run_id, decision.replay_blocked_dispatch_ids
+            )
+            self._blocked_dispatch_ids.update(persisted)
+
+    def _reload_blocked_dispatch_ids(self) -> None:
+        self._blocked_dispatch_ids.update(
+            self._manager.blocked_dispatch_ids(self._run_id)
+        )
 
     def instrument(
         self,
@@ -1825,6 +1926,7 @@ class CheckpointRecorder:
                 pending_action=pending_action,
                 kind=kind,
                 note=note,
+                blocked_dispatch_ids=tuple(sorted(self._blocked_dispatch_ids)),
             )
             self._last_checkpoint = checkpoint
             return checkpoint
@@ -1959,6 +2061,7 @@ class CheckpointRecorder:
         self, proposal: Proposal, dispatch_id: str, observation: WorldObservation | None
     ) -> None:
         with self._lock:
+            self._reload_blocked_dispatch_ids()
             if dispatch_id in self._blocked_dispatch_ids:
                 raise DuplicateUnresolvedActionError(
                     f"dispatch {dispatch_id!r} is blocked because its unresolved "

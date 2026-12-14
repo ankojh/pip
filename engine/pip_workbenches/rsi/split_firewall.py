@@ -333,7 +333,7 @@ class SplitIsolationReport(StrictModel):
     release_queries_used: int = Field(ge=0)
     max_release_queries_per_split: int = Field(ge=1)
     rotation_required: bool
-    release_query_count_persistent: Literal[True] = True
+    release_query_count_persistent: bool = False
 
 
 class _ActorContext:
@@ -656,6 +656,13 @@ class SplitFirewall:
         """
 
         ensure_sha256(finalist_sha256, "finalist_sha256")
+        if self._ledger_path is None:
+            raise SplitIsolationError(
+                "frozen_release evaluation requires a persistent ledger_path; "
+                "refusing to open the release split without durable query "
+                "accounting",
+                manifest_id=self._manifest_id,
+            )
         with self._lock:
             self._current_ledger()  # refresh/verify persisted ledger first
             records = self._ledger.queries.get(self._manifest_id, ())
@@ -829,6 +836,7 @@ class SplitFirewall:
             release_queries_used=used,
             max_release_queries_per_split=self._policy.max_release_queries_per_split,
             rotation_required=used >= self._policy.max_release_queries_per_split,
+            release_query_count_persistent=self._ledger_path is not None,
         )
 
     def verify_persisted_ledger(self) -> None:

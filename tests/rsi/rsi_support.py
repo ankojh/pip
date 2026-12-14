@@ -8,6 +8,7 @@ personal data.
 from __future__ import annotations
 
 import hashlib
+import tempfile
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -386,6 +387,10 @@ def build_controller(
 ) -> RSIController:
     manager = split_manager if split_manager is not None else SplitManager()
     resolved_policy = policy if policy is not None else make_policy(split_manager=manager)
+    if ledger_path is None and firewall is None:
+        ledger_path = (
+            Path(tempfile.mkdtemp(prefix="pip-rsi-controller-ledger-")) / "ledger.json"
+        )
     fw = (
         firewall
         if firewall is not None
@@ -447,4 +452,8 @@ def make_firewall(
 ) -> SplitFirewall:
     manager = split_manager if split_manager is not None else SplitManager()
     resolved_policy = policy if policy is not None else make_policy(split_manager=manager)
+    if ledger_path is None:
+        ledger_path = (
+            Path(tempfile.mkdtemp(prefix="pip-rsi-firewall-ledger-")) / "ledger.json"
+        )
     return SplitFirewall(resolved_policy, split_manager=manager, ledger_path=ledger_path)
