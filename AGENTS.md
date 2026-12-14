@@ -8,7 +8,44 @@
 2. Identify the requested capability and the smallest relevant item in [delivery](./PLAN.md#11-delivery). With no more specific direction, start at the earliest unmet milestone (Phase 1 builds flawless computer use before Phase 2 adds L4 side-tool workbenches). Do not scaffold future subsystems early.
 3. State the user outcome (main computer-use capability vs. secondary side tool), the progressive-disclosure level it lives at (L0–L4), the trace/evidence it produces, and how success will be tested. Define an independent evaluation condition before tuning.
 4. Read [experience](./PLAN.md#02-experience), [boundaries](./PLAN.md#10-boundaries), and the relevant technical sections. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence).
-5. Use the project's actual build and test tools. At the documentation-only stage there is no prescribed executable command. When adding the first runnable component, document reproducible setup, test, and launch commands here and verify them in a clean environment.
+5. Use the project's actual build and test tools in [Runnable commands](#runnable-commands). Keep those commands accurate when setup, lint, type-check, test, or launch behavior changes, and verify them from a clean checkout.
+
+## Runnable commands
+
+Verified on linux-x64 with Python 3.12 through `uv` for milestone M0.1. The SwiftPM app is macOS 14+ only; see the caveat below.
+
+```bash
+# 1. Create the environment and install the editable engine + dev tools.
+uv venv --python 3.12 .venv
+uv pip install --python .venv/bin/python -e ".[dev]"
+
+# 2. Lint, type-check and test (what `make check` runs).
+.venv/bin/ruff check engine tests
+.venv/bin/mypy engine
+.venv/bin/pytest -v
+
+# 3. Launch the permission-free IPC handshake (no screen capture, no desktop effect).
+.venv/bin/python -m pip_core.ipc.handshake
+
+# 4. Regenerate the committed Schema v1 goldens after a contract change.
+.venv/bin/python -m pip_core.schemas.generate_goldens
+```
+
+Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`, `make handshake`, `make check`.
+
+Expected result at M0.1: `ruff` and `mypy` report no issues, `pytest` passes the full
+suite (438 tests: schema goldens/validation/hooks, IPC framing/envelope/session/
+queues/ledger/control-plane/live socket/subprocess handshake, and Python-Swift
+parity), and the handshake prints six steps and exits 0 while confirming socket
+mode `0o600` and `pre_dispatch_check=not_run`.
+
+Swift caveat: `swift build && swift test` requires macOS 14+ with a Swift 5.9+
+toolchain and is **unverified (macOS/SwiftUI excluded on linux-x64)** here. The
+scaffold lives in `app/` and shares the committed goldens under
+`schemas/v1/goldens/`. Cross-language contract parity (wire keys, enum raw values,
+shared constants, manifest coverage) is still checked automatically on Linux by
+`tests/swift/test_swift_parity.py`. Labels used in reports: synthetic fixture /
+unverified platform — never claim native actuation evidence from this suite.
 
 ## Core engineering principles
 

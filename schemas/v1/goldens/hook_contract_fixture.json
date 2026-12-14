@@ -1,0 +1,147 @@
+{
+  "expected_order": [
+    "hook.context.tap",
+    "hook.context.redact",
+    "hook.context.inject"
+  ],
+  "fixture_id": "fixture_on_context_ordering",
+  "invocation_records": [
+    {
+      "after_hash": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "before_hash": "caae935dc9827961388210562bd742d82667e86f692586239ba901f4d5fad373",
+      "diff_metadata": {},
+      "duration_ms": 1,
+      "error_message": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "hook_id": "hook.context.tap",
+      "invocation_id": "hook_inv_tap",
+      "mode": "read_only_tap",
+      "mutated": false,
+      "mutation_bytes": 0,
+      "order_index": 0,
+      "outcome": "skipped",
+      "priority": 900,
+      "provenance": "builtin",
+      "requires_fresh_revalidation": true,
+      "result_authority": "none",
+      "result_is_untrusted_proposal": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "started_at_monotonic_ms": 9998,
+      "timeout_ms": 50
+    },
+    {
+      "after_hash": "d9e4438b85f8464beee29920f0ca2d620100eeb54c71b5293dfcf151b60ea86b",
+      "before_hash": "caae935dc9827961388210562bd742d82667e86f692586239ba901f4d5fad373",
+      "diff_metadata": {
+        "block_id": "ctx_screen_001",
+        "changed_span": [
+          412,
+          448
+        ],
+        "rule": "redact.credentials"
+      },
+      "duration_ms": 14,
+      "error_message": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "hook_id": "hook.context.redact",
+      "invocation_id": "hook_inv_001",
+      "mode": "mutating_middleware",
+      "mutated": true,
+      "mutation_bytes": 128,
+      "order_index": 1,
+      "outcome": "applied",
+      "priority": 500,
+      "provenance": "user_config",
+      "requires_fresh_revalidation": true,
+      "result_authority": "none",
+      "result_is_untrusted_proposal": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "started_at_monotonic_ms": 10000,
+      "timeout_ms": 200
+    },
+    {
+      "after_hash": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "before_hash": "caae935dc9827961388210562bd742d82667e86f692586239ba901f4d5fad373",
+      "diff_metadata": {
+        "rejected_by": "policy.untrusted_authority"
+      },
+      "duration_ms": 3,
+      "error_message": "an injected instruction cannot expand task scope",
+      "hook_id": "hook.context.inject",
+      "invocation_id": "hook_inv_reject",
+      "mode": "mutating_middleware",
+      "mutated": false,
+      "mutation_bytes": 0,
+      "order_index": 2,
+      "outcome": "rejected",
+      "priority": 100,
+      "provenance": "workbench",
+      "requires_fresh_revalidation": true,
+      "result_authority": "none",
+      "result_is_untrusted_proposal": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "started_at_monotonic_ms": 10030,
+      "timeout_ms": 150
+    }
+  ],
+  "registrations": [
+    {
+      "enabled": true,
+      "hook_id": "hook.context.tap",
+      "label": "Trace assembled context",
+      "max_mutation_bytes": 0,
+      "mode": "read_only_tap",
+      "priority": 900,
+      "provenance": "builtin",
+      "requires_fresh_revalidation": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "timeout_ms": 50
+    },
+    {
+      "enabled": true,
+      "hook_id": "hook.context.redact",
+      "label": "Redact secrets from context",
+      "max_mutation_bytes": 4096,
+      "mode": "mutating_middleware",
+      "priority": 500,
+      "provenance": "user_config",
+      "requires_fresh_revalidation": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "timeout_ms": 200
+    },
+    {
+      "enabled": true,
+      "hook_id": "hook.context.inject",
+      "label": "Inject operator note",
+      "max_mutation_bytes": 1024,
+      "mode": "mutating_middleware",
+      "priority": 100,
+      "provenance": "workbench",
+      "requires_fresh_revalidation": true,
+      "schema_version": "1.0",
+      "stage": "on_context",
+      "timeout_ms": 150
+    }
+  ],
+  "schema_version": "1.0",
+  "stage": "on_context"
+}

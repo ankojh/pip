@@ -1,0 +1,24 @@
+{
+  "catalog_version": "0.1.0",
+  "created_at_monotonic_ms": 8000,
+  "disabled_controls": [
+    {
+      "item_id": "perception.max_image_edge",
+      "reason": "The selected model advertises a 1568-pixel input edge."
+    }
+  ],
+  "effective_values": {
+    "agent.mode": "step"
+  },
+  "migrated_fields": [
+    "agent.mode"
+  ],
+  "profile_id": "profile_synthetic_default",
+  "requested_values": {
+    "agent.mode": "step",
+    "perception.max_image_edge": 2048
+  },
+  "schema_version": "1.0",
+  "skipped_fields": [],
+  "snapshot_id": "cfg_snap_001"
+}

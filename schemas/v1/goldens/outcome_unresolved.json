@@ -1,0 +1,37 @@
+{
+  "ack_received": false,
+  "after_observation_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "before_observation_id": "obs_synthetic_003",
+  "dispatch_id": "dsp_synthetic_013",
+  "human_correction": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "outcome_id": "out_002",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "settling_time_ms": {
+    "absent_reason": "not_exposed",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "step_id": "step_synthetic_012",
+  "unresolved": true,
+  "verdict": "unknown",
+  "verifier_evidence": [
+    {
+      "detail": "No acknowledgement arrived, so no post-state was attributed.",
+      "signal_id": "sig_missing_ack",
+      "signal_type": "pixel_diff",
+      "verdict": "unknown",
+      "verifier_version": "verifier-0.1",
+      "weight": 1.0
+    }
+  ],
+  "verifier_version": "verifier-0.1"
+}

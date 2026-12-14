@@ -1,0 +1,11 @@
+{
+  "bound_payload_hash": "6beaaf0f7043d43b156be32b40087a6db4b24f21580d958c19eb4b8fcd2fc3ae",
+  "bound_target_hash": "d5cf743affee4dfedd9921e66764700ff0093bd3a56342f4e9a938221356cf45",
+  "decision_id": "pol_001",
+  "evaluated_at_monotonic_ms": 11000,
+  "policy_version": "0.1.0",
+  "proposal_id": "prop_synthetic_006",
+  "reason": "Closing a trial banner in this app is routine, but ask before any dialog.",
+  "rule_id": "rule.external_effect.confirm",
+  "verdict": "ask"
+}

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pip-engine"
+version = "0.1.0"
+description = "Pip local engine: typed contracts, private IPC framing, and computer-use runtime"
+requires-python = ">=3.11"
+dependencies = ["pydantic>=2.7,<3"]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.5",
+  "mypy>=1.10",
+]
+
+[tool.setuptools]
+package-dir = {"" = "engine"}
+packages = [
+  "pip_core",
+  "pip_core.schemas",
+  "pip_core.ipc",
+  "pip_eval",
+  "pip_workbenches",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+pythonpath = ["engine"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["engine", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["B011"]
+
+[tool.mypy]
+packages = ["pip_core"]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+warn_unreachable = true
+
+[[tool.mypy.overrides]]
+module = ["pip_eval", "pip_workbenches"]
+ignore_errors = false

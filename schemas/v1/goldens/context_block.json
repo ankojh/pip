@@ -1,0 +1,28 @@
+{
+  "block_id": "ctx_screen_001",
+  "included": true,
+  "order": 2,
+  "payload_absent_reason": null,
+  "payload_ref": {
+    "artifact_id": "art_screenshot_001",
+    "expires_at_ms": 86400000,
+    "media_type": "image/png",
+    "missing_reason": null,
+    "owner": "run_synthetic_001",
+    "sha256": "6e47f3a940a33ce6da3f2008f7ee8c9af472f28f7e63426353e8a1d11ebb6fbf",
+    "size_bytes": 482114,
+    "storage_uri": "artifact://run_synthetic_001/shot_0001.png"
+  },
+  "revision": 4,
+  "run_id": "run_synthetic_001",
+  "source_type": "screen_observation",
+  "step_id": "step_synthetic_002",
+  "token_count": {
+    "absent_reason": "not_exposed",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "token_estimate": 1180,
+  "truncation": "none",
+  "trust_label": "untrusted_screen"
+}

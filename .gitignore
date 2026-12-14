@@ -1,0 +1,29 @@
+# Local agent skills checkouts (never part of the product tree)
+skills/
+
+# Python environment, caches and build outputs
+.venv/
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.build/
+app/.build/
+app/.swiftpm/
+
+# Local databases and private runtime data
+*.db
+*.sqlite
+*.sqlite3
+data/private/
+captures/
+weights/
+
+# OS noise
+.DS_Store

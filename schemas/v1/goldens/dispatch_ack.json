@@ -1,0 +1,11 @@
+{
+  "detail": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": "dsp_synthetic_004",
+  "posted_at_ms": 12050,
+  "pre_dispatch_check": "passed",
+  "status": "posted"
+}

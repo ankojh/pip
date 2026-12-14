@@ -1,0 +1,14 @@
+{
+  "artifact_id": "art_crop_002",
+  "expires_at_ms": 1000,
+  "media_type": "image/png",
+  "missing_reason": "expired",
+  "owner": "run_synthetic_001",
+  "sha256": "5c369ad4e2fa72d2c31c5ec02a12951be6b6e8b63da81fc3ca6a0169a1a1d9a6",
+  "size_bytes": 18220,
+  "storage_uri": {
+    "absent_reason": "expired",
+    "field_hint": null,
+    "type_hint": null
+  }
+}

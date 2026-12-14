@@ -1,0 +1,90 @@
+{
+  "catalog_version": "0.1.0",
+  "items": [
+    {
+      "bounds": null,
+      "capability_gates": [],
+      "choices": [
+        "observe",
+        "step",
+        "autonomy"
+      ],
+      "default_value": "step",
+      "dependencies": [],
+      "disclosure_level": "L1",
+      "effect_scope": "next_step",
+      "item_id": "agent.mode",
+      "label": "Mode",
+      "reset_rule": "reset_to_default",
+      "schema_version": "1.0",
+      "stage": "actions",
+      "tooltip": "Observe only, one reviewed step, or bounded autonomy.",
+      "value_type": "enum"
+    },
+    {
+      "bounds": {
+        "maximum": 4096.0,
+        "minimum": 256.0,
+        "unit": "px"
+      },
+      "capability_gates": [
+        "vision.input_size"
+      ],
+      "choices": null,
+      "default_value": 1568,
+      "dependencies": [],
+      "disclosure_level": "L3_common",
+      "effect_scope": "next_prediction",
+      "item_id": "perception.max_image_edge",
+      "label": "Input resolution",
+      "reset_rule": "reset_to_profile",
+      "schema_version": "1.0",
+      "stage": "perception",
+      "tooltip": "Longest edge of the image sent to the model.",
+      "value_type": "int"
+    },
+    {
+      "bounds": {
+        "maximum": 2.0,
+        "minimum": 0.0,
+        "unit": {
+          "absent_reason": "not_applicable",
+          "field_hint": null,
+          "type_hint": null
+        }
+      },
+      "capability_gates": [
+        "sampling.temperature"
+      ],
+      "choices": null,
+      "default_value": 0.0,
+      "dependencies": [],
+      "disclosure_level": "L3_common",
+      "effect_scope": "next_prediction",
+      "item_id": "decoding.temperature",
+      "label": "Temperature",
+      "reset_rule": "reset_to_default",
+      "schema_version": "1.0",
+      "stage": "decoding",
+      "tooltip": "Sampling randomness; zero is greedy decoding.",
+      "value_type": "float"
+    },
+    {
+      "bounds": null,
+      "capability_gates": [],
+      "choices": null,
+      "default_value": true,
+      "dependencies": [],
+      "disclosure_level": "L1",
+      "effect_scope": "next_step",
+      "item_id": "memory.enabled",
+      "label": "Memory",
+      "reset_rule": "reset_to_profile",
+      "schema_version": "1.0",
+      "stage": "memory",
+      "tooltip": "Retrieve relevant memory for the next step.",
+      "value_type": "bool"
+    }
+  ],
+  "schema_version": "1.0"
+}

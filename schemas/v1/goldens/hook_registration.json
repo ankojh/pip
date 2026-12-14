@@ -1,0 +1,13 @@
+{
+  "enabled": true,
+  "hook_id": "hook.context.tap",
+  "label": "Trace assembled context",
+  "max_mutation_bytes": 0,
+  "mode": "read_only_tap",
+  "priority": 900,
+  "provenance": "builtin",
+  "requires_fresh_revalidation": true,
+  "schema_version": "1.0",
+  "stage": "on_context",
+  "timeout_ms": 50
+}

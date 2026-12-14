@@ -1,0 +1,86 @@
+{
+  "active_display_id": "disp_synthetic_main",
+  "artifact_refs": [
+    {
+      "artifact_id": "art_screenshot_001",
+      "expires_at_ms": 86400000,
+      "media_type": "image/png",
+      "missing_reason": null,
+      "owner": "run_synthetic_001",
+      "sha256": "6e47f3a940a33ce6da3f2008f7ee8c9af472f28f7e63426353e8a1d11ebb6fbf",
+      "size_bytes": 482114,
+      "storage_uri": "artifact://run_synthetic_001/shot_0001.png"
+    },
+    {
+      "artifact_id": "art_crop_002",
+      "expires_at_ms": 1000,
+      "media_type": "image/png",
+      "missing_reason": "expired",
+      "owner": "run_synthetic_001",
+      "sha256": "5c369ad4e2fa72d2c31c5ec02a12951be6b6e8b63da81fc3ca6a0169a1a1d9a6",
+      "size_bytes": 18220,
+      "storage_uri": {
+        "absent_reason": "expired",
+        "field_hint": null,
+        "type_hint": null
+      }
+    }
+  ],
+  "captured_at_monotonic_ms": 9400,
+  "coordinate_transform": {
+    "offset_x": 320.0,
+    "offset_y": 180.0,
+    "scale_x": 0.5,
+    "scale_y": 0.5,
+    "source_space": "image_pixels",
+    "target_space": "desktop_points"
+  },
+  "crop_region": {
+    "height": 600.0,
+    "width": 880.0,
+    "x": 320.0,
+    "y": 180.0
+  },
+  "displays": [
+    {
+      "backing_scale": 2.0,
+      "display_id": "disp_synthetic_main",
+      "is_primary": true,
+      "native_size": {
+        "height": 1964.0,
+        "width": 3024.0
+      },
+      "origin_desktop_points": {
+        "x": 0.0,
+        "y": 0.0
+      }
+    }
+  ],
+  "enabled_perception_channels": [
+    "pixels",
+    "ax"
+  ],
+  "geometry_epoch": 3,
+  "mask_version": "mask-v1",
+  "observation_id": "obs_synthetic_003",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "scoped_window_id": "win_synthetic_dialog",
+  "step_id": "step_synthetic_002",
+  "trust_label": "untrusted_screen",
+  "windows": [
+    {
+      "app_bundle_id": "com.example.invented.app",
+      "bounds_desktop_points": {
+        "height": 600.0,
+        "width": 880.0,
+        "x": 320.0,
+        "y": 180.0
+      },
+      "is_focused": true,
+      "layer": 0,
+      "title": "Invented Trial Banner",
+      "window_id": "win_synthetic_dialog"
+    }
+  ]
+}

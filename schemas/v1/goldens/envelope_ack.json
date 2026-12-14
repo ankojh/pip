@@ -1,0 +1,32 @@
+{
+  "boot_id": "boot_synthetic_011",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": "dsp_synthetic_004",
+  "generation": 0,
+  "message_type": "ack",
+  "payload": {
+    "ack": {
+      "detail": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "dispatch_id": "dsp_synthetic_004",
+      "posted_at_ms": 12050,
+      "pre_dispatch_check": "passed",
+      "status": "posted"
+    }
+  },
+  "priority": "control",
+  "request_id": "req_dispatch_000004",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 12050,
+  "seq": 4,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

@@ -1,0 +1,32 @@
+{
+  "boot_id": "client_synthetic_010",
+  "deadline_ms": 12030,
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "predict",
+  "payload": {
+    "config_snapshot_id": "cfg_snap_001",
+    "context_digest": "9b0754d23623fd0ac29123c9ff5ea7533bafe99b110b0a7214503388ecadfe2e",
+    "mode": "step",
+    "model_id": {
+      "absent_reason": "unsupported_capability",
+      "field_hint": null,
+      "type_hint": null
+    },
+    "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+    "observation_id": "obs_synthetic_003",
+    "prediction_id": "pred_001"
+  },
+  "priority": "high",
+  "request_id": "req_predict_000002",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10030,
+  "seq": 1,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

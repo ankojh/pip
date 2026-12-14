@@ -1,0 +1,47 @@
+{
+  "boot_id": "client_synthetic_010",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "hello",
+  "payload": {
+    "accepts_artifacts": true,
+    "client_boot_id": "client_synthetic_010",
+    "client_monotonic_ms": 10017,
+    "client_version": "0.1.0",
+    "heartbeat_ms": 5000,
+    "max_frame_bytes": 1048576,
+    "schema_version": "1.0",
+    "supported_schema_versions": [
+      "1.0"
+    ]
+  },
+  "priority": "control",
+  "request_id": "req_hello_000001",
+  "run_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10017,
+  "seq": 0,
+  "session_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "step_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  }
+}

@@ -1,0 +1,42 @@
+{
+  "candidate_scores": [
+    {
+      "candidate_id": "cand_a",
+      "score": 0.61,
+      "text": "Click the footer 'Maybe later' link.",
+      "verifier_critique": "Footer link opens a second dialog.",
+      "verifier_version": "verifier-0.1"
+    },
+    {
+      "candidate_id": "cand_b",
+      "score": 0.93,
+      "text": "Click the header close control.",
+      "verifier_critique": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "verifier_version": "verifier-0.1"
+    }
+  ],
+  "edited_text": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "flow_type": "best_of_n",
+  "provenance": "prompted_cot",
+  "raw_text": "Candidate B targets the banner header close control.",
+  "raw_token_count": 1204,
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "step_id": "step_synthetic_002",
+  "summary_text": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "thinking_token_count": 1204,
+  "token_budget": 4096,
+  "trace_id": "trace_best_of_n_005"
+}

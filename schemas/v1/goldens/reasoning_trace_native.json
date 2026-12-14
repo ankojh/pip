@@ -1,0 +1,23 @@
+{
+  "candidate_scores": [],
+  "edited_text": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "flow_type": "cot",
+  "provenance": "native_thinking",
+  "raw_text": "The banner has a close control at the top right of its card.",
+  "raw_token_count": 412,
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "step_id": "step_synthetic_002",
+  "summary_text": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "thinking_token_count": 412,
+  "token_budget": 1024,
+  "trace_id": "trace_native_001"
+}

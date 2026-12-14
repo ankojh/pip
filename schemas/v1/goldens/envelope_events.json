@@ -1,0 +1,41 @@
+{
+  "boot_id": "boot_synthetic_011",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "events",
+  "payload": {
+    "events": [
+      {
+        "event_id": "evt_0004",
+        "event_type": "proposal_created",
+        "generation": 0,
+        "payload": {
+          "action_type": "click",
+          "proposal_id": "prop_synthetic_006"
+        },
+        "run_id": "run_synthetic_001",
+        "schema_version": "1.0",
+        "seq": 3,
+        "step_id": "step_synthetic_002",
+        "timestamp_monotonic_ms": 9460
+      }
+    ]
+  },
+  "priority": "low",
+  "request_id": "req_subscribe_000003",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10200,
+  "seq": 3,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

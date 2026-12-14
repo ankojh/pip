@@ -1,0 +1,10 @@
+{
+  "artifact_id": "art_screenshot_001",
+  "expires_at_ms": 86400000,
+  "media_type": "image/png",
+  "missing_reason": null,
+  "owner": "run_synthetic_001",
+  "sha256": "6e47f3a940a33ce6da3f2008f7ee8c9af472f28f7e63426353e8a1d11ebb6fbf",
+  "size_bytes": 482114,
+  "storage_uri": "artifact://run_synthetic_001/shot_0001.png"
+}

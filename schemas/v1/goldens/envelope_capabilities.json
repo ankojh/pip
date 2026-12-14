@@ -1,0 +1,68 @@
+{
+  "boot_id": "boot_synthetic_011",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "capabilities",
+  "payload": {
+    "artifact_queue_capacity": 1024,
+    "capabilities": [
+      {
+        "name": "ipc",
+        "reason": {
+          "absent_reason": "not_applicable",
+          "field_hint": null,
+          "type_hint": null
+        },
+        "supported": true,
+        "version": "1.0"
+      },
+      {
+        "name": "predict",
+        "reason": {
+          "absent_reason": "unsupported_capability",
+          "field_hint": null,
+          "type_hint": null
+        },
+        "supported": false,
+        "version": "0.0"
+      },
+      {
+        "name": "native_actuator",
+        "reason": {
+          "absent_reason": "unsupported_capability",
+          "field_hint": null,
+          "type_hint": null
+        },
+        "supported": false,
+        "version": "0.0"
+      }
+    ],
+    "control_queue_capacity": 256,
+    "heartbeat_ms": 5000,
+    "max_frame_bytes": 1048576,
+    "negotiated_schema_version": "1.0",
+    "schema_version": "1.0",
+    "server_boot_id": "boot_synthetic_011",
+    "server_monotonic_ms": 10020,
+    "server_version": "0.1.0",
+    "session_id": "ses_synthetic_005",
+    "timebase_offset_ms": -3
+  },
+  "priority": "control",
+  "request_id": "req_hello_000001",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10020,
+  "seq": 0,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

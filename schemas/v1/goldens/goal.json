@@ -1,0 +1,17 @@
+{
+  "constraints": [
+    {
+      "constraint_id": "cons_no_purchase",
+      "hard": true,
+      "source": "user",
+      "text": "Never start a purchase or enter payment details."
+    }
+  ],
+  "created_at_monotonic_ms": 5000,
+  "goal_id": "goal_synthetic_001",
+  "mode": "step",
+  "schema_version": "1.0",
+  "success_description": "The banner is gone and no purchase dialog is open.",
+  "text": "Dismiss the invented trial banner without starting a purchase.",
+  "trust_label": "user"
+}

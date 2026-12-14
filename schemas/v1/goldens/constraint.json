@@ -1,0 +1,6 @@
+{
+  "constraint_id": "cons_no_external_send",
+  "hard": true,
+  "source": "user",
+  "text": "Do not send any message to another person."
+}

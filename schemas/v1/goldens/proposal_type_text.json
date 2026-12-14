@@ -1,0 +1,46 @@
+{
+  "action_type": "type_text",
+  "expected_visible_change": "The text field shows the invented launch note.",
+  "generation": 0,
+  "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+  "observation_id": "obs_synthetic_003",
+  "payload": {
+    "duration_ms": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": null
+    },
+    "keys": null,
+    "scroll_dx": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": null
+    },
+    "scroll_dy": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": null
+    },
+    "text": "invented launch note"
+  },
+  "proposal_id": "prop_synthetic_010",
+  "rationale": "The task asks for a short note in the invented form.",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "step_id": "step_synthetic_002",
+  "target": {
+    "coordinates": null,
+    "element_ref": {
+      "bounds": {
+        "height": 28.0,
+        "width": 280.0,
+        "x": 420.0,
+        "y": 300.0
+      },
+      "identifier": "AXTextField[2]",
+      "ref_type": "ax",
+      "role": "AXTextField"
+    },
+    "region": null
+  }
+}

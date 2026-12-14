@@ -1,0 +1,17 @@
+{
+  "bound_payload_hash": "6beaaf0f7043d43b156be32b40087a6db4b24f21580d958c19eb4b8fcd2fc3ae",
+  "bound_target_hash": "d5cf743affee4dfedd9921e66764700ff0093bd3a56342f4e9a938221356cf45",
+  "dispatch_id": "dsp_synthetic_004",
+  "displayed_content_fingerprint": "1aaaddf9b3e2054fe0403a84f384042e0523c922f870b1d571ea09016a7aa54c",
+  "expires_at_ms": 70000,
+  "generation": 0,
+  "grant_id": "grant_synthetic_008",
+  "granted_at_ms": 10000,
+  "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+  "observation_id": "obs_synthetic_003",
+  "origin": "native_shell_confirm",
+  "origin_trust": "user",
+  "proposal_id": "prop_synthetic_006",
+  "scope": "single_dispatch",
+  "session_id": "ses_synthetic_005"
+}

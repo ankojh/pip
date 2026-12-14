@@ -1,0 +1,31 @@
+{
+  "candidate_scores": [],
+  "edited_text": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "flow_type": "single_pass",
+  "provenance": "provider_summarized",
+  "raw_text": {
+    "absent_reason": "not_exposed",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "raw_token_count": {
+    "absent_reason": "not_exposed",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "step_id": "step_synthetic_002",
+  "summary_text": "Provider summary: the close control sits in the banner header.",
+  "thinking_token_count": {
+    "absent_reason": "not_exposed",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "token_budget": 2048,
+  "trace_id": "trace_summary_002"
+}

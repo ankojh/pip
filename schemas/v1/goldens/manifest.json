@@ -1,0 +1,207 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "python -m pip_core.schemas.generate_goldens",
+  "repo": "pip",
+  "fixtures": [
+    {
+      "file": "absent_field.json",
+      "model": "AbsentField[str]",
+      "description": "Absence marker: a reason, a type hint and no value member at all."
+    },
+    {
+      "file": "approval_grant.json",
+      "model": "ApprovalGrant",
+      "description": "User approval bound to one dispatch and content fingerprint."
+    },
+    {
+      "file": "artifact_ref.json",
+      "model": "ArtifactRef",
+      "description": "Private artifact reference with a bounded size and expiry."
+    },
+    {
+      "file": "artifact_ref_missing.json",
+      "model": "ArtifactRef",
+      "description": "Expired artifact: storage_uri absent with an explicit reason."
+    },
+    {
+      "file": "config_catalog.json",
+      "model": "ConfigCatalog",
+      "description": "Typed catalog spanning L1 and L3 controls."
+    },
+    {
+      "file": "config_item.json",
+      "model": "ConfigItem",
+      "description": "L3 common numeric control with bounds and a capability gate."
+    },
+    {
+      "file": "config_item_enum.json",
+      "model": "ConfigItem",
+      "description": "L1 enum control with choices."
+    },
+    {
+      "file": "config_snapshot.json",
+      "model": "ConfigSnapshot",
+      "description": "Draft snapshot with one disabled control and a migration note."
+    },
+    {
+      "file": "constraint.json",
+      "model": "Constraint",
+      "description": "Hard constraint sourced from the user."
+    },
+    {
+      "file": "context_block.json",
+      "model": "ContextBlock",
+      "description": "Untrusted screen block carrying an artifact reference."
+    },
+    {
+      "file": "dispatch_ack.json",
+      "model": "DispatchAck",
+      "description": "Posted acknowledgement after a passed pre-dispatch check."
+    },
+    {
+      "file": "dispatch_intent.json",
+      "model": "DispatchIntent",
+      "description": "Intent with observation age, focus state and approval grant."
+    },
+    {
+      "file": "envelope_ack.json",
+      "model": "Envelope",
+      "description": "Native acknowledgement for the posted dispatch."
+    },
+    {
+      "file": "envelope_cancel.json",
+      "model": "Envelope",
+      "description": "Cancel request for one dispatch."
+    },
+    {
+      "file": "envelope_capabilities.json",
+      "model": "Envelope",
+      "description": "Capabilities reply with negotiated session, timebase offset and refusals."
+    },
+    {
+      "file": "envelope_error.json",
+      "model": "Envelope",
+      "description": "Typed refusal: no predictor in this process."
+    },
+    {
+      "file": "envelope_events.json",
+      "model": "Envelope",
+      "description": "Event batch push."
+    },
+    {
+      "file": "envelope_hello.json",
+      "model": "Envelope",
+      "description": "Opening hello: no session yet, so session_id is explicitly absent."
+    },
+    {
+      "file": "envelope_intent_status.json",
+      "model": "Envelope",
+      "description": "Recorded dispatch state; the ack is present, so no missing reason."
+    },
+    {
+      "file": "envelope_predict.json",
+      "model": "Envelope",
+      "description": "Predict request bound to an observation hash and a deadline."
+    },
+    {
+      "file": "envelope_prepare_dispatch.json",
+      "model": "Envelope",
+      "description": "Fully bound dispatch intent with a single-use approval grant."
+    },
+    {
+      "file": "envelope_query_intent.json",
+      "model": "Envelope",
+      "description": "Query the recorded state of one dispatch."
+    },
+    {
+      "file": "envelope_result.json",
+      "model": "Envelope",
+      "description": "Prediction result carrying proposal, reasoning provenance and timings."
+    },
+    {
+      "file": "envelope_subscribe.json",
+      "model": "Envelope",
+      "description": "Subscribe to run and dispatch events from the beginning."
+    },
+    {
+      "file": "event.json",
+      "model": "Event",
+      "description": "Append-only event with a structured payload."
+    },
+    {
+      "file": "goal.json",
+      "model": "Goal",
+      "description": "Goal with a hard user constraint."
+    },
+    {
+      "file": "hook_contract_fixture.json",
+      "model": "HookContractFixture",
+      "description": "Ordering, bounds, provenance and revalidation fixture for on_context."
+    },
+    {
+      "file": "hook_invocation.json",
+      "model": "HookInvocationRecord",
+      "description": "Applied mutating hook with bounded diff metadata."
+    },
+    {
+      "file": "hook_registration.json",
+      "model": "HookRegistration",
+      "description": "Read-only tap with a zero mutation budget."
+    },
+    {
+      "file": "observation.json",
+      "model": "Observation",
+      "description": "Retina capture with a coordinate transform and one expired artifact."
+    },
+    {
+      "file": "outcome.json",
+      "model": "Outcome",
+      "description": "Confirmed outcome with two independent signals."
+    },
+    {
+      "file": "outcome_unresolved.json",
+      "model": "Outcome",
+      "description": "Missing acknowledgement: explicit unresolved, unknown verdict."
+    },
+    {
+      "file": "policy_decision.json",
+      "model": "PolicyDecision",
+      "description": "Ask verdict bound to target and payload hashes."
+    },
+    {
+      "file": "proposal.json",
+      "model": "Proposal",
+      "description": "Coordinate click proposal."
+    },
+    {
+      "file": "proposal_type_text.json",
+      "model": "Proposal",
+      "description": "Element-targeted type_text proposal with a bound payload."
+    },
+    {
+      "file": "reasoning_trace_best_of_n.json",
+      "model": "ReasoningTrace",
+      "description": "Best-of-N trace with candidate scores."
+    },
+    {
+      "file": "reasoning_trace_human_edited.json",
+      "model": "ReasoningTrace",
+      "description": "Human-edited trace retaining raw provenance."
+    },
+    {
+      "file": "reasoning_trace_native.json",
+      "model": "ReasoningTrace",
+      "description": "Native thinking with raw text present."
+    },
+    {
+      "file": "reasoning_trace_provider_summarized.json",
+      "model": "ReasoningTrace",
+      "description": "Provider summary: raw fields must be explicitly absent."
+    },
+    {
+      "file": "reasoning_trace_redacted_by_provider.json",
+      "model": "ReasoningTrace",
+      "description": "Provider redaction: every reasoning text field is absent."
+    }
+  ]
+}

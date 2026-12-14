@@ -1,0 +1,5 @@
+{
+  "absent_reason": "redacted_by_policy",
+  "field_hint": "context.raw_text",
+  "type_hint": "str"
+}

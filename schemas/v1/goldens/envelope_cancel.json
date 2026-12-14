@@ -1,0 +1,24 @@
+{
+  "boot_id": "client_synthetic_010",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": "dsp_synthetic_004",
+  "generation": 0,
+  "message_type": "cancel",
+  "payload": {
+    "dispatch_id": "dsp_synthetic_004",
+    "generation": 0,
+    "reason": "user pressed Stop"
+  },
+  "priority": "control",
+  "request_id": "req_cancel_000006",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10030,
+  "seq": 5,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

@@ -1,0 +1,90 @@
+{
+  "boot_id": "client_synthetic_010",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": "dsp_synthetic_004",
+  "generation": 0,
+  "message_type": "prepare_dispatch",
+  "payload": {
+    "intent": {
+      "approval_grant": {
+        "bound_payload_hash": "6beaaf0f7043d43b156be32b40087a6db4b24f21580d958c19eb4b8fcd2fc3ae",
+        "bound_target_hash": "d5cf743affee4dfedd9921e66764700ff0093bd3a56342f4e9a938221356cf45",
+        "dispatch_id": "dsp_synthetic_004",
+        "displayed_content_fingerprint": "1aaaddf9b3e2054fe0403a84f384042e0523c922f870b1d571ea09016a7aa54c",
+        "expires_at_ms": 70000,
+        "generation": 0,
+        "grant_id": "grant_synthetic_008",
+        "granted_at_ms": 10000,
+        "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+        "observation_id": "obs_synthetic_003",
+        "origin": "native_shell_confirm",
+        "origin_trust": "user",
+        "proposal_id": "prop_synthetic_006",
+        "scope": "single_dispatch",
+        "session_id": "ses_synthetic_005"
+      },
+      "created_at_monotonic_ms": 12000,
+      "dispatch_id": "dsp_synthetic_004",
+      "focus_state": "focused",
+      "generation": 0,
+      "geometry_epoch": 3,
+      "intent_id": "intent_synthetic_009",
+      "observation_age_ms": 120,
+      "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+      "payload_hash": "6beaaf0f7043d43b156be32b40087a6db4b24f21580d958c19eb4b8fcd2fc3ae",
+      "proposal": {
+        "action_type": "click",
+        "expected_visible_change": "The 'Continue' button highlights and a progress line appears.",
+        "generation": 0,
+        "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+        "observation_id": "obs_synthetic_003",
+        "payload": null,
+        "proposal_id": "prop_synthetic_006",
+        "rationale": {
+          "absent_reason": "not_exposed",
+          "field_hint": null,
+          "type_hint": null
+        },
+        "run_id": "run_synthetic_001",
+        "schema_version": "1.0",
+        "step_id": "step_synthetic_002",
+        "target": {
+          "coordinates": {
+            "display_bounds": {
+              "height": 982.0,
+              "width": 1512.0,
+              "x": 0.0,
+              "y": 0.0
+            },
+            "display_id": "disp_synthetic_main",
+            "point": {
+              "x": 420.0,
+              "y": 318.0
+            },
+            "space": "desktop_points"
+          },
+          "element_ref": null,
+          "region": null
+        }
+      },
+      "run_id": "run_synthetic_001",
+      "schema_version": "1.0",
+      "scoped_window_id": "win_synthetic_dialog",
+      "session_id": "ses_synthetic_005",
+      "step_id": "step_synthetic_002",
+      "target_hash": "d5cf743affee4dfedd9921e66764700ff0093bd3a56342f4e9a938221356cf45"
+    }
+  },
+  "priority": "control",
+  "request_id": "req_dispatch_000004",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10030,
+  "seq": 3,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

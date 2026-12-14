@@ -1,0 +1,34 @@
+{
+  "boot_id": "boot_synthetic_011",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "error",
+  "payload": {
+    "code": "unsupported_capability",
+    "detail": {
+      "absent_reason": "not_applicable",
+      "field_hint": null,
+      "type_hint": null
+    },
+    "message": "no predictor is registered in this engine process",
+    "retryable": false,
+    "schema_version": "1.0"
+  },
+  "priority": "high",
+  "request_id": "req_predict_000002",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10032,
+  "seq": 2,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

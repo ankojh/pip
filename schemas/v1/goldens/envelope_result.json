@@ -1,0 +1,98 @@
+{
+  "boot_id": "boot_synthetic_011",
+  "deadline_ms": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "dispatch_id": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "generation": 0,
+  "message_type": "result",
+  "payload": {
+    "parse_ok": true,
+    "prediction_id": "pred_001",
+    "proposal": {
+      "action_type": "click",
+      "expected_visible_change": "The 'Continue' button highlights and a progress line appears.",
+      "generation": 0,
+      "observation_hash": "53ce51ffd3a5612dc68db81b8571272fcc15c46d11b581512c0bbc068a00a4be",
+      "observation_id": "obs_synthetic_003",
+      "payload": null,
+      "proposal_id": "prop_synthetic_006",
+      "rationale": {
+        "absent_reason": "not_exposed",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "run_id": "run_synthetic_001",
+      "schema_version": "1.0",
+      "step_id": "step_synthetic_002",
+      "target": {
+        "coordinates": {
+          "display_bounds": {
+            "height": 982.0,
+            "width": 1512.0,
+            "x": 0.0,
+            "y": 0.0
+          },
+          "display_id": "disp_synthetic_main",
+          "point": {
+            "x": 420.0,
+            "y": 318.0
+          },
+          "space": "desktop_points"
+        },
+        "element_ref": null,
+        "region": null
+      }
+    },
+    "reasoning_trace": {
+      "candidate_scores": [],
+      "edited_text": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "flow_type": "cot",
+      "provenance": "native_thinking",
+      "raw_text": "The banner has a close control at the top right of its card.",
+      "raw_token_count": 412,
+      "run_id": "run_synthetic_001",
+      "schema_version": "1.0",
+      "step_id": "step_synthetic_002",
+      "summary_text": {
+        "absent_reason": "not_applicable",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "thinking_token_count": 412,
+      "token_budget": 1024,
+      "trace_id": "trace_native_001"
+    },
+    "schema_version": "1.0",
+    "timings": {
+      "capture_ms": 18,
+      "decode_ms": 312,
+      "policy_ms": 2,
+      "prefill_ms": {
+        "absent_reason": "not_exposed",
+        "field_hint": null,
+        "type_hint": null
+      },
+      "preprocess_ms": 24,
+      "total_ms": 356
+    }
+  },
+  "priority": "normal",
+  "request_id": "req_predict_000002",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "sent_at_monotonic_ms": 10386,
+  "seq": 1,
+  "session_id": "ses_synthetic_005",
+  "step_id": "step_synthetic_002"
+}

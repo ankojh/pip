@@ -1,0 +1,37 @@
+{
+  "ack_received": true,
+  "after_observation_id": "obs_synthetic_011",
+  "before_observation_id": "obs_synthetic_003",
+  "dispatch_id": "dsp_synthetic_004",
+  "human_correction": {
+    "absent_reason": "not_applicable",
+    "field_hint": null,
+    "type_hint": null
+  },
+  "outcome_id": "out_001",
+  "run_id": "run_synthetic_001",
+  "schema_version": "1.0",
+  "settling_time_ms": 640,
+  "step_id": "step_synthetic_002",
+  "unresolved": false,
+  "verdict": "confirmed",
+  "verifier_evidence": [
+    {
+      "detail": "Banner card region changed by more than the declared threshold.",
+      "signal_id": "sig_pixels",
+      "signal_type": "pixel_diff",
+      "verdict": "confirmed",
+      "verifier_version": "verifier-0.1",
+      "weight": 0.7
+    },
+    {
+      "detail": "Window title no longer contains 'Trial'.",
+      "signal_id": "sig_window",
+      "signal_type": "window_title",
+      "verdict": "confirmed",
+      "verifier_version": "verifier-0.1",
+      "weight": 0.3
+    }
+  ],
+  "verifier_version": "verifier-0.1"
+}

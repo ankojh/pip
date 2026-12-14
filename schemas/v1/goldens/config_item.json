@@ -1,0 +1,22 @@
+{
+  "bounds": {
+    "maximum": 4096.0,
+    "minimum": 256.0,
+    "unit": "px"
+  },
+  "capability_gates": [
+    "vision.input_size"
+  ],
+  "choices": null,
+  "default_value": 1568,
+  "dependencies": [],
+  "disclosure_level": "L3_common",
+  "effect_scope": "next_prediction",
+  "item_id": "perception.max_image_edge",
+  "label": "Input resolution",
+  "reset_rule": "reset_to_profile",
+  "schema_version": "1.0",
+  "stage": "perception",
+  "tooltip": "Longest edge of the image sent to the model.",
+  "value_type": "int"
+}
