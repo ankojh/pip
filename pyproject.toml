@@ -29,7 +29,7 @@ include = ["pip_core*", "pip_eval*", "pip_workbenches*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra --import-mode=importlib"
 pythonpath = ["engine"]
 markers = [
   "real_model: tests requiring local model weights/runtime",

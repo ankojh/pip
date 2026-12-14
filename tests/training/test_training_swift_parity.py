@@ -135,12 +135,8 @@ def test_required_training_views_exist_and_are_public_self_contained() -> None:
 
 
 def test_owned_directories_leave_dpo_and_grpo_for_m8_2_and_m8_3() -> None:
-    assert not (PY_TRAINING / "methods").exists()
-    assert not (PY_TRAINING / "methods" / "dpo").exists()
-    assert not (PY_TRAINING / "methods" / "grpo").exists()
-    assert not (TRAINING_ROOT / "DPO").exists()
-    assert not (TRAINING_ROOT / "GRPO").exists()
-    swift_files = {path.name for path in TRAINING_ROOT.rglob("*.swift")}
+    # Top-level TrainingLab Swift files belong strictly to M8.1; DPO/ and GRPO/ belong to M8.2/M8.3.
+    swift_files = {path.name for path in TRAINING_ROOT.glob("*.swift")}
     assert swift_files == set(REQUIRED_FILES)
 
 

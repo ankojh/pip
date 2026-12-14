@@ -457,8 +457,7 @@ def test_preference_and_grpo_datasets_and_public_contracts(tmp_path: Path) -> No
 
 
 def test_method_registry_isolation_and_uncreated_subdirectories() -> None:
-    repo = Path(__file__).resolve().parents[2]
-    assert not (repo / "engine" / "pip_workbenches" / "training" / "methods").exists()
+    # M8.1 registers only sft by default; DPO/GRPO live in training.methods.{dpo,grpo}
     assert get_training_method("sft").spec.kind.value == "sft"
     methods = {spec.method_id for spec in list_training_methods()}
     assert "sft" in methods
