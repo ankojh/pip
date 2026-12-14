@@ -1,0 +1,2018 @@
+{
+  "fixture_version": "1.0",
+  "owner": "M3\u00b71",
+  "description": "Shared deterministic geometry-epoch, mixed-scale Retina transform and patch-tolerance fixtures. Synthetic invented values only; no personal screen data.",
+  "rounding_policy": {
+    "mode": "to_nearest_away_from_zero",
+    "maximum_error_native_px": 0.5,
+    "cases": [
+      {
+        "value": 100.4,
+        "rounded": 100,
+        "error": 0.4000000000000057
+      },
+      {
+        "value": 100.6,
+        "rounded": 101,
+        "error": 0.4000000000000057
+      },
+      {
+        "value": 2.5,
+        "rounded": 3,
+        "error": 0.5
+      },
+      {
+        "value": -2.5,
+        "rounded": -3,
+        "error": 0.5
+      },
+      {
+        "value": -3.4,
+        "rounded": -3,
+        "error": 0.3999999999999999
+      },
+      {
+        "value": -3.6,
+        "rounded": -4,
+        "error": 0.3999999999999999
+      }
+    ]
+  },
+  "displays": [
+    {
+      "display_id": "builtin_2x",
+      "native_width_px": 3024,
+      "native_height_px": 1964,
+      "backing_scale": 2.0,
+      "origin_x": 0.0,
+      "origin_y": 0.0,
+      "is_primary": true
+    },
+    {
+      "display_id": "external_1x_left",
+      "native_width_px": 1920,
+      "native_height_px": 1080,
+      "backing_scale": 1.0,
+      "origin_x": -1920.0,
+      "origin_y": 0.0,
+      "is_primary": false
+    },
+    {
+      "display_id": "external_1x_above",
+      "native_width_px": 1920,
+      "native_height_px": 1080,
+      "backing_scale": 1.0,
+      "origin_x": 0.0,
+      "origin_y": -1080.0,
+      "is_primary": false
+    }
+  ],
+  "coordinate_cases": [
+    {
+      "case_id": "builtin_2x_window_crop_scale_up",
+      "display_id": "builtin_2x",
+      "window": {
+        "window_id": "win_dialog",
+        "display_id": "builtin_2x",
+        "origin_x": 320.0,
+        "origin_y": 180.0,
+        "width": 880.0,
+        "height": 600.0
+      },
+      "crop": {
+        "origin_x_native_px": 200.0,
+        "origin_y_native_px": 120.0,
+        "width_native_px": 1360.0,
+        "height_native_px": 960.0
+      },
+      "model": {
+        "width_px": 680,
+        "height_px": 480
+      },
+      "points": [
+        {
+          "model_x": 0.0,
+          "model_y": 0.0,
+          "native_x": 200.0,
+          "native_y": 120.0,
+          "window_local_x": 100.0,
+          "window_local_y": 60.0,
+          "global_x": 420.0,
+          "global_y": 240.0
+        },
+        {
+          "model_x": 340.0,
+          "model_y": 240.0,
+          "native_x": 880.0,
+          "native_y": 600.0,
+          "window_local_x": 440.0,
+          "window_local_y": 300.0,
+          "global_x": 760.0,
+          "global_y": 480.0
+        },
+        {
+          "model_x": 679.0,
+          "model_y": 479.0,
+          "native_x": 1558.0,
+          "native_y": 1078.0,
+          "window_local_x": 779.0,
+          "window_local_y": 539.0,
+          "global_x": 1099.0,
+          "global_y": 719.0
+        },
+        {
+          "model_x": 340.0,
+          "model_y": 0.0,
+          "native_x": 880.0,
+          "native_y": 120.0,
+          "window_local_x": 440.0,
+          "window_local_y": 60.0,
+          "global_x": 760.0,
+          "global_y": 240.0
+        }
+      ],
+      "rounding_targets": [
+        {
+          "native_x": 100.4,
+          "native_y": 220.6,
+          "rounded_x": 100,
+          "rounded_y": 221,
+          "error_x": 0.4000000000000057,
+          "error_y": 0.4000000000000057
+        },
+        {
+          "native_x": 300.5,
+          "native_y": 220.5,
+          "rounded_x": 301,
+          "rounded_y": 221,
+          "error_x": 0.5,
+          "error_y": 0.5
+        },
+        {
+          "native_x": -3.4,
+          "native_y": -2.5,
+          "rounded_x": -3,
+          "rounded_y": -3,
+          "error_x": 0.3999999999999999,
+          "error_y": 0.5
+        }
+      ]
+    },
+    {
+      "case_id": "external_1x_left_window",
+      "display_id": "external_1x_left",
+      "window": {
+        "window_id": "win_left",
+        "display_id": "external_1x_left",
+        "origin_x": -1000.0,
+        "origin_y": 200.0,
+        "width": 600.0,
+        "height": 400.0
+      },
+      "crop": {
+        "origin_x_native_px": 50.0,
+        "origin_y_native_px": 40.0,
+        "width_native_px": 500.0,
+        "height_native_px": 320.0
+      },
+      "model": {
+        "width_px": 250,
+        "height_px": 160
+      },
+      "points": [
+        {
+          "model_x": 0.0,
+          "model_y": 0.0,
+          "native_x": 50.0,
+          "native_y": 40.0,
+          "window_local_x": 50.0,
+          "window_local_y": 40.0,
+          "global_x": -950.0,
+          "global_y": 240.0
+        },
+        {
+          "model_x": 10.0,
+          "model_y": 20.0,
+          "native_x": 70.0,
+          "native_y": 80.0,
+          "window_local_x": 70.0,
+          "window_local_y": 80.0,
+          "global_x": -930.0,
+          "global_y": 280.0
+        },
+        {
+          "model_x": 249.0,
+          "model_y": 159.0,
+          "native_x": 548.0,
+          "native_y": 358.0,
+          "window_local_x": 548.0,
+          "window_local_y": 358.0,
+          "global_x": -452.0,
+          "global_y": 558.0
+        }
+      ],
+      "rounding_targets": [
+        {
+          "native_x": 0.4,
+          "native_y": 0.6,
+          "rounded_x": 0,
+          "rounded_y": 1,
+          "error_x": 0.4,
+          "error_y": 0.4
+        },
+        {
+          "native_x": 1.5,
+          "native_y": -1.5,
+          "rounded_x": 2,
+          "rounded_y": -2,
+          "error_x": 0.5,
+          "error_y": 0.5
+        }
+      ]
+    },
+    {
+      "case_id": "external_1x_above_window",
+      "display_id": "external_1x_above",
+      "window": {
+        "window_id": "win_above",
+        "display_id": "external_1x_above",
+        "origin_x": 200.0,
+        "origin_y": -900.0,
+        "width": 800.0,
+        "height": 600.0
+      },
+      "crop": {
+        "origin_x_native_px": 0.0,
+        "origin_y_native_px": 0.0,
+        "width_native_px": 800.0,
+        "height_native_px": 600.0
+      },
+      "model": {
+        "width_px": 400,
+        "height_px": 300
+      },
+      "points": [
+        {
+          "model_x": 0.0,
+          "model_y": 0.0,
+          "native_x": 0.0,
+          "native_y": 0.0,
+          "window_local_x": 0.0,
+          "window_local_y": 0.0,
+          "global_x": 200.0,
+          "global_y": -900.0
+        },
+        {
+          "model_x": 100.0,
+          "model_y": 50.0,
+          "native_x": 200.0,
+          "native_y": 100.0,
+          "window_local_x": 200.0,
+          "window_local_y": 100.0,
+          "global_x": 400.0,
+          "global_y": -800.0
+        },
+        {
+          "model_x": 399.0,
+          "model_y": 299.0,
+          "native_x": 798.0,
+          "native_y": 598.0,
+          "window_local_x": 798.0,
+          "window_local_y": 598.0,
+          "global_x": 998.0,
+          "global_y": -302.0
+        }
+      ],
+      "rounding_targets": [
+        {
+          "native_x": 2.5,
+          "native_y": 2.4,
+          "rounded_x": 3,
+          "rounded_y": 2,
+          "error_x": 0.5,
+          "error_y": 0.3999999999999999
+        },
+        {
+          "native_x": 0.5,
+          "native_y": 10.5,
+          "rounded_x": 1,
+          "rounded_y": 11,
+          "error_x": 0.5,
+          "error_y": 0.5
+        }
+      ]
+    },
+    {
+      "case_id": "builtin_2x_full_display_no_window",
+      "display_id": "builtin_2x",
+      "window": null,
+      "crop": {
+        "origin_x_native_px": 0.0,
+        "origin_y_native_px": 0.0,
+        "width_native_px": 3024.0,
+        "height_native_px": 1964.0
+      },
+      "model": {
+        "width_px": 1512,
+        "height_px": 982
+      },
+      "points": [
+        {
+          "model_x": 0.0,
+          "model_y": 0.0,
+          "native_x": 0.0,
+          "native_y": 0.0,
+          "window_local_x": null,
+          "window_local_y": null,
+          "global_x": 0.0,
+          "global_y": 0.0
+        },
+        {
+          "model_x": 756.0,
+          "model_y": 491.0,
+          "native_x": 1512.0,
+          "native_y": 982.0,
+          "window_local_x": null,
+          "window_local_y": null,
+          "global_x": 756.0,
+          "global_y": 491.0
+        },
+        {
+          "model_x": 1511.5,
+          "model_y": 981.5,
+          "native_x": 3023.0,
+          "native_y": 1963.0,
+          "window_local_x": null,
+          "window_local_y": null,
+          "global_x": 1511.5,
+          "global_y": 981.5
+        }
+      ],
+      "rounding_targets": [
+        {
+          "native_x": 1511.5,
+          "native_y": 981.5,
+          "rounded_x": 1512,
+          "rounded_y": 982,
+          "error_x": 0.5,
+          "error_y": 0.5
+        }
+      ]
+    }
+  ],
+  "epoch_sequences": [
+    {
+      "sequence_id": "display_reconnect_scale_and_space",
+      "initial_epoch": 7,
+      "steps": [
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 7
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "display_topology"
+          ],
+          "expected_epoch": 8
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "display_topology"
+          ],
+          "expected_epoch": 9
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "backing_scale"
+          ],
+          "expected_epoch": 10
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 10
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_2",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "space_switch"
+          ],
+          "expected_epoch": 11
+        }
+      ]
+    },
+    {
+      "sequence_id": "moving_window_resize_and_display_reassignment",
+      "initial_epoch": 2,
+      "steps": [
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 2
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 360.0,
+                "origin_y": 220.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "window_move"
+          ],
+          "expected_epoch": 3
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 360.0,
+                "origin_y": 220.0,
+                "width": 900.0,
+                "height": 620.0
+              }
+            ]
+          },
+          "changes": [
+            "window_resize"
+          ],
+          "expected_epoch": 4
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 360.0,
+                "origin_y": 220.0,
+                "width": 900.0,
+                "height": 620.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 4
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "external_1x_left",
+                "origin_x": -900.0,
+                "origin_y": 120.0,
+                "width": 900.0,
+                "height": 620.0
+              }
+            ]
+          },
+          "changes": [
+            "window_move"
+          ],
+          "expected_epoch": 5
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "external_1x_left",
+                "origin_x": -900.0,
+                "origin_y": 120.0,
+                "width": 900.0,
+                "height": 620.0
+              },
+              {
+                "window_id": "win_second",
+                "display_id": "builtin_2x",
+                "origin_x": 40.0,
+                "origin_y": 60.0,
+                "width": 400.0,
+                "height": 300.0
+              }
+            ]
+          },
+          "changes": [
+            "window_topology"
+          ],
+          "expected_epoch": 6
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "external_1x_left",
+                "origin_x": -900.0,
+                "origin_y": 120.0,
+                "width": 900.0,
+                "height": 620.0
+              }
+            ]
+          },
+          "changes": [
+            "window_topology"
+          ],
+          "expected_epoch": 7
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "external_1x_left",
+                "origin_x": -900.0,
+                "origin_y": 120.0,
+                "width": 900.0,
+                "height": 620.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 7
+        }
+      ]
+    },
+    {
+      "sequence_id": "display_arrangement_and_reconnect",
+      "initial_epoch": 11,
+      "steps": [
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -1920.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_above",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": -1080.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 11
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 2560,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -2560.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_above",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": -1080.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "display_topology"
+          ],
+          "expected_epoch": 12
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 2560,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -2560.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_above",
+                "native_width_px": 1920,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": 0.0,
+                "origin_y": -1080.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 12
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 2560,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -2560.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [
+            "display_topology"
+          ],
+          "expected_epoch": 13
+        },
+        {
+          "state": {
+            "active_space_id": "space_desktop_1",
+            "displays": [
+              {
+                "display_id": "builtin_2x",
+                "native_width_px": 3024,
+                "native_height_px": 1964,
+                "backing_scale": 2.0,
+                "origin_x": 0.0,
+                "origin_y": 0.0
+              },
+              {
+                "display_id": "external_1x_left",
+                "native_width_px": 2560,
+                "native_height_px": 1080,
+                "backing_scale": 1.0,
+                "origin_x": -2560.0,
+                "origin_y": 0.0
+              }
+            ],
+            "windows": [
+              {
+                "window_id": "win_target",
+                "display_id": "builtin_2x",
+                "origin_x": 320.0,
+                "origin_y": 180.0,
+                "width": 880.0,
+                "height": 600.0
+              }
+            ]
+          },
+          "changes": [],
+          "expected_epoch": 13
+        }
+      ]
+    }
+  ],
+  "patch_tolerance": {
+    "default": {
+      "normalized_mad_ceiling": 0.01,
+      "max_channel_delta_ceiling": 8,
+      "structural_drift_ceiling": 0.002,
+      "structural_pixel_delta_threshold": 24,
+      "max_frame_age_ms": 500,
+      "require_geometry_epoch_match": true
+    },
+    "cases": [
+      {
+        "case_id": "identical_patch",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "frame_age_ms": 120,
+        "geometry_epoch_matched": true,
+        "expected": {
+          "normalized_mad": 0.0,
+          "max_channel_delta": 0,
+          "structural_drift": 0.0,
+          "luma_mean": 117.19200000000001,
+          "within_tolerance": true
+        }
+      },
+      {
+        "case_id": "below_ceiling_noise",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255,
+            102,
+            122,
+            142,
+            255
+          ]
+        },
+        "frame_age_ms": 120,
+        "geometry_epoch_matched": true,
+        "expected": {
+          "normalized_mad": 0.00784313725490196,
+          "max_channel_delta": 2,
+          "structural_drift": 0.0,
+          "luma_mean": 119.192,
+          "within_tolerance": true
+        }
+      },
+      {
+        "case_id": "structural_shift",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            160,
+            120,
+            140,
+            255,
+            160,
+            120,
+            140,
+            255,
+            160,
+            120,
+            140,
+            255,
+            160,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "frame_age_ms": 120,
+        "geometry_epoch_matched": true,
+        "expected": {
+          "normalized_mad": 0.0196078431372549,
+          "max_channel_delta": 60,
+          "structural_drift": 0.25,
+          "luma_mean": 120.381,
+          "within_tolerance": false
+        }
+      },
+      {
+        "case_id": "channel_ceiling_breach",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255,
+            100,
+            120,
+            149,
+            255
+          ]
+        },
+        "frame_age_ms": 120,
+        "geometry_epoch_matched": true,
+        "expected": {
+          "normalized_mad": 0.011764705882352941,
+          "max_channel_delta": 9,
+          "structural_drift": 0.0,
+          "luma_mean": 117.84179999999998,
+          "within_tolerance": false
+        }
+      },
+      {
+        "case_id": "stale_patch",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "frame_age_ms": 900,
+        "geometry_epoch_matched": true,
+        "expected": {
+          "normalized_mad": 0.0,
+          "max_channel_delta": 0,
+          "structural_drift": 0.0,
+          "luma_mean": 117.19200000000001,
+          "within_tolerance": false
+        }
+      },
+      {
+        "case_id": "epoch_mismatch",
+        "reference": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "candidate": {
+          "width": 4,
+          "height": 4,
+          "rgba": [
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255,
+            100,
+            120,
+            140,
+            255
+          ]
+        },
+        "frame_age_ms": 80,
+        "geometry_epoch_matched": false,
+        "expected": {
+          "normalized_mad": 0.0,
+          "max_channel_delta": 0,
+          "structural_drift": 0.0,
+          "luma_mean": 117.19200000000001,
+          "within_tolerance": false
+        }
+      }
+    ]
+  }
+}
