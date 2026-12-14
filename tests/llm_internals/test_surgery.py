@@ -80,10 +80,17 @@ def test_registry_exposes_builtin_plugins_and_clean_extension_seam() -> None:
     with pytest.raises(InterventionNotRegisteredError):
         registry.get(custom.spec.plugin_id)
 
-    reset_shared_internals_registry_for_tests()
-    shared = shared_internals_registry()
-    assert len(shared.list_specs()) == 4
-    assert shared is shared_internals_registry()
+    prior_plugins = tuple(shared_internals_registry().list_plugins())
+    try:
+        reset_shared_internals_registry_for_tests()
+        shared = shared_internals_registry()
+        assert len(shared.list_specs()) == 4
+        assert shared is shared_internals_registry()
+    finally:
+        restored = shared_internals_registry()
+        for plugin in prior_plugins:
+            if plugin.spec.plugin_id not in restored:
+                restored.register(plugin)
 
 
 class _NoOpSitePlugin:
