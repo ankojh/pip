@@ -12,7 +12,7 @@ from __future__ import annotations
 import uuid
 from collections import deque
 from collections.abc import Callable, Iterable
-from typing import Any, Final
+from typing import Any, Final, Protocol
 
 from pip_core.ipc.dispatch import DispatchLedger, NativeTransport, UnboundNativeTransport
 from pip_core.ipc.envelope import Envelope, MessagePriority, MessageType, make_envelope
@@ -30,6 +30,7 @@ from pip_core.ipc.messages import (
     PredictPayload,
     PrepareDispatchPayload,
     QueryIntentPayload,
+    ResultPayload,
     SubscribePayload,
     parse_payload,
 )
@@ -86,6 +87,55 @@ def default_capabilities() -> list[Capability]:
     ]
 
 
+class PredictionHandler(Protocol):
+    """Serve ``predict`` for one retained observation.
+
+    The handler owns the frozen bundle and runs the pure prediction pipeline. It
+    returns a typed :class:`~pip_core.ipc.messages.ResultPayload` and must never
+    dispatch a desktop input: the control plane has no actuator and this protocol
+    deliberately carries no such method.
+    """
+
+    def predict(self, request: PredictPayload, *, generation: int) -> ResultPayload:
+        """Run one predict-only request or raise a typed ``ProtocolError``."""
+
+
+def _predict_capability() -> Capability:
+    return Capability(
+        name="predict",
+        version="1.0",
+        supported=True,
+        reason=AbsentField[str](
+            absent_reason=AbsentReason.NOT_APPLICABLE, type_hint="str"
+        ),
+    )
+
+
+def capabilities_with_predictor(
+    capabilities: Iterable[Capability], *, predictor_bound: bool
+) -> list[Capability]:
+    """Advertise ``predict`` only when a predictor is actually bound.
+
+    The default M0.1 control plane has no predictor and must keep saying so. An
+    M1 process that binds one replaces that single honest refusal with the real
+    supported capability; no other capability changes.
+    """
+
+    items = list(capabilities)
+    if not predictor_bound:
+        return items
+    replaced = False
+    for index, capability in enumerate(items):
+        if capability.name != "predict":
+            continue
+        items[index] = _predict_capability()
+        replaced = True
+        break
+    if not replaced:
+        items.append(_predict_capability())
+    return items
+
+
 class ControlPlane:
     """Single-client control plane for one engine process."""
 
@@ -100,6 +150,7 @@ class ControlPlane:
         capabilities: Iterable[Capability] | None = None,
         ledger: DispatchLedger | None = None,
         transport: NativeTransport | None = None,
+        predictor: PredictionHandler | None = None,
         server_version: str = SERVER_VERSION,
         heartbeat_ms: int = DEFAULT_HEARTBEAT_MS,
     ) -> None:
@@ -110,8 +161,12 @@ class ControlPlane:
         self._control_queue_capacity = control_queue_capacity
         self._artifact_queue_capacity = artifact_queue_capacity
         self._heartbeat_ms = heartbeat_ms
-        self._session_capabilities = (
+        self._predictor = predictor
+        base_capabilities = (
             list(capabilities) if capabilities is not None else default_capabilities()
+        )
+        self._session_capabilities = capabilities_with_predictor(
+            base_capabilities, predictor_bound=predictor is not None
         )
         self.session = self._make_session()
         self.ledger = ledger or DispatchLedger(clock=clock)
@@ -310,14 +365,40 @@ class ControlPlane:
     def _handle_predict(self, envelope: Envelope) -> list[Envelope]:
         payload = parse_payload(envelope)
         assert isinstance(payload, PredictPayload)
-        # No predictor is registered at M0.1. Returning an error is the honest
-        # answer; a deterministic test adapter with a typed prediction contract
-        # lands in M0.3.
-        raise ProtocolError(
-            ErrorCode.UNSUPPORTED_CAPABILITY,
-            "no predictor is registered in this engine process (predict lands in M0.3)",
-            retryable=False,
-        )
+        if self._predictor is None:
+            # No predictor is registered. Returning an error is the honest answer;
+            # a process with no local model must never fabricate a proposal.
+            raise ProtocolError(
+                ErrorCode.UNSUPPORTED_CAPABILITY,
+                "no predictor is registered in this engine process "
+                "(predict lands in M0.3)",
+                retryable=False,
+            )
+        try:
+            result = self._predictor.predict(
+                payload, generation=envelope.generation
+            )
+        except ProtocolError:
+            raise
+        except Exception as exc:  # a predictor must never crash the control plane
+            raise ProtocolError(
+                ErrorCode.INTERNAL_ERROR,
+                "prediction failed inside the engine process",
+                retryable=False,
+                detail=f"{type(exc).__name__}: {exc}"[:2_000],
+            ) from exc
+        if result.prediction_id != payload.prediction_id:
+            raise ProtocolError(
+                ErrorCode.INVALID_ENVELOPE,
+                "predictor returned a result for a different prediction_id",
+            )
+        return [
+            self._respond(
+                envelope,
+                MessageType.RESULT,
+                result.model_dump(mode="json"),
+            )
+        ]
 
     def _respond(
         self,
@@ -358,6 +439,8 @@ def intent_status_for(plane: ControlPlane, dispatch_id: str) -> IntentStatusPayl
 __all__ = [
     "MAX_EVENT_LOG",
     "ControlPlane",
+    "PredictionHandler",
+    "capabilities_with_predictor",
     "default_capabilities",
     "intent_status_for",
 ]

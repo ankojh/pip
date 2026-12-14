@@ -8,7 +8,7 @@ final class L1QuickControlsTests: XCTestCase {
         L1QuickControlsModel(
             profileName: "Default",
             modelName: "qwen2-vl-2b",
-            mode: .step,
+            mode: .observe,
             perception: .pixelsOnly,
             reasoningEffort: .medium,
             actionBudget: 20,
@@ -81,5 +81,19 @@ final class L1QuickControlsTests: XCTestCase {
         let hybrid = reasons[.hybrid]
         XCTAssertNotNil(hybrid)
         XCTAssertTrue(hybrid?.contains("M4") ?? false)
+    }
+
+    func testUnavailableExecutionModesCarryTheirMilestones() {
+        XCTAssertNil(PipExecutionMode.observe.unavailableReason)
+        XCTAssertTrue(PipExecutionMode.step.unavailableReason?.contains("M2") ?? false)
+        XCTAssertTrue(PipExecutionMode.auto.unavailableReason?.contains("M3") ?? false)
+        XCTAssertEqual(PipExecutionMode(rawValue: "observe"), .observe)
+    }
+
+    func testReasoningOffIsDisabledWithItsRealMapping() {
+        XCTAssertNil(PipReasoningEffort.low.unavailableReason)
+        XCTAssertNil(PipReasoningEffort.medium.unavailableReason)
+        XCTAssertNil(PipReasoningEffort.high.unavailableReason)
+        XCTAssertTrue(PipReasoningEffort.off.unavailableReason?.contains("M1") ?? false)
     }
 }

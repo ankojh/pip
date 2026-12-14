@@ -185,10 +185,29 @@ final class PipShellStateTests: XCTestCase {
     }
 
     func testSettingsCannotChangeMidStep() {
-        var state = PipShellState(phase: .running, goal: "Open the report", mode: .step)
+        var state = PipShellState(phase: .running, goal: "Open the report", mode: .observe)
         _ = PipShellReducer.reduce(&state, .setMode(.auto), nowMS: 1_000)
-        XCTAssertEqual(state.mode, .step)
+        XCTAssertEqual(state.mode, .observe)
         XCTAssertNotNil(state.notice)
+    }
+
+    func testUnbuiltExecutionModesAreRejectedWithTheirMilestone() {
+        var state = PipShellState()
+        XCTAssertEqual(state.mode, .observe)
+        _ = PipShellReducer.reduce(&state, .setMode(.step), nowMS: 1_000)
+        XCTAssertEqual(state.mode, .observe)
+        XCTAssertTrue(state.notice?.message.contains("M2") ?? false)
+        XCTAssertTrue(state.notice?.isUnavailable ?? false)
+        _ = PipShellReducer.reduce(&state, .setMode(.auto), nowMS: 1_100)
+        XCTAssertEqual(state.mode, .observe)
+        XCTAssertTrue(state.notice?.message.contains("M3") ?? false)
+    }
+
+    func testReasoningOffIsRejectedRatherThanMasqueradingAsBuilt() {
+        var state = PipShellState()
+        _ = PipShellReducer.reduce(&state, .setReasoningEffort(.off), nowMS: 1_000)
+        XCTAssertEqual(state.reasoningEffort, .medium)
+        XCTAssertTrue(state.notice?.isUnavailable ?? false)
     }
 
     func testNewGoalReturnsToIdleButKeepsProfileSettings() {
@@ -196,7 +215,7 @@ final class PipShellStateTests: XCTestCase {
             phase: .completed,
             goal: "Open the report",
             activeProfileName: "Work",
-            mode: .auto,
+            mode: .observe,
             actionBudget: 40,
             steps: [PipTestSupport.step()]
         )
@@ -205,7 +224,7 @@ final class PipShellStateTests: XCTestCase {
         XCTAssertEqual(state.goal, "")
         XCTAssertEqual(state.depth, .l0)
         XCTAssertEqual(state.activeProfileName, "Work")
-        XCTAssertEqual(state.mode, .auto)
+        XCTAssertEqual(state.mode, .observe)
         XCTAssertEqual(state.actionBudget, 40)
         XCTAssertTrue(state.steps.isEmpty)
         XCTAssertTrue(effects.contains(.returnToIdle))

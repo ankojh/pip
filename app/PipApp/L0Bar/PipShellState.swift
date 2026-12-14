@@ -66,7 +66,7 @@ public struct PipShellState: Equatable {
         singleStepOnly: Bool = false,
         activeProfileName: String = "Default",
         activeModelName: String = "unloaded",
-        mode: PipExecutionMode = .step,
+        mode: PipExecutionMode = .observe,
         perception: PipPerceptionMode = .pixelsOnly,
         reasoningEffort: PipReasoningEffort = .medium,
         actionBudget: Int = 20,
@@ -456,6 +456,9 @@ public enum PipShellReducer {
 
         case .setMode(let mode):
             guard canEditSettings(state) else { return settingsLocked(&state) }
+            if let reason = mode.unavailableReason {
+                return notice(&state, reason, unavailable: true)
+            }
             state.mode = mode
             return []
 
@@ -469,6 +472,9 @@ public enum PipShellReducer {
 
         case .setReasoningEffort(let effort):
             guard canEditSettings(state) else { return settingsLocked(&state) }
+            if let reason = effort.unavailableReason {
+                return notice(&state, reason, unavailable: true)
+            }
             state.reasoningEffort = effort
             return []
 

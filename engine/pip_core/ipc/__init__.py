@@ -8,7 +8,13 @@ consume.
 
 from __future__ import annotations
 
-from pip_core.ipc.control import SERVER_VERSION, ControlPlane, default_capabilities
+from pip_core.ipc.control import (
+    SERVER_VERSION,
+    ControlPlane,
+    PredictionHandler,
+    capabilities_with_predictor,
+    default_capabilities,
+)
 from pip_core.ipc.dispatch import (
     DEFAULT_ACK_DEADLINE_MS,
     DispatchLedger,
@@ -40,6 +46,9 @@ from pip_core.ipc.messages import (
     Capability,
     HelloPayload,
     IntentStatusPayload,
+    PredictPayload,
+    ResultPayload,
+    StepTimings,
     parse_payload,
 )
 from pip_core.ipc.queues import (
@@ -74,10 +83,15 @@ __all__ = [
     "MessageType",
     "NativeTransport",
     "Negotiation",
+    "PredictPayload",
+    "PredictionHandler",
     "ProtocolError",
     "QueuePolicy",
+    "ResultPayload",
     "SessionState",
+    "StepTimings",
     "UnboundNativeTransport",
+    "capabilities_with_predictor",
     "default_capabilities",
     "encode_frame",
     "envelope_to_wire",

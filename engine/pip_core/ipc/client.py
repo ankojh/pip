@@ -40,8 +40,10 @@ from pip_core.ipc.messages import (
     EventTopic,
     HelloPayload,
     IntentStatusPayload,
+    PredictPayload,
     PrepareDispatchPayload,
     QueryIntentPayload,
+    ResultPayload,
     SubscribePayload,
     parse_payload,
 )
@@ -177,6 +179,18 @@ class IpcClient:
             SubscribePayload(topics=topics, from_seq=from_seq).model_dump(mode="json"),
             expect=MessageType.EVENTS,
         )
+
+    def predict(self, payload: PredictPayload) -> ResultPayload:
+        """Request one predict-only result for a retained observation."""
+
+        response = self._request(
+            MessageType.PREDICT,
+            payload.model_dump(mode="json"),
+            expect=MessageType.RESULT,
+        )
+        result = parse_payload(response)
+        assert isinstance(result, ResultPayload)
+        return result
 
     def prepare_dispatch(self, intent: DispatchIntent) -> DispatchAck:
         """Ask the native side to post one intent; returns its typed ack."""

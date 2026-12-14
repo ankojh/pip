@@ -31,6 +31,19 @@ public enum PipExecutionMode: String, Codable, CaseIterable {
         case .auto: return "Bounded autonomy inside the visible scope."
         }
     }
+
+    /// M1 is predict-only. Step and Auto stay visible with their real milestone
+    /// rather than letting an unbuilt mode masquerade as active.
+    public var unavailableReason: String? {
+        switch self {
+        case .observe:
+            return nil
+        case .step:
+            return "Step mode dispatches desktop input and arrives in M2; M1 is predict-only."
+        case .auto:
+            return "Auto mode arrives in M3; M1 is predict-only."
+        }
+    }
 }
 
 public enum PipPerceptionMode: String, Codable, CaseIterable {
@@ -62,6 +75,18 @@ public enum PipReasoningEffort: String, Codable, CaseIterable {
 
     public var displayName: String {
         rawValue.capitalized
+    }
+
+    /// The M1 catalog has direct/low, caller-base/medium and checkpoint-native
+    /// thinking/high. "Off" is not wired to a real M1 phase, so it is shown
+    /// disabled with the actual mapping instead of being silently accepted.
+    public var unavailableReason: String? {
+        switch self {
+        case .off:
+            return "Off is not wired in M1; Low is the direct typed-action baseline."
+        case .low, .medium, .high:
+            return nil
+        }
     }
 }
 
@@ -335,7 +360,12 @@ public struct L1QuickControlsView: View {
                 Button("Default") { store.send(.setProfile(name: "Default", model: "unloaded")) }
             case .mode:
                 ForEach(PipExecutionMode.allCases, id: \.self) { mode in
-                    Button(mode.displayName) { store.send(.setMode(mode)) }
+                    if let reason = mode.unavailableReason {
+                        Button("\(mode.displayName) — \(reason)") {}
+                            .disabled(true)
+                    } else {
+                        Button(mode.displayName) { store.send(.setMode(mode)) }
+                    }
                 }
             case .perception:
                 ForEach(PipPerceptionMode.allCases, id: \.self) { mode in
@@ -348,7 +378,12 @@ public struct L1QuickControlsView: View {
                 }
             case .reasoningEffort:
                 ForEach(PipReasoningEffort.allCases, id: \.self) { effort in
-                    Button(effort.displayName) { store.send(.setReasoningEffort(effort)) }
+                    if let reason = effort.unavailableReason {
+                        Button("\(effort.displayName) — \(reason)") {}
+                            .disabled(true)
+                    } else {
+                        Button(effort.displayName) { store.send(.setReasoningEffort(effort)) }
+                    }
                 }
             case .actionBudget:
                 ForEach([5, 10, 20, 40], id: \.self) { budget in
