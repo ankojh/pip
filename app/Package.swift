@@ -1,11 +1,10 @@
 // swift-tools-version: 5.9
-// SwiftPM composition for the macOS shell. M1·1 owns `app/Package.swift` after the
-// explicit M0·1 handoff.
+// SwiftPM composition for the macOS shell and native M3 capture/actuation layers.
 //
 // PipSchema stays byte-for-byte the frozen Schema v1 target consumed by
-// tests/swift/test_swift_parity.py. PipShell is the M1·1 UI/IPC library (Theme,
-// Windows, L0Bar, L1Popover, L2Drawer, IPCClient). Main holds only the executable
-// entry point and its AppKit host.
+// tests/swift/test_swift_parity.py. PipShell contains the UI/IPC/L3/Capture/Actuator/
+// Safety/Permissions library sources. Main holds only the executable entry point
+// and its AppKit host.
 
 import PackageDescription
 
@@ -42,6 +41,22 @@ let package = Package(
             name: "PipAppTests",
             dependencies: ["PipSchema", "PipShell"],
             path: "Tests/PipAppTests"
+        ),
+        .testTarget(
+            name: "CaptureTests",
+            dependencies: ["PipSchema", "PipShell"],
+            path: "Tests/CaptureTests",
+            resources: [.copy("Fixtures")]
+        ),
+        .testTarget(
+            name: "ActuatorTests",
+            dependencies: ["PipSchema", "PipShell"],
+            path: "Tests/ActuatorTests"
+        ),
+        .testTarget(
+            name: "NativeIntegrationTests",
+            dependencies: ["PipSchema", "PipShell"],
+            path: "Tests/NativeIntegrationTests"
         ),
     ]
 )
