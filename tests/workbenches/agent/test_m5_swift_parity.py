@@ -129,10 +129,14 @@ def test_required_m51_sources_and_xctests_exist() -> None:
     test_count = len(re.findall(r"func test\w+\(", tests))
     assert test_count >= 16, f"expected at least 16 L4 XCTests, found {test_count}"
     assert "@testable import PipShell" in tests
-    # No M5·1 source declares MemoryView; that seat is exclusively M5·2's.
-    combined = "\n".join(_l4_sources().values())
-    assert "struct MemoryView" not in combined
-    assert "class MemoryView" not in combined
+    # No M5·1-owned source declares MemoryView; that file is exclusively M5·2's.
+    m51_combined = "\n".join(
+        src
+        for rel, src in _l4_sources().items()
+        if rel != "AgentWorkbench/MemoryView.swift"
+    )
+    assert "struct MemoryView" not in m51_combined
+    assert "class MemoryView" not in m51_combined
 
 
 def test_isolation_badge_and_capability_boundary_are_permanent() -> None:
