@@ -1,0 +1,75 @@
+{
+  "counts": {
+    "events": 4,
+    "frames": 1,
+    "frames_absent": 1,
+    "steps": 1,
+    "unresolved_intents": 0
+  },
+  "events": [
+    {
+      "event_type": "run_started",
+      "generation": 0,
+      "seq": 0,
+      "step_id": null
+    },
+    {
+      "event_type": "observation_captured",
+      "generation": 3,
+      "seq": 1,
+      "step_id": "step_golden"
+    },
+    {
+      "event_type": "dispatch_prepared",
+      "generation": 3,
+      "seq": 2,
+      "step_id": "step_golden"
+    },
+    {
+      "event_type": "outcome_verified",
+      "generation": 3,
+      "seq": 3,
+      "step_id": "step_golden"
+    }
+  ],
+  "fixture_version": "1.0",
+  "frames": [
+    {
+      "absent_reason": "pruned",
+      "artifact": null,
+      "captured_at_monotonic_ms": 1234,
+      "detail": "Minimal recording discarded transient frames after verification",
+      "event_seq": 1,
+      "observation_hash": "1f0a61ee271df39fa998f2b16763a92421c6adb7da5330ef4ef072ae497164b5",
+      "observation_id": "obs_golden",
+      "step_id": "step_golden"
+    }
+  ],
+  "run": {
+    "created_at_ms": 1000,
+    "mode": "step",
+    "parent_run_id": null,
+    "parent_step_id": null,
+    "recording_depth": "minimal",
+    "run_id": "run_golden",
+    "terminal_status": "running",
+    "updated_at_ms": 1000
+  },
+  "steps": [
+    {
+      "dispatch_id": "dispatch_golden",
+      "generation": 3,
+      "intent_available": true,
+      "intent_redacted": false,
+      "observation_id": "obs_golden",
+      "outcome_available": true,
+      "outcome_verdict": "confirmed",
+      "proposal_id": "prop_mock_000",
+      "state": "outcome_recorded",
+      "step_id": "step_golden",
+      "step_index": 0,
+      "unresolved": false
+    }
+  ],
+  "unresolved_intents": []
+}
