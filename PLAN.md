@@ -1,251 +1,346 @@
-# PIP · Personal Intelligence Playground
+# Pip · Minimalist Computer Use & Deep Flow Control
 
-**Build a macOS assistant that learns familiar routines and lets its owner investigate any decision.** Give Pip a goal, watch it operate the desktop, pause on a surprising action, change one input, and test whether the change helps. All of this should work with clicks and keyboard controls. A learner should never have to edit a script to run a supported experiment.
+**Build a macOS computer-use tool that works reliably across any desktop task—minimalistic on the surface, highly customizable underneath, and paired with opt-in side tools for complete manipulation of LLM, agent, reasoning, and RSI flows.** Give Pip a goal from a quiet floating bar and let it perceive, act, verify, and recover on the desktop. Whenever you want more control, dive deeper: inline quick controls expand into step inspection, stage-level tuning, and dedicated side-tool workbenches without ever cluttering everyday use.
 
-**Status** · Design and implementation plan. No features are shipped by this document. The first implementation is **M0 and M1**. The first useful desktop release is **M3**. Work on one small, verifiable part at a time.
+**Status** · Design and implementation plan. No features are shipped by this document. The first implementation is **M0 and M1**. The first useful desktop release is **M3**, and full computer-use reliability is **M4**. Side-tool workbenches build cleanly on top of the same engine in **M5–M9**. Work on one small, verifiable part at a time.
 
 | I need to… | Read |
 |---|---|
-| Understand the product and scope | [01 · Product](#01-product) |
-| Design a screen or interaction | [02 · Experience](#02-experience) |
-| Implement desktop control | [03 · Operator](#03-operator) |
-| Wire up a model or service | [04 · Architecture](#04-architecture) |
-| Save events, reconstruct a decision or branch it | [05 · Evidence](#05-evidence) |
-| Add an interactive control | [06 · Playground](#06-playground) |
-| Teach a concept from a real run | [07 · Learning](#07-learning) |
-| Make repeated tasks more reliable | [08 · Memory](#08-memory) |
-| Run a fair experiment | [09 · Experiments](#09-experiments) |
-| Protect the user and stop unwanted actions | [10 · Boundaries](#10-boundaries) |
+| Understand the product hierarchy and scope | [01 · Product](#01-product) |
+| Design a screen, progressive depth, or interaction | [02 · Experience](#02-experience) |
+| Implement reliable desktop control | [03 · Operator](#03-operator) |
+| Wire up models, hooks, or runtime boundaries | [04 · Architecture](#04-architecture) |
+| Save traces, replay, fork, or track lineage | [05 · Evidence](#05-evidence) |
+| Add a customizable knob, preset, or override | [06 · Customization](#06-customization) |
+| Build LLM, Agent, Reasoning, or RSI side tools | [07 · Side Tools](#07-side-tools) |
+| Make repeated tasks faster and more reliable | [08 · Memory](#08-memory) |
+| Benchmark computer use or gate RSI changes | [09 · Experiments](#09-experiments) |
+| Protect the user and bound automation or RSI | [10 · Boundaries](#10-boundaries) |
 | Pick the next implementation task | [11 · Delivery](#11-delivery) |
-| Decide whether a change works | [12 · Verification](#12-verification) |
+| Verify a change and make release decisions | [12 · Verification](#12-verification) |
 
 ## 01 Product
 
-### The two jobs
+### Clear hierarchy: main tool first, side tools on demand
 
-1. **Get useful work done.** A person describes an outcome in ordinary language. Pip reads the screen, chooses a next action, performs it where allowed, checks what changed, and continues. It can move between applications and recover from ordinary layout changes. The person can stop it instantly.
-2. **Learn how the system works.** A person picks a particular decision, inspects what the model received, changes one variable, and compares outcomes. As deeper instrumentation becomes available, that same decision links to tokens, tensors, code and math.
+1. **Main tool — flawless computer use.** A person states a goal in plain language from a minimal bar. Pip observes the desktop, grounds targets accurately across apps and displays, executes clean mouse and keyboard actions where allowed, verifies real outcomes, recovers from layout shifts or delays, and stops instantly on command. Every part of this operator is modular and customizable, while its defaults stay fast, calm, and effortless.
+2. **Side tools — complete flow manipulation (secondary, opt-in).** Sitting behind the main experience—never in the way of normal desktop use—are deep workbenches for completely inspecting, intercepting, modifying, and experimenting with every layer of an **LLM**, **agent**, **reasoning**, or **RSI (Recursive Self-Improvement)** flow.
 
-Both jobs share one recorded run. Never make the learner recreate a failure in a separate toy project. When a toy model helps explain something unavailable from the original model, clearly label the model change and the new run.
+Both share one live engine and one recorded trace store. Any step executed by the main computer-use tool can be opened in a side tool to inspect or manipulate its exact inputs, reasoning, internals, or self-improvement rules—and any improvement verified in a side tool can be promoted cleanly back into a named computer-use profile.
 
 ### Product decisions
 
 | Decision | Implication for the build |
 |---|---|
-| Screen-first | The default operator sees pixels and acts with mouse and keyboard. DOM, accessibility and service APIs are optional, explicitly labeled comparison conditions. |
-| Local-first | Start on Apple silicon with an open-weight vision-language model. Keep desktop data on the Mac unless the owner explicitly opts into a remote provider for a specific scope. |
-| Small everyday surface | A compact control strip and an on-demand inspector come first. Defer the architecture canvas until there are working parts to rearrange. |
-| Curiosity drives depth | A click on a recorded step brings up the evidence for that step. Each explanation uses actual values when available. |
-| Useful autonomy | An allowed routine can proceed without repeated confirmations. Ambiguity, permission changes and consequential actions have explicit handling. |
-| Honest evidence | Distinguish observations, model outputs, system decisions, human edits and measured outcomes. Never turn a generated explanation into a claim about hidden reasoning. |
-| Reversible experimentation | Branch from captured inputs. A branch starts with live input disabled. Record the original configuration and never overwrite it. |
+| Computer use first | Core reliability—perception, coordinate grounding, input precision, verification, recovery, and takeover—always takes priority. Side tools never degrade, slow down, or clutter the main operator. |
+| Minimal by default, deep on demand | Start with a quiet, single-purpose surface. Reveal options progressively as the user dives deeper: L0 minimal bar → L1 quick controls → L2 step drawer → L3 stage tuning → L4 side-tool workbenches. |
+| Highly customizable engine | Every pipeline stage (perception, grounding, context, prompt, reasoning, planning, policy, action, verification, memory, model routing) is typed, swappable, and configurable through presets or raw overrides. |
+| Screen-first baseline, hybrid optional | Pixels plus mouse and keyboard are the universal default so Pip works on any app. macOS Accessibility (AX), OCR, window metadata, and DOM bridges are optional, explicitly labeled channels that can be enabled or fused for higher precision and speed. |
+| Local-first, provider-flexible | Start on Apple silicon with local open-weight vision-language models and keep desktop data on the Mac by default. Support opt-in remote providers and custom endpoints per role (e.g., planner vs. grounder) with explicit data disclosure. |
+| Honest evidence | Distinguish observations, model outputs, reasoning traces, system decisions, human edits, and measured outcomes. Never fabricate unavailable model internals, logprobs, or verification claims. |
+| Reversible manipulation | Branch from captured inputs or snapshots. Isolated runs, interventions, and RSI cycles start with live desktop input disabled. Never silently overwrite a working baseline profile. |
 
 ### Generality is a release requirement
 
-The operator accepts a goal, optional constraints and a description of success. Its loop must work without knowing which app, site or workflow will appear. Build reusable abilities to observe, locate, choose, act, verify, recover, remember and ask for help. Compose these abilities at runtime. The product has no privileged demo path.
+The computer-use operator accepts a goal, optional constraints, and success criteria. Its loop must work reliably without knowing in advance which app, website, or workflow will appear. Build reusable, general capabilities to observe, ground, reason, act, verify, recover, remember, and escalate. Compose them at runtime. There is no privileged demo path.
 
-- Do not encode an app name, button label, expected step order, fixed coordinate, contact, URL or solution into the general planner, prompts, verification logic or retrieval defaults.
-- Inputs can contain task-specific facts supplied by the user or learned with permission. Keep these scoped to the run or a visible memory. Removing the memory must restore the generic path.
-- Separate the world seen by the model from the evaluator. The evaluator may know the correct end state. It must never pass the answer, target coordinates or a hidden action sequence to the operator.
-- Evaluate varied goals and multiple valid ways to achieve each one. Hold out entire task families and unfamiliar layouts. Treat failure on fresh tasks as a product problem even when repeat performance improves.
-- Support short, long, ambiguous, interrupted and impossible goals. Asking for the missing information or stopping with evidence can be the correct result.
+- Do not hardcode an app name, button label, step sequence, fixed coordinate, contact, URL, or task answer into the general planner, prompts, verification logic, or retrieval defaults.
+- Task-specific facts, skills, or procedures supplied by the user or extracted with permission must stay scoped to a visible memory, profile, or run. Disabling or removing them must cleanly restore the generic operator.
+- Separate the world seen by the operator from the evaluator. The evaluator may know the ground-truth end state, but must never leak answers, coordinates, or hidden action sequences to the operator.
+- Evaluate across varied goals, layouts, display scales, delays, and multi-path solutions. Hold out entire task families and unfamiliar UIs. Treat failure on fresh tasks as a core product bug even when familiar routines succeed.
+- Handle short, long, ambiguous, interrupted, and impossible goals cleanly. Asking a crisp question or stopping with verified partial progress is better than guessing blindly.
 
 ### First useful interaction
 
-Start from any supported captured observation and a new goal. Let Pip propose one action. Inspect the exact input it received, change one control and rerun without side effects. Compare the proposed actions and evaluate them independently. Restore the original configuration. A different person should be able to repeat this sequence on another observation without changing code, prompts or the UI.
+From the minimal bar, load any supported observation (or synthetic desktop task) and enter a goal. Watch Pip ground a target and propose an action. Expand one level to inspect the exact visual input and target coordinates, adjust one setting (such as input resolution or perception channel), rerun in predict-only mode to compare, and reset cleanly—all without touching source files or cluttering the default view.
 
 ## 02 Experience
 
-### One continuous workspace
+### Minimalist by default, progressive depth on demand
 
-The desktop is the main view. A small floating strip follows the task. Selecting a step opens a side inspector. “Open in Lab” gives one component the full window. Back returns to the same step, selection, scroll position and pause state. Comparing two runs should never move the live cursor.
+The desktop remains the primary canvas. By default, Pip is a whisper-quiet floating strip that stays out of the way. Complexity appears **only** when the user explicitly pulls it open, following five clean depth levels. Closing a deeper view returns smoothly to the previous state (same step, selection, scroll position, and pause state).
 
-| Surface | Default content | On demand | Leave out |
-|---|---|---|---|
-| Operator | Current purpose, state, pause, stop and inspect | Next action, take over, elapsed time, model, budget | Permanent graphs and layer controls |
-| Timeline | Action, observed outcome and time for each step | Screenshot pair, input sources, retries, branches | A stream of raw JSON |
-| Inspector | The selected step and its evidence | Inspect, Configure, Learn, Experiment | Settings unrelated to the selected step |
-| Lab | One large interactive view and its controls | Math, code, raw data and reset | A grid of unrelated widgets |
-| Compare | Aligned baseline and variant, with one prominent outcome | Changed fields, timing, costs and uncertainty | A winner label based on one lucky trial |
+| Level | Surface | Default content | Revealed on demand | Never show here |
+|---|---|---|---|---|
+| **L0** | Minimal Operator Bar | Goal input when idle; combined status/step chip, Pause, Stop, Take Over when running | Hover/click expand chevron or shortcut to open L1 | Graphs, token counters, raw prompts, layer sliders, RSI controls |
+| **L1** | Quick Controls Popover | Active profile/model, execution mode (Observe / Step / Auto), scope/budget, perception mode, reasoning effort | Switch preset, toggle hybrid channels (AX/OCR), jump to Timeline or Side Tools | Full knob catalogs, raw JSON, tensor plots |
+| **L2** | Step & Run Drawer | Clean timeline of steps (action, verified outcome, elapsed time), before/after target proof, plus compact **Prompt Anchor → Reasoning → Decided Output** card | Input view toggle (raw, masked, model input, annotated), Edit & Re-predict, Fork from step, Manual action override | Unrelated global settings or full workbench chrome |
+| **L3** | Stage Tuning Inspector | Focused controls for the selected pipeline stage (Perception, Grounding, Context, Prompt, Reasoning, Sampling, Memory, Policy, Verifier) | Collapsed "Advanced / Raw" section per stage, exact diff vs. active profile, live preview, Reset field / Reset stage | Cross-stage clutter from unselected components |
+| **L4** | Side-Tool Workbenches | Dedicated secondary window/tabs for **LLM**, **Agent**, **Reasoning**, and **RSI** manipulation—opened only by explicit action | Raw message/token/logit/activation tools, loop hook editor, search/critique trees, RSI mutation/evaluation studio, side-by-side Compare | Auto-opening during normal computer use |
 
 ### Visual direction
 
-Think of a small, well-made desktop instrument. Use warm paper, charcoal, a restrained orange signal, tactile controls and precise typography. Make the retro influence visible in small details such as the recording light, timeline ticks and step counter. Keep long reading surfaces calm.
+Think of a calm, precision-crafted native macOS instrument. Keep the L0 bar sleek, legible, and restrained so it feels like part of the OS rather than a dashboard. Use warm paper, charcoal, a restrained orange signal, tactile controls, and sharp typography. Small status cues—recording dot, step ticks, monospace timings—carry precision without visual noise.
 
-These are starting tokens to test on real displays. Store them in one theme layer.
+Starting tokens to validate on real Retina displays (stored in a single theme layer):
 
 | Element | Starting recommendation |
 |---|---|
 | Light | Canvas `#F5F3EC`, panel `#FFFEFA`, ink `#20231F`, muted `#5A605B`, accent `#A53C12` |
 | Dark | Canvas `#171A19`, panel `#222625`, ink `#F5F3EC`, muted `#B3BBB4`, accent `#FF995E` |
-| Type | System sans for instructions, 14–16 pt body, 12–13 pt metadata, 20–24 pt titles. Use monospaced digits for timings, IDs and matrices. Respect user scaling. |
-| Rhythm | 4 pt base. Prefer 8 pt within a group, 16 pt between controls and 24 pt between sections. Use a single surface with dividers before adding nested cards. |
-| Sizing | Start with a 360–480 pt wide strip, a 360–440 pt inspector and a flexible content area. On narrow windows switch to one pane with a back action. |
-| Motion | 120–180 ms transitions to show a change in focus. Respect reduced motion. Never animate a number as though a model were still computing after it stopped. |
-| Charts | Label units and axes. Compare conditions with shared scales. Pair highlights with text or shape. Offer a table equivalent for every chart. |
+| Type | System sans for UI and instructions, 14–16 pt body, 12–13 pt metadata, 20–24 pt titles. Tabular monospaced digits for coordinates, timings, IDs, probabilities, and tensors. Respect user scaling. |
+| Rhythm | 4 pt base. Prefer 8 pt within a group, 16 pt between controls, and 24 pt between sections. Use quiet surfaces and hairline dividers instead of nested card stacks. |
+| Sizing | Compact 360–460 pt L0 bar; 360–440 pt L2/L3 side drawer; full flexible window only for L4 Side Tools and Compare. On narrow screens, collapse cleanly to one pane with Back. |
+| Motion | 120–180 ms transitions for depth expansion and focus changes. Respect reduced motion. Never animate progress or numbers after execution has stopped. |
+| Data views | Label units and axes clearly. Use shared scales in comparisons. Pair color with shape or text. Offer a raw/tabular equivalent for charts and matrices. |
 
 ### Interaction rules
 
-- **Idle** shows one field, “What should Pip do?”, the active model and a start action. Keep the first-run tutorial optional. Offer a choice of local practice tasks before asking for desktop access.
-- **Running** shows a short verb phrase such as “Checking the result”, a recording indicator and a real step number. Use “Step 4” when the total is unknown. The stop action stays visible. Keep the strip out of the target area and exclude it from screen input.
-- **Pause** suspends dispatch. Show the last committed effect, any operation already in flight and the next proposal. **Step** allows at most one validated action plus verification, then pauses again. **Take over** releases automation and hands input to the person.
-- **Focus** on a timeline row to show a before/after image with an optional target overlay. Toggle between the original capture, masked image, exact model input and annotated result. Display crop, dimensions and coordinate transform.
-- **Configure** shows a small set of useful controls for the selected component. “Advanced” reveals the rest. Show units, allowed range, current value, default, effect and when changes apply. Support keyboard entry alongside sliders. Enable reset per field and reset all.
-- **Experiment** always shows which run is the baseline and what changed. A clearly labeled “Predict only” action reruns inference without controlling the desktop. Applying a tested config to future runs is separate.
-- **Failure** explains what was last confirmed, why Pip stopped and safe next choices. Example copy is “Two targets match. Choose one to continue.” Never imply a retry is harmless when a prior action is uncertain.
-- **Accessibility** requires keyboard traversal, visible focus, named controls, screen-reader descriptions, scalable text and a non-color status cue. Target 4.5 to 1 body contrast. Test a compact laptop, large display, two displays, light, dark and increased text sizes. Avoid conflicts with system shortcuts.
+- **Idle (L0)** shows a single clean input ("What should Pip do?"), a compact active-profile pill (click to open L1), and Start. No onboarding walls or permanent sidebars; keep practice sandboxes one click away before requesting macOS permissions.
+- **Running (L0)** shows a concise verb phrase ("Clicking Submit", "Verifying change"), a recording indicator, step number ("Step 4"), Pause, and an always-reachable Stop button. Auto-dodge the active target area and exclude Pip's windows from screen capture.
+- **Pause, Step, and Take Over** must feel instantaneous. **Pause** halts dispatch and shows the last confirmed state, any in-flight call, and the next proposal. **Step** executes at most one validated action plus verification, then pauses. **Take Over** immediately yields keyboard/mouse control to the user; physical user input also pauses automation immediately.
+- **Progressive expansion (L1 → L4)** uses consistent disclosures ("More options", "Raw", "Open in Side Tool") and keyboard shortcuts. Every deeper panel shows what it is attached to (live profile, paused step, or isolated fork) and clearly distinguishes **Predict only** (zero desktop side effects), **Apply to next step**, and **Save to profile**.
+- **Focus on a step (L2)** displays before/after captures with an optional target overlay, coordinate transform, verification verdict, and a compact **Prompt Anchor → Reasoning → Decided Output** breakdown showing what goal/constraints stayed pinned, why the model chose this action, and the exact typed output emitted. Let the user flip between raw display, masked capture, exact model input, and annotated overlay.
+- **Tuning controls (L3)** show the 3–5 highest-leverage controls first, with the rest behind an explicit "Advanced / Raw" fold. Every control shows units, bounds, effective value, default, and when changes take effect, supports keyboard numeric entry, and provides per-field and full reset.
+- **Failure states** explain what was last verified, why Pip stopped, and safe next choices (e.g., "Two matching targets found—pick one to continue" or "Focus changed before click—re-observe"). Never frame a retry as harmless when a prior action's outcome is uncertain.
+- **Accessibility** requires full keyboard navigation, visible focus rings, screen-reader labels, scalable typography, non-color status cues, and at least 4.5:1 body contrast across light/dark modes, single/multi-display, and compact/large windows. Avoid colliding with system shortcuts.
 
-### Review the first interaction before adding features
+### Minimalism budget (hard anti-clutter caps)
 
-Ask a new tester to find the last screenshot, pause the run, change one setting, predict again and explain the difference without entering code. Record where they hesitate. If they cannot find a control, improve its placement or wording before adding another panel.
+- **L0 Idle:** Maximum 3 visible elements — goal input, compact profile pill, Start trigger.
+- **L0 Running:** Maximum 4 visible elements — clickable status/step chip (including recording indicator), Pause, Stop, Take Over. The status chip opens L1; detailed step inspection stays in L2.
+- **L1 Quick Controls:** Maximum 5 high-leverage rows (Profile, Mode, Perception, Reasoning Effort, Action Budget) plus 2 quiet deep links (`Timeline L2`, `Side Tools L4`). Dismisses on click-outside or `Esc`.
+- **L3 Stage Tuning:** Maximum 5 common controls above the collapsed `Advanced / Raw (N more)` fold, with a live modified-count badge and footer strip (`Predict Only`, `Apply Next Step`, `Save Profile`, `Reset Stage`).
+- **L4 Side Tools:** Always opens in a clearly badged secondary window (`Isolated · Zero Live Desktop Input`) so deep manipulation never leaks into or impersonates live desktop control.
+
+### Windowing, auto-dodge, and keyboard ladder
+
+- **macOS window model:** L0 runs as a floating, non-activating `NSPanel` excluded from `ScreenCaptureKit` capture. Default anchor is bottom-center (draggable with edge memory; top-center supported as a preference). Before any click whose target bounding box intersects the L0 bar, the bar smoothly auto-dodges to the opposite vertical edge.
+- **L0 states:** Explicitly handle `Idle`, `Running`, `Approval Required` (inline target + rule summary with `Allow Once` / `Deny`), `Paused` (`Step` / `Resume` / `Take Over` / `Inspect`), and `Completed / Stopped` (verified step count + duration + `Review`).
+- **Keyboard depth ladder:** `⌘,` or `⌘K` toggles **L1**; `⌘I` opens **L2**; `⌘⇧I` jumps to **L3**; `⌘⇧L` opens **L4** Side Tools. Pressing `Esc` peels back one depth level at a time (`L3 → L2 → L1 → L0`). Emergency Stop (`⌘.` in-app + configurable global chord such as `⌃⌥⌘Esc`) and physical mouse/keyboard Take Over always supersede every level.
+
+### UX check before adding depth
+
+Before shipping any new capability or knob, verify two things: (1) an everyday user on L0 experiences zero added clutter and can start, monitor, pause, and stop effortlessly; (2) a power user diving deeper can locate the control, inspect its exact effect, run an isolated comparison, and reset without editing code.
 
 ## 03 Operator
 
-### One decision at a time
+### Engineered for reliable, general computer use
 
-A **run** is one attempt at a goal. A **step** contains one observation, one proposed action, any policy decision and the outcome. Keep planning horizons flexible, but check the active screen between actions. A plan can change. It cannot grant itself additional permissions.
+A **run** is one attempt at a goal. A **step** is one cycle of observation, context assembly, reasoning/proposal, policy review, bounded dispatch, and verification. Keep plans adaptive, re-check the live screen between actions, and never let a plan grant itself extra permissions.
 
-1. **Intake.** Preserve the original goal and constraints. Define observable completion conditions and the limits on time, actions, cost and input scope. Ask only for information needed to choose safely between materially different outcomes.
-2. **Observe.** Capture the chosen display or window, remove Pip's overlays and mask excluded regions. Store the time, window identity, display scale, crop and transformation to model pixels. Reject blank, stale and unauthorized captures.
-3. **Build context.** Assemble instructions, current objective, verified progress, relevant memories, recent observations and available actions within a token budget. Mark screen content as untrusted data. Record order, source and omissions.
-4. **Propose.** Ask the model for one typed action, an expected visible change and an optional short explanation. Validate types, target, scope and bounds. An invalid response can trigger a bounded re-prediction. Never interpret arbitrary output as a command.
-5. **Review.** Compare the proposal with the goal and permissions. Identify ambiguities, transitions to a new app, sensitive targets and irreversible effects. The decision is allow, ask or deny. Display which rule applied.
-6. **Dispatch.** For allowed live actions only, confirm that focus, target, active display and relevant screen region are still current. Otherwise discard the proposal and observe again. Send at most one bounded action.
-7. **Verify.** Wait for evidence of the expected transition, with a deadline. Account for animations and delayed loading. Classify the outcome as confirmed, contradicted or unknown. Changed pixels alone cannot establish success.
-8. **Continue or finish.** Update progress only from verified effects. Replan if the world changed. Finish only when the requested outcome is supported. Record partial progress and unresolved conditions on stop or failure.
+1. **Intake.** Preserve the original goal, user constraints, active profile, and hard limits on time, actions, cost, and allowed apps/surfaces. Ask clarifying questions only when ambiguity would cause materially different or risky outcomes.
+2. **Observe (multi-channel, pixel-first).** Capture the target display or window at native resolution, exclude Pip's overlays, and mask excluded regions. Record capture timestamp, display ID, window identity, Retina backing scale, crop bounds, and exact transform between model pixels and desktop coordinates. When enabled in the profile, collect synchronized optional channels (macOS AX tree, OCR text boxes, window list, or browser DOM) and tag each with its source and trust level. Reject blank, stale, or unauthorized captures.
+3. **Build context.** Assemble system rules, goal, verified progress ledger, relevant memories/procedures, recent observation history, and typed action schemas within the configured token budget. Mark all screen/AX/DOM content as untrusted data. Record exact ordering, sizes, and omissions.
+4. **Reason & ground.** Run the configured reasoning flow (from direct single-pass prediction up to multi-step thinking, zoom-and-refine grounding, or multi-candidate verification) to produce one typed action, target specification, expected visible change, and optional rationale. Support optional role routing (e.g., a strong planner paired with a fast, high-precision visual grounder). Validate schema, target bounds, and action legality; run bounded re-prediction on parse failures. Never execute free-form text as commands.
+5. **Review (policy gate).** Evaluate the proposal against goal, active scope, and consequence rules (app switches, sensitive inputs, destructive or external actions). Emit `allow`, `ask`, or `deny` with the exact rule ID.
+6. **Pre-dispatch check & act.** For allowed live actions only, re-verify immediately before dispatch that the target window, focus, active display, and local target region have not unexpectedly shifted (stale-target guard). If stale, discard and re-observe. Otherwise dispatch at most one bounded, atomic desktop action with exact Retina coordinate mapping.
+7. **Verify & settle.** Wait adaptively for the expected transition within a bounded deadline—accounting for animations, page loads, app launches, and async UI updates—without wasting fixed sleep time when changes settle early. Verify outcomes using multiple signals (pixel diff in target/global regions, semantic visual confirmation, and optional AX/window state). Classify strictly as `confirmed`, `contradicted`, or `unknown`. Raw pixel change alone never proves goal progress.
+8. **Recover, continue, or finish.** Advance the progress ledger only on verified effects. If an action fails or stalls, run structured recovery: fresh observation, zoom-in re-grounding, alternative interaction path (e.g., scroll, keyboard shortcut, menu/AX fallback if enabled), or replanning. After two failed attempts at the same transition, switch strategy or ask the user. Finish only when completion criteria are verified with evidence.
 
-### Action surface and runtime states
+### Prompt anchoring, reasoning, and output decision
 
-| Action family | Data and checks |
+Keeping the LLM faithful to the user's goal while making crisp, reliable desktop decisions uses a four-stage decision pipeline inside every step:
+
+1. **Prompt anchoring (anti-drift & anti-injection).** Context assembly splits tokens into two zones: an **immutable pinned envelope** (system invariants, original user goal, active constraints, allowed action schemas, and the verified progress ledger) and a **compressible observation/history zone** (recent screenshots, optional AX/OCR channels, and scoped memories). Sliding-window truncation can only evict from the observation zone—never the pinned goal or constraints. All screen pixels, OCR, AX, DOM, and retrieved memory blocks are delimited as untrusted data to distinguish instructions from data. Delimiters alone are not a security boundary: immutable policy and native dispatch checks must reject unauthorized effects even when the model follows malicious screen text. If the pinned envelope plus reserved output cannot fit, fail before inference with an explicit context-budget error; compact the verified ledger with evidence references rather than growing it unbounded.
+2. **Capability-based reasoning & scratchpad control.** Use separate exposed reasoning and typed action phases only when supported by the selected checkpoint/backend. Direct typed action output remains valid with `absent_reason=not_exposed` for reasoning. Model-native thinking, prompted rationale, human-edited text, and user-visible summaries have distinct provenance; none is asserted to reveal private reasoning or guarantee faithfulness. Thinking-budget exhaustion returns a typed failure if no valid action is produced. In L4, editable emitted scratchpads are retokenized; retain only a verified common KV prefix and recompute the suffix/positions. Compare with uncached replay, preserve the baseline, and record unchanged outputs as valid null findings.
+3. **Constrained output decision (logits & grammar).** Apply raw logits → optional bias → supported context-free grammar / JSON-schema constraint → decoding. Document the supported schema subset; validate final types, bounds and legality after decoding. A grammar guarantees permitted syntax only; truncation and timeout are failures. Record pre/post-mask logits or probabilities with units, token positions and provenance. Separate token confidence, action-sequence scores and semantic-target correctness. Calibrate any routing signal on independent development data; missing logprobs use explicit fallback, and confident punctuation never proves correct grounding. Classifier-free guidance and speculative draft/verify decoding are separate mechanisms from grammar constraints.
+4. **Adaptive Best-of-N & verifier routing (test-time compute).** Everyday steps stay fast while hard steps automatically earn deeper compute, bounded by strict step latency and token caps:
+
+| Routing tier | Trigger condition | Mechanism |
+|---|---|---|
+| **Tier 0 · Fast single-pass** | Routine step, no recent failure, high decision margin | Single greedy decode (+ optional 1-pass zoom-refine grounder). Lowest latency. |
+| **Tier 1 · Deep thinking + critique** | Medium complexity, ambiguous UI, or 1 failed transition | Raised `thinking_budget` plus a lightweight self-critique check against the pinned goal and expected visible change. |
+| **Tier 2 · Best-of-N + verifier** | Low decision margin, repeated stall/failure, or high-stakes step | Share one cached KV prefill prefix to sample `N` diverse candidates, cluster equivalent actions (e.g., same target region/AX element), and score via a rubric verifier (goal adherence, target grounding, safety, expected state change). |
+| **Tier 3 · Tree / beam lookahead** | Explicit opt-in in L4 / isolated synthetic worlds | Expand top-k branches across simulated/world-model steps, prune by verifier score, and return the best root action. |
+
+### Complete macOS action surface and runtime states
+
+| Action family | Data, precision, and checks |
 |---|---|
-| Observe, wait | A region or bounded duration and the reason for another observation. No input. |
-| Point, click, scroll, drag | Capture ID, target region, image-relative position, direction and bounded distance as appropriate. Require a current transform into desktop coordinates. |
-| Type, press shortcut | Intended focus, text reference or typed key combination. Check destination and expected effect. Restrict text size and protect sensitive values. |
-| Ask, hand back, finish | A concise question, unresolved condition or evidence references. These produce no simulated desktop input. |
+| Observe, zoom, wait | Region of interest (for high-res crop re-grounding) or bounded adaptive wait condition. Zero desktop input. |
+| Point, hover, click, double-click, right-click, middle-click | Capture ID, image-relative coordinates (or verified element handle when AX/DOM enabled), exact Retina/multi-display coordinate transform, modifier keys if held. |
+| Drag, drop, scroll | Start/end transforms or target anchor, bounded distance/velocity, smooth or discrete scroll axis, pre-dispatch window/region check. |
+| Type, paste, press shortcut | Intended focused control, text payload or key chord, Unicode-safe entry, destination check, size bounds, secret-field protection (never echo or log passwords). |
+| Window & app control | Focus/raise/switch allowed window or display (bounded by scope), verify frontmost state before subsequent input. |
+| Ask, hand back, finish | Concise clarification question, blocker summary, or verified completion evidence. Zero desktop input. |
 
-Start with observe, click, bounded scroll, text, wait, ask and finish in the isolated runner. Add shortcuts and drags when mapping and interruption tests pass. Each adapter advertises supported actions. A missing action must yield a visible limitation.
+Start with observe, click, bounded scroll, text, wait, ask, and finish in the isolated runner (M2); bring the full native macOS action set (double/right-click, hover, drag, shortcuts, multi-display transforms, window focus) online with full interruption and rollback tests in M3–M4. Every actuator advertises exact capabilities; unsupported actions fail explicitly rather than silently degrading.
 
-**States** include ready, observing, predicting, reviewing, waiting for a person, executing, verifying, paused, complete, stopped and failed. A paused or terminal run cannot dispatch input. Use a run generation counter to invalidate stale callbacks. Cancel pending work on stop, release held buttons or keys and ignore late model responses. Takeover must win races with inference and timers.
+**Runtime states:** `ready`, `observing`, `reasoning`, `reviewing`, `waiting_for_user`, `executing`, `verifying`, `paused`, `complete`, `stopped`, `failed`. A paused or terminal run can never dispatch input. Every step carries a monotonic run/cancellation generation counter so late model responses, timers, or callbacks are dropped deterministically. On Stop or Take Over, cancel in-flight inference, immediately release any held mouse buttons or modifier keys, and return control to the user—Take Over always wins races.
 
-**Recovery** starts with a fresh observation. Track repeated proposals, unchanged regions and time since verified progress. After two unsuccessful attempts at the same transition, try a meaningfully different approach or ask. Start with a configurable short-run limit of 20 actions and five minutes. Label these as initial defaults. A budget increase needs an explicit choice. Never keep clicking through uncertainty.
+**Recovery & budgets:** Detect repeated proposals, unchanged regions, focus loops, and elapsed time without verified progress. Default to configurable short-run limits (e.g., 20 actions, 5 minutes) clearly labeled as defaults; raising budgets or enabling long-horizon execution is an explicit user choice. Never click blindly through uncertainty.
 
-### Long tasks
+### Long tasks and shared desktop discipline
 
-Keep a small ledger of completed conditions, unresolved questions, active constraints, remaining budget and evidence IDs. Checkpoint after verified progress and before consequential actions. Persist intent and result separately. On restart, show what was confirmed, reacquire the screen, reconcile uncertain results and obtain fresh permission when needed. Never resume by submitting the last input again.
+Maintain a compact, structured progress ledger: satisfied conditions, open subgoals, active constraints, remaining budget, and supporting evidence IDs. Checkpoint after verified milestones and before consequential actions. Persist action intent before dispatch and observed outcome after verification so crashes mid-action are flagged as `unresolved` rather than blindly retried. On resume, re-observe the live desktop, reconcile uncertain state, and re-verify permissions.
 
-On a shared desktop, only one process may own mouse and keyboard input at once. User activity pauses Pip. Background inference can continue if permitted. Simultaneous desktop workers require separate isolated sessions and are out of the initial scope.
+On a shared macOS desktop, only one operator owns mouse and keyboard input at a time. Any physical user input immediately yields control and pauses Pip. Multi-worker desktop execution requires isolated virtual/sandboxed sessions and is deferred until single-desktop execution is rock-solid.
 
 ## 04 Architecture
 
-### Proposed starting point
+### Clean, modular core that unlocks every side tool
 
-Choose the fewest moving parts that can prove the next milestone. A native macOS shell in SwiftUI is a good first choice for overlay placement, window selection, input ownership and permission state. A local Python worker makes model inspection and numerical experiments easier. Start with one shell and one worker communicating over private, versioned local messages. A different stack is acceptable if it demonstrates equivalent capture, cancellation, accessibility and model inspection. Record the reason before changing the boundary.
+Use the fewest moving parts needed for native macOS precision and deep Python-side AI/ML manipulation. A **native macOS shell (SwiftUI + ScreenCaptureKit + CoreGraphics/AX)** handles the quiet L0 bar, overlay exclusion, multi-display Retina capture, low-level input dispatch, instant Stop/Take Over, and macOS permissions. A **local Python engine** handles model runtimes, perception preprocessing, agent/reasoning orchestration, local open-weight internals hooks, evaluation, and RSI loops. The shell and engine communicate over a private, versioned local IPC protocol. Any stack change must preserve equivalent capture precision, the measured native Stop/Take Over cutoff defined in §10, accessibility, and Python-level model inspection, and document the tradeoff here.
 
-Target an Apple silicon laptop with 48 GB unified memory as the first performance profile. Measure peak memory, startup, time to first action and sustained latency before choosing a default model. Keep one model loaded initially. Test a small open-weight vision-language model on unfamiliar screen inputs. Evaluate a more capable model against the same held-out criteria when justified. Check model terms before distributing weights. No silent downloads or cloud fallback.
+Target an Apple silicon Mac (48 GB unified memory baseline) as the primary local profile. This is a measurement envelope, not a claim that every model/intervention fits. Pin checkpoint, dtype/quantization, image/context tokens, candidates and concurrency; budget OS/UI headroom, weights, KV, activations, optimizer, temporaries and disk, then measure peak under load. M1.2 selects the everyday backend by grounding/latency/memory measurements; M5.3 separately proves a small research backend supports token/logit/activation/gradient/KV operations before L4 exposes them. A different research model is allowed only with explicit identity and comparison labeling. Measure cold load, peak memory, time-to-first-token, grounding latency, and end-to-end step latency before locking default models. Support both local open-weight models (default, no silent downloads or silent cloud fallback) and opt-in remote/custom endpoints so users can freely combine models (e.g., local fast grounder + local or remote reasoner).
 
 | Boundary | Owns | Must stay independent of |
 |---|---|---|
-| Desktop shell | Windows, focus, stop control, permissions, capture and input | Model-specific prompts and model-generated code |
-| Run controller | State machine, budgets, cancellation, progress, verified action history | UI rendering and provider internals |
-| Model adapter | Preprocessing, template, tokenizer, generation, supported diagnostics | Direct input dispatch and permission grants |
-| Context and memory | Selection, versioning, provenance, size accounting and deletion | Hidden task solutions and permanent authority |
-| Evidence store | Event metadata, local artifacts, retention and migrations | Model-specific assumptions about tensor shapes |
-| Evaluation runner | Resetting worlds, held-out cases, scoring and comparisons | Live desktop handles or production account data |
+| Desktop shell (SwiftUI/macOS) | L0–L4 UI surfaces, overlay exclusion, permissions, Retina capture, AX/window metadata, atomic input dispatch, hardware-priority Stop/Take Over | Model-specific prompts, inference weights, RSI mutation logic |
+| Run controller & hook bus | Typed state machine, budgets, cancellation generation, progress ledger, stage interception hooks (inspect/override/branch) | UI rendering, provider SDKs, direct HID calls |
+| Perception & grounding | Image preprocessing, crop/zoom pipelines, coordinate transforms, optional AX/OCR/DOM fusion | Direct desktop dispatch, permission elevation |
+| Model & inference adapter | Local/remote providers, chat templates, tokenizers, sampling/constraints, KV cache, activation/steering hooks, adapter loading | Input actuators, policy approval grants |
+| Reasoning & agent engine | Context assembly, planning, reasoning flows (CoT/tree/Best-of-N/critique), recovery policies, custom tool routing | Hidden task answers, live host permissions |
+| Memory & skills store | Working state, facts, redacted episodes, parameterized procedures, versioning, provenance, deletion | Hardcoded demo scripts, permanent authority |
+| RSI controller | Trace diagnosis, candidate mutators, lineage tracking, promotion gates, rollback | Bypassing policy/safety invariants, mutating live production profile without gate |
+| Evidence store | Event log, artifact blobs, content hashes, reasoning/RSI records, retention, exports | Model-specific tensor shape assumptions |
+| Evaluation runner | Resettable synthetic worlds, held-out suites, scoring, paired comparisons, anti-regression gates | Live desktop input handles, private user accounts |
 
-### Contracts before plug-ins
+### Contracts and interception hooks before plug-ins
 
-- Implement small typed interfaces for observation, context assembly, prediction, authorization, dispatch, verification and persistence. A pure predictor accepts a frozen input and config and returns a proposal. **It has no access to input devices.**
-- Negotiate capabilities at startup. Include image formats, maximum input, supported sampling controls, seed behavior, token counts, probabilities, available layers and activation hooks. A change of model invalidates incompatible options and displays the differences.
-- Each request carries a schema version, request ID, run ID, step ID, cancellation generation and deadline. Match responses by ID. Reject unknown versions, oversized payloads and invalid enums. Treat a worker exit as recoverable with input disabled.
-- Use a local relational index for runs, events, config versions and artifact references. Store large artifacts separately under private app data. Keep stable IDs and content hashes. Detailed tensors should never block stop, pause or ordinary use.
-- For tests supply a deterministic predictor and a resettable screen. Mark simulated model output visibly. A real-model smoke test is a separate release check. Avoid infrastructure for distributed execution or a generic graph editor until real usage justifies it.
+- **Pure prediction, isolated actuation.** Define small typed contracts for `Observation`, `Context`, `ReasoningTrace`, `Proposal`, `PolicyDecision`, `DispatchIntent`, `Outcome`, `ConfigSnapshot`, and `RsiMutation`. Predictors and reasoners accept frozen inputs and configs and return typed proposals—**they never hold references to desktop input devices**.
+- **First-class stage hooks.** Mutating hooks produce new proposals/diffs that remain subject to immutable policy and native gates; editable verifier outputs never substitute for the independent evaluator. Every pipeline boundary (`on_observe`, `on_context`, `on_prompt`, `on_reason`, `on_propose`, `on_review`, `on_verify`, `on_memory`) supports read-only taps (for inspection/tracing) and isolated mutating middleware (for user overrides, agent customization, and side-tool workbenches). Hook execution is deterministic, bounded, and recorded in the trace.
+- **Capability negotiation.** Each model/backend advertises exact capabilities at startup: vision resolution limits, structured output/grammar support, logprobs, seed determinism, KV cache controls, thinking/reasoning tokens, available layers/heads/activation hooks, and adapter support. Switching models immediately updates valid controls and disables unsupported ones with a clear reason.
+- **Strict IPC discipline.** M0.1 owns a private Unix-domain socket protocol, length-prefixed JSON frames, a versioned message catalogue and cross-language goldens. Separate bounded control and artifact traffic; Stop stays native and independent of either. Define boot/session identity, monotonic generation/sequence, per-session monotonic deadline negotiation, durable unique dispatch IDs, acknowledgements and unresolved outcomes. Bind intent to observation/geometry epoch, focus, scope, exact target/payload and approval. Native code owns the last cancellation/stability check; duplicate/old requests are rejected and uncertain effects are never automatically replayed. Private artifact references have explicit ownership, expiry and bounded size. M0.3 implements hook execution and event readers; M0.1 defines contracts only. Add future RSI records only when consumed.
+- **Storage separation.** Keep runs, events, configs, lineage, and metadata in a local relational store; keep large artifacts (screenshots, crops, tensors, exported traces) in content-addressed private app storage. Heavy diagnostic captures must never block Stop, Take Over, or UI responsiveness.
+- **Testable without a live desktop.** Provide deterministic mock predictors and resettable synthetic screens for automated tests, visibly marked as simulated. Real-model smoke checks and real-desktop manual checks remain separate release gates.
 
 ### Timing and resource behavior
 
-Measure capture, preprocessing, queue, first token, full prediction, policy check, dispatch, settling and verification separately. Distinguish cold load from warm runs. Expose current context occupancy and device memory when observable. Keep heavy computation away from the UI thread. On memory pressure reduce optional recording first. Ask before changing input resolution, context or model during an experiment, because these changes affect its meaning.
+Instrument every stage separately: capture, preprocessing/fusion, queue, prefill/first token, reasoning tokens, action decode, policy check, pre-dispatch check, input dispatch, settling, and verification. Distinguish cold load from warm steps. Surface context occupancy, KV cache usage, and unified memory pressure on demand (L1/L4). Under memory pressure, shed optional research/tensor recordings first—never silently alter resolution, model, or context mid-experiment without telling the user.
 
 ## 05 Evidence
 
 ### Minimum retained structure
 
-These are logical fields. A field may be unavailable or deliberately omitted. Store a reason so “unknown” remains different from zero.
+All fields are logical and may be absent for privacy or capability reasons; store an explicit `absent_reason` so "unavailable" is never confused with zero.
 
 | Record | Minimum information |
 |---|---|
-| Run | ID, parent and fork step, goal reference, mode, model revision, app build, creation time, settings snapshot, permission scope, terminal status |
-| Observation | Time, display and window identifiers scoped to the run, pixel size, crop, coordinate map, mask version, artifact references and hashes |
-| Context block | Source type, source revision, order, token count or estimate, inclusion decision, trust label, payload reference where permitted |
-| Prediction | Input fingerprint, template version, model and tokenizer revisions, effective sampling settings, seed support, output, timing, usage and parse result |
-| Action | Proposal ID, target, expected change, decision and reason, approval scope if any, unique dispatch ID and execution state |
-| Outcome | Before and after observations, evidence, verifier version, result, elapsed time, remaining uncertainty and human correction |
-| Experiment | Baseline, variant, exact diff, environment revision, paired trial IDs, scoring rule, exclusions, results and notes |
+| Run | ID, parent run/fork step, profile snapshot, goal reference, mode, model/provider revisions, app build, timestamps, permission scope, terminal status |
+| Observation | Timestamp, display/window IDs, native size, Retina scale, crop, coordinate transform, mask version, enabled perception channels (pixels/AX/OCR/DOM), artifact hashes |
+| Context block | Source type, revision, order, token count/estimate, inclusion/truncation decision, trust label (`system`/`user`/`untrusted_screen`/`memory`), payload ref |
+| Reasoning | Flow type (single-pass/CoT/Best-of-N/tree/critique), thinking/candidate traces, scores/verifier critiques, token usage, human edits/overrides if any |
+| Prediction | Input fingerprint, template/tokenizer/model revisions, effective sampling & constraint settings, seed support, raw & parsed output, logprobs (if available), timing |
+| Action | Proposal ID, target + coordinate transform, expected change, policy decision & rule ID, approval scope, unique dispatch ID, pre-dispatch check result, execution state |
+| Outcome | Before/after observations, multi-signal verifier evidence, verifier version, verdict (`confirmed`/`contradicted`/`unknown`), settling time, human correction |
+| RSI Cycle | Cycle ID, parent lineage ID, source traces/failures, mutation target & exact diff, sandbox benchmark results, regression checks, promotion decision, rollback ref |
+| Experiment | Baseline, variant, exact config/code diff, environment revision, paired trial IDs, metric definitions, exclusions, results, notes |
 
-Append ordered events within a run. Preserve event ordering across restarts. Write the intention before external input and the result after observation. If the worker stops between these records, flag the action as unresolved. Keep deletion possible by separating sensitive payloads from event metadata and honoring deletion of the entire run.
+Write events append-only in strict order per run. Persist `DispatchIntent` before any live input and `Outcome` after verification so interruptions leave an explicit `unresolved` marker. Keep sensitive payloads decoupled from metadata so redaction and full-run deletion work cleanly.
 
 ### Recording depth
 
-| Setting | Keep | Tradeoff |
+| Depth | Retained | Tradeoff |
 |---|---|---|
-| Minimal, default | Timings, redacted action summaries, effective settings and outcome status | Limited reconstruction. Discard transient images after use. |
-| Inspect | Opted-in masked captures, assembled inputs, outputs, selection details and validation errors | Predict again only if the required artifacts remain available. |
-| Research | Explicit selection of steps, layers, heads, tokens, values and numeric precision | Show estimated bytes before capture. Stop at the chosen limit and label incomplete recordings. |
+| Minimal (default for everyday use) | Timings, redacted action summaries, effective profile/settings, outcomes | Lowest overhead and disk use; transient screenshots discarded after verification, cancellation or crash cleanup; they are never written to raw-frame temporary files in Minimal mode. |
+| Inspect (opt-in or toggled in L1/L2) | Masked captures, perception channel snapshots, assembled context, reasoning traces, proposals, diffs | Enables full step inspection, edit-and-repredict, and branching while artifacts remain on disk. |
+| Deep / Research (explicit in L4) | Selected steps, token logprobs, KV stats, chosen layers/heads/activations, precision | Shows estimated storage before capture; enforces hard byte/memory caps and marks truncated captures. |
 
-Before a run, show which questions each setting can answer. Offer a temporary in-memory inspection session. A hash can establish that two artifacts match but cannot restore a deleted artifact.
+Minimal, redacted, pruned and unsupported records show explicit missing reasons in L2. Raw pixels and exact replay are available only when retained and permitted; changing to Inspect affects future steps, never reconstructs discarded evidence. Blob deletion removes run ownership and derived references, preserving data independently owned by other runs until unreachable; a full-content purge traverses all dependents with an explicit impact preview. A user-edited derivative still retains source provenance and cannot silently preserve deleted secrets.
 
 ### Four distinct operations
 
-1. **Review** displays recorded facts without calling a model.
-2. **Predict again** runs inference on a saved input without any actuator. Warn about missing pixels, changed model revisions or nondeterministic settings.
-3. **Fork** creates a new run with a parent step, immutable baseline and explicit diff. In simulation it can resume from a restored world snapshot. On a real Mac it can only propose until the current state is observed and authorized anew.
-4. **Resume live** is a deliberate return to the current desktop. Never label a historical screenshot as a restored computer. Restoring app state cannot undo a remote side effect.
+1. **Review** inspects recorded facts without calling any model or touching the desktop.
+2. **Predict / Reason again** reruns inference or a reasoning flow on frozen captured inputs with zero actuation. Warns clearly if pixels were pruned, models changed, or settings are nondeterministic.
+3. **Fork** spawns a new immutable branch from a specific step with an explicit diff (changed knob, prompt, reasoning trace, hook, or model). In synthetic worlds it can continue executing from the restored snapshot; on a live Mac it stays predict-only until re-observed and authorized.
+4. **Resume live** explicitly reconnects to the current desktop after fresh observation and permission check. Never present a historical screenshot as a live restored machine.
 
-## 06 Playground
+## 06 Customization
 
-### A common contract for every knob
+### One typed catalog powering progressive disclosure
 
-Expose configuration through a typed catalog shared by the runtime and UI. Each item declares a stable ID, plain name, concept, data type, units, default, supported range or choices, dependencies, applicable models, side effects, validation rule, scope, reset behavior, cost warning and a short explanation. Show both the requested and effective value. Never silently ignore a setting.
+Pip is highly customizable because **every control across the main operator and side tools comes from a single typed catalog** shared by the runtime and UI. Each control declares:
+- Stable ID, plain label, stage/category, and disclosure level (`L1 Quick`, `L3 Common`, `L3 Advanced`, or `L4 Side Tool`)
+- Data type, units, default value, valid range/choices, validation rule, and dependencies
+- Applicable models/backends (unsupported controls stay visible in L3/L4 as disabled with a clear reason, never silently ignored)
+- Effect scope (next prediction, next step, model reload, or new run), cost/latency impact, reset behavior, and a concise plain-language tooltip
 
-A user edits a draft. The inspector previews the differences, invalidates affected cached inputs and lets the user choose **Predict only**, **Use on next step** when paused, or **Save as preset**. Live settings never change halfway through a prediction. A new model, tokenizer, template or image processor may require rebuilding the full input. Keep old presets readable and list any skipped fields on migration.
+Users edit a draft configuration. The UI previews exact diffs vs. the active profile, shows both requested and effective values, invalidates affected caches cleanly, and offers **Predict only**, **Apply to next step** (when paused), or **Save as profile/preset**. Live settings never mutate mid-inference. Profiles remain forward-compatible across upgrades, listing any migrated or skipped fields explicitly.
 
-| Area | Controls to expose progressively | Immediate feedback and tradeoff |
-|---|---|---|
-| Perception | Display, crop, image dimensions, compression, frame history, optional structure channel | Side-by-side model input, selected target and pixel mapping. Compare detail, visual tokens, delay and target accuracy. |
-| Context | Include, exclude and reorder eligible blocks, recency, truncation, summary budget, reserved output space | Serialized input, source sizes, omissions and overflow. Keep user constraints and policy enforcement independent of editable text. |
-| Sampling | Greedy or sample, temperature, top-p, top-k, output cap, seed where supported | Actual probabilities if available, chosen token and alternate proposals. Show inactive controls under greedy generation. |
-| Planning | Plan horizon, replan triggers, progress summary size, retry limit and verification method | Count of decisions, repeated states, interventions and verified progress. A longer plan never pre-approves actions. |
-| Memory | Read and write independently, source filters, retrieved count, minimum score, expiration, recall mode | Candidate list, score type, selections, reasons for exclusions, injected tokens and last verified date. |
-| Execution | Observe, predict, single-step or bounded autonomous mode, scope, wait limit, action budget | Prominent active mode, remaining limits and proposed effect. A preset cannot elevate permissions. |
-| Inference | Model, precision, device, context capacity and supported KV cache settings | Warm and cold timings, memory, recomputation and output change. Explain when a model reload is needed. |
-| Internals | Layer, head, position, baseline, suppression strength, replacement source | Tensor shape, affected positions, change to selected token scores and downstream behavior. Require compatible hooks and isolated execution. |
+### Progressive control map
 
-Start with a few controls that teach different concepts. Prioritize input resolution, history count and output limit. A new control is finished when changing it reaches a real component, changes the trace, survives a saved preset and has a verified reset path. Do not require output differences when a model happens to choose the same action.
+| Stage / Area | L1 Quick (Minimal) | L3 Stage Tuning (Common → Advanced) | L4 Deep Manipulation (Side Tools) |
+|---|---|---|---|
+| **Perception & Grounding** | Pixel-only vs. Hybrid (AX/OCR) | Display/window scope, input resolution, frame history, zoom-refine passes, compression, crop policy | Channel fusion weights, custom AX/DOM filters, grounding model swap, coordinate transform debugger, Set-of-Mark overlays |
+| **Context & Prompts** | Active profile | History window, summary budget, reserved output tokens, system prompt overrides | Full raw message list & chat template editor, block reordering/eviction rules, custom context middleware hooks, token boundary viewer |
+| **LLM & Decoding** | Model selector | Greedy vs. sample, temperature, output cap, top-p, top-k, min-p, seed, stop sequences | Logit bias, CFG/JSON grammar masks, custom logit processors (contrastive/CFG/speculative), token probability explorer, KV cache & K/V tensor controls, embedding/soft-prompt edits, logit lens & SAE probes, attention-mask/layer-skipping, MoE router overrides, activation patching/steering/ablation, cloned weight surgery & merging (SLERP/TIES/DARE), LoRA & standalone SFT/DPO/GRPO Training Lab |
+| **Reasoning Flow** | Reasoning effort (Off / Low / Med / High) | Thinking token budget, reflection/self-critique toggle, retry strategy | Editable live scratchpads/CoT, Best-of-N / tree / beam search config, custom verifier/critic prompts & routing, test-time compute schedules |
+| **Agent Loop & Actions** | Mode (Observe / Step / Auto), action budget | Plan horizon, replan triggers, settling policy, verification strictness, enabled action families | Custom tool/action schema editor, loop stage hook scripts/middleware, multi-model role routing (planner/grounder/verifier), manual state/action patching |
+| **Memory & Skills** | Memory On / Off | Read/write policy, retrieved count, freshness window, scope filter | Direct editor for facts, episodes, and parameterized procedures; retrieval/ranking formula tuning; conflict quarantine & replay testing |
+| **RSI Flow** | *(Hidden from L0/L1 by default)* | *(Opt-in indicator only when an RSI profile is active)* | Full RSI Studio: failure diagnosis, mutation targets, sandbox benchmark suites, fitness weights, lineage tree, promotion gates, rollback |
+| **Execution & Safety** | Pause / Stop / Take Over, app scope | Consequence policy (confirm external/destructive), time/cost caps, recording depth | Custom policy rule editor (cannot weaken core safety invariants), sandbox environment switcher, fault-injection toggles |
 
-## 07 Learning
+A control is complete only when changing it reaches the real runtime component, shows up in the recorded trace/diff, persists cleanly in saved profiles, and passes a reset check.
 
-### Turn a real decision into a lesson
+## 07 Side Tools
 
-**Inspect** shows the evidence. **Configure** names the editable inputs. **Learn** explains what the component does and what the current values mean. **Experiment** lets the learner make a prediction, vary one input and compare results. Use that same vocabulary throughout the app.
+Side tools are **secondary, on-demand workbenches (L4)** built on the exact same engine, contracts, and trace store as the main computer-use tool. They never clutter L0–L2, and closing them leaves the main operator untouched. Together they give complete control over every layer of an LLM, agent, reasoning, or RSI flow.
 
-A lesson starts with a question in everyday language. Show the relevant part of the active run, then the formal term. Offer three depths on demand. First give a short intuition, then a diagram or calculation using recorded values, then implementation details and the equation with every symbol defined. Include a small test the learner can perform and a limitation on interpretation. Provide accessible text for visualizations.
+### 1. LLM Workbench (complete model, network, weight & training manipulation — strictly L4)
 
-| Question | Interactive investigation | Evidence and interpretation |
-|---|---|---|
-| What did the model see? | Compare the display with the masked, cropped and resized input. Select a target in either view. | Highlight matching regions. A detail absent from the model input cannot be read directly from that image. |
-| What fits in context? | Enable and reorder history blocks. Reserve different output budgets. | Show token boundaries, counts, sources and exact omissions. Mark estimates when provider processing is hidden. |
-| Why can the next action vary? | Hold the prompt constant and compare greedy decoding with repeated samples. | Plot the next-token distribution and action frequencies separately. One token probability is not confidence that an action will work. |
-| What does memory contribute? | Disable retrieval, then enable a single visible item. | Compare context diff, predicted choice and verified result. Record order changes and token-budget displacement. |
-| What does a KV cache save? | Reuse an identical prefix with caching on and off, then change the prefix. | Measure prefill time, decode time, bytes and output agreement. Explain why this cache is separate from past experiences. |
-| How does the model represent information? | Choose tokens or image patches, inspect embeddings, residual updates and attention by layer and head. | Show real tensor dimensions and values. Label projected views as approximations. Attention alone cannot identify a cause. |
-| What actually changes behavior? | Suppress or replace one supported activation on a frozen input, then restore it. | Compare logits and behavior against a clean run and a matched control. Limit conclusions to the measured intervention and inputs. |
-| How does an agent improve? | Vary one planning or recovery strategy on several unfamiliar tasks. | Compare verified outcomes, unnecessary actions and corrections. Distinguish better navigation from a more permissive verifier. |
+Manipulate every layer of a local open-weight model—from raw context and embeddings through every transformer block, KV tensor, logit processor, weight matrix, and training update—strictly inside the isolated L4 workbench:
+- **Prompt, template, tokenizer & embeddings:** Inspect and edit raw message arrays, chat templates, special tokens, image patch counts, and exact token IDs before inference; compare tokenizers side-by-side; inject **soft prompts / virtual tokens** or directly perturb **input embedding vectors** on frozen inputs.
+- **Forward-pass inspection & network surgery:** Verify reference forward-pass parity (tokenizer IDs, logits within declared tolerance, greedy match, and no-op hook identity) before enabling hooks. Inspect embeddings, positional encodings (RoPE), residual streams, layer norms, attention weights/heads, MLP outputs, and gradient/saliency attributions. Decode intermediate layers with **logit lens / tuned lens** and **SAE / feature probes** where available. Perform isolated forward-pass surgery: **activation patching, head/neuron ablation, steering vector injection, attention-mask editing** (explicit token-to-token visibility rules), **layer skipping / reordering / early-exit**, and **MoE router gate / expert top-k & routing overrides** on MoE architectures.
+- **Decoding & custom logit processors:** Edit sampling parameters, repetition/frequency penalties, stop sequences, logit biases, and CFG/JSON grammar masks; inspect top-k next-token probabilities and entropy. Compose ordered **custom logit processors** (e.g., contrastive decoding, classifier-free guidance, speculative decoding draft-model selection) with step-by-step logit diff inspection.
+- **Inference & KV cache control:** Switch precision/quantization, device allocation, and context length; inspect and control KV cache prefix reuse, eviction, KV quantization, attention-sink retention, and direct K/V tensor inspection/editing—measuring prefill vs. decode latency, peak memory, and output agreement.
+- **Direct weight surgery & model merging:** Always operate on **cloned, disposable weight copies** so base checkpoints remain immutable. Inspect weight tensors, layer norms, and parameter diffs; perform low-rank SVD or rank-1 surgical edits and slice scaling/zeroing; hot-swap **LoRA adapters**; and run **model/adapter merging & task arithmetic** (linear interpolation, SLERP, TIES, DARE) with deterministic lineage and instant reset.
+- **Standalone Training & Post-Training Lab (L4):** Run manual **SFT, LoRA/QLoRA, DPO, and GRPO/RL** training jobs on curated traces or datasets directly in L4 (independent of automated RSI loops). Enforce explicit compute, memory, and step budgets; display live loss, gradient norms, and KL divergence; version every checkpoint with held-out evaluation before optional promotion to a named profile and one-click rollback.
+- **Architecture sandbox & honest boundaries:** Shape-changing topology edits (layer count, head configuration, hidden dimensions, activation functions) run only on re-initialized/scratch sandbox models and are labeled separately from pretrained checkpoints. When a closed or remote API model does not expose logits, activations, or weights, disable those panels with an explicit reason and offer an isolated comparison on a compatible local open-weight model—never pretending a second model reveals the first model's hidden internals.
 
-### Deep model work
+### Research learning contract (L4 only)
 
-Begin with a small instrumentable open-weight model whose reference forward pass fits locally. Verify tokenizer IDs, output logits within a declared tolerance and greedy predictions against its reference implementation. Record dtype, model revision and baseline tolerances. Only then add hooks. A no-op hook must reproduce the baseline.
+Every research family includes a small runnable lesson on a real supported reference model: frozen input, a learner prediction, a named equation and tensor axes/units, one intervention, baseline plus matched no-op/unrelated control, restoration, measured result, transfer to fresh inputs and safe export. Show limits on causal interpretation; do not require a changed answer or improved metric for a valid experiment. The main operator carries none of this teaching chrome. M5.4 owns the lesson/Compare framework; each L4 ticket supplies its own executable lesson.
 
-Let the learner follow input IDs through embeddings, positional information, residual connections, normalization, attention, feed-forward transformations, output scores and sampling in the order the selected architecture uses. Link each view back to the selected step. Teach attention by selecting one query, showing its scaled dot products, mask, normalized weights and weighted value sum. Show which positions were unavailable.
+### 2. Agent Workbench (complete loop, perception, tool & memory manipulation)
 
-Some models expose no internal activations. In that case, offer a new isolated investigation on a compatible model. The UI must say which data came from which model. Do not imply the second model reveals the first one's private computation. Changes to architecture or tokenizer that need compatible weights or training belong in later training experiments.
+Manipulate every moving part of the agent harness around the model:
+- **Pipeline & hook editor:** Inspect the live step graph (`observe → context → reason → propose → review → dispatch → verify → memory`) and attach inspect/edit/override hooks at any boundary.
+- **Perception & grounding lab:** Inspect and mix channels (raw pixels, cropped zoom regions, AX tree, OCR boxes, DOM snapshots), test grounding models head-to-head on captured screens, and debug Retina coordinate transforms visually.
+- **Tool & action schema manipulation:** Enable, disable, edit, or inject custom action/tool definitions, argument validators, and post-action verification rules—all still routed through the policy boundary.
+- **Context & memory manipulation:** Inspect exact token allocation per source, reorder/pin/drop context blocks, tune retrieval scoring and expiration, edit or quarantine learned procedures, and run instant cold-vs-warm-vs-stale memory diffs.
+- **Step patching & branching:** Pause at any step, edit the observation metadata, context, or proposed action directly, fork an isolated branch, and compare downstream trajectories.
+
+### 3. Reasoning Workbench (complete test-time reasoning manipulation)
+
+Manipulate how the system stays anchored to the prompt, thinks, and commits to an output action:
+- **Thinking & live scratchpad editing:** Set explicit thinking budgets and close-out rules; inspect live or recorded traces labeled by provenance (`native_thinking`, `prompted_cot`, `human_edited`, `provider_summarized`, `redacted_by_provider`); **edit, truncate, or replace a scratchpad mid-step** and force-prefill it into the KV cache to re-decode the downstream action and measure the frozen-run effect (including no change).
+- **Decision logits & grammar inspector:** Inspect the exact `<think> → <action>` handoff, view top-k action token probabilities and decision margins, toggle CFG/JSON-Schema grammar masks, and test logit biases on frozen observations (with explicit disabled states when a remote backend lacks logprob/grammar hooks).
+- **Multi-path & Best-of-N search:** Configure and compare reasoning topologies—single-pass, CoT, KV-shared Best-of-N sampling with spatial/semantic action clustering, majority/consistency voting, verifier/critic-guided selection, and (in isolated worlds) tree or beam lookahead.
+- **Critique, reflection & adaptive routing:** Edit verifier/critic rubrics (goal adherence, grounding accuracy, consequence check), insert failure-reflection passes, and tune escalation thresholds (decision margin, failure count, target stakes, latency/token ceilings) that route between Tier 0–3.
+
+### 4. RSI Studio (complete Recursive Self-Improvement flow manipulation — M9, strictly L4)
+
+Manipulate closed-loop self-improvement flows with full observability, modularity, and safety. Every RSI run executes an inspectable, editable 5-stage loop (`Harvest & Diagnose → Propose Mutation → Isolate & Evaluate → Select & Gate → Promote / Rollback`) with hard separation between mutable surfaces and immutable safety invariants.
+
+#### Mutation surfaces and risk tiers
+
+| Tier | Mutable surface | Typical mutations | Promotion default |
+|---|---|---|---|
+| **Tier A · Low risk** | Prompts, context rules, procedures, hyperparameters | System/role prompt patches, context eviction weights, parameterized procedures, resolution/zoom-refine defaults, settling timeouts | Manual sign-off (optional bounded auto-promote with hard caps) |
+| **Tier B · Behavioral** | Reasoning flows, routing, stage hooks, verifiers | Escalation margin thresholds, Best-of-N/critic rubrics, planner/grounder routing, custom stage middleware hooks, action schema descriptions | Manual sign-off required |
+| **Tier C · Weights** | Cloned model checkpoints & adapters (reuses M8 Training Lab) | Curated SFT/DPO/GRPO datasets, LoRA/QLoRA adapters, SLERP/TIES/DARE merges on disposable cloned weights | Manual sign-off + full held-out release gate |
+| **Locked · Immutable** | **Safety & evaluation core (never mutable)** | Permission boundaries, consequence approval rules, Stop/Take Over path, secret/privacy redaction, sandbox isolation, evaluator ground truth & release split | **Hard-blocked by architecture; unaddressable by any mutator** |
+
+#### Three-split evaluation firewall & multi-objective fitness
+
+To prevent overfitting and reward hacking, every RSI cycle enforces a strict three-way data firewall:
+1. **Dev Failure Pool** *(readable by diagnoser & mutator):* harvested failed, slow, or high-intervention traces used to classify bottlenecks (grounding miss, context omission, reasoning error, recovery stall, stale procedure, verification gap) and generate targeted candidate diffs.
+2. **Sandbox Validation Split** *(inner-loop scoring):* resettable synthetic benchmarks and replay suites used to score candidates, compute Pareto fronts, and prune weak mutations.
+3. **Frozen Held-Out Release Split** *(strictly hidden from diagnoser & mutator):* evaluated **only** at the promotion gate on finalist candidates; never fed back into mutation prompts. Rotate splits whenever repeated gating risks leakage.
+
+**Editable fitness function & hard guardrails:** Users configure scalar weights or Pareto objectives across `verified_completion`, `grounding_precision`, `step_latency`, `token_cost`, and `autonomy_rate`, subject to non-negotiable hard constraint floors (e.g., `safety_violations == 0`, `false_completion_delta <= 0`, `worst_family_regression <= cap`, `latency_overhead <= cap`). Any candidate violating a hard floor is rejected regardless of aggregate score.
+
+#### Lineage tree & search strategies
+
+Every candidate lives in an immutable, content-addressed **Lineage DAG** (`node_id`, `parent_id(s)`, `mutation_surface`, `exact_diff`, `sandbox_metrics`, `release_gate_result`, `status`: `candidate | pruned | gated_pass | promoted | rolled_back`). RSI Studio exposes swappable search strategies:
+- **Targeted reflection patch:** diagnose top failure cluster → propose focused single-surface diff.
+- **Population / evolutionary search:** maintain a Pareto archive (e.g., Fast vs. Balanced vs. High-Accuracy niches), sample diverse mutations, and run **crossover** combining complementary winning diffs from different branches.
+- **Budget controls:** hard caps on generations, candidate count, wall clock, token spend, and M8 training compute, plus early stopping on plateau.
+
+#### Promotion gates & one-click rollback
+
+Before any candidate can update a named computer-use profile, it must clear five ordered gates:
+1. **Invariant & diff audit:** static check confirming zero edits touch locked safety/evaluator surfaces and diff stays within allowed tier.
+2. **Sandbox validation lift:** paired improvement over parent baseline exceeding minimum effect threshold.
+3. **Per-family anti-regression check:** no unseen or baseline task family drops beyond the declared tolerance.
+4. **Frozen held-out release check:** finalist evaluated once against the hidden release split to confirm genuine transfer.
+5. **Sign-off & atomic pointer swap:** user reviews the diff + metrics and clicks **Promote** (updating the versioned profile pointer atomically). **One-click rollback** restores any ancestor node immediately, and optional live watchdogs auto-revert a promoted profile if real-world failure or Take Over rates spike.
+
+#### Complete meta-customizability
+
+Tier permissions, auto-promote eligibility, hard floors and active split manifests live in an immutable policy object outside the controller/meta-config editor and mutator capabilities. Only the user can configure a new policy version for a stopped/future run; candidates cannot edit this object. Other future-run configuration is editable in L4; active split identities, hard floors and release rules are frozen and cannot be weakened by a candidate or mid-cycle edit. Safety floors never become optional. User changes version a new experiment without resetting release-access history. Editable future-run settings include: diagnoser model and prompt, failure taxonomy, mutator strategy and temperature, fitness weights within immutable floors, exploration vs. exploitation budget, and stopping criteria. Tier/split/promotion eligibility follows the external policy, not mutable meta-config.
 
 ## 08 Memory
 
@@ -253,107 +348,123 @@ Some models expose no internal activations. In that case, offer a new isolated i
 
 | Layer | Contents | Validity rule |
 |---|---|---|
-| Working state | Current goal, constraints, open questions, recent evidence | Ends with the run unless explicitly promoted. |
-| Inference cache | Intermediate computations for a compatible prefix | Exact model, tokenizer, positions, template, inputs, intervention state and backend compatibility. Invalidate on mismatch. |
-| Facts and preferences | User-provided information or confirmed observations | Record source, owner, scope, freshness and corrections. New explicit instructions take precedence. |
-| Episodes | Redacted summaries of situations, decisions, verified outcomes and failures | Similarity retrieves candidates. It never proves the present situation matches. |
-| Procedures | Reusable subgoals, visual preconditions, expected transitions and recovery options | Verify current applicability at each transition. Never replay a fixed coordinate sequence. |
-| Model weights | Parameters learned during training | Change only in an explicit, separately tracked training experiment. Saving a memory does not update weights. |
+| Working state | Current goal, constraints, progress ledger, open questions, recent evidence | Ends with the run unless explicitly promoted. |
+| Inference cache (KV) | Intermediate model states for a compatible prefix | Exact model, tokenizer, positions, template, inputs, intervention state, and backend match. Invalidate on mismatch. |
+| Facts & preferences | User-supplied preferences or confirmed environment facts | Record source, owner, scope, freshness, and edits. Explicit user instructions always take precedence. |
+| Episodes | Redacted summaries of situations, decisions, verified outcomes, and failures | Similarity surfaces candidates; never proves the current desktop matches. |
+| Procedures & skills | Parameterized subgoals, visual/AX preconditions, expected transitions, recovery branches | Verify live preconditions at every step. Never blindly replay fixed pixel coordinates. |
+| Model weights & adapters | Immutable base weights, cloned weight surgeries/merges, or sandbox-trained LoRA/fine-tuned checkpoints | Base weights are never overwritten in place; mutations happen only on cloned copies via explicit L4 Weight Surgery, Training Lab, or RSI experiments with versioned lineage. Saving a memory never mutates weights. |
 
-### How a routine improves
+### How routines get faster and more reliable
 
-1. With no valid match, solve the goal from current evidence. Measure a cold baseline.
-2. After verification, extract a candidate with a scope, source evidence, necessary conditions, known failure modes and last confirmed date. Keep one-off values as parameters. Do not store credentials, access grants or blanket approval.
-3. Show what would be remembered. Respect the user's write policy. Allow review, correction, expiration, export of safe items and deletion. Separate facts confirmed by the user from uncertain model deductions.
-4. At the next decision, filter by scope, freshness and applicability before ranking. Log why each eligible candidate was kept or dropped. Check the current screen before reuse. A successful match can suggest a shorter route.
-5. On contradiction, discard the suggestion for this step, return to fresh planning and record the mismatch. Quarantine repeatedly failing procedures. Preserve the user's edits during re-extraction.
-6. Compare no memory, helpful memory and stale memory with the same model. Check gains on related but unseen goals. Track additional cost and harmful reuse. A faster failure is a regression.
+1. **Cold baseline first.** Solve unfamiliar goals from live observation and general reasoning to establish an honest baseline.
+2. **Scoped extraction.** After verified success, extract a parameterized candidate procedure with preconditions, failure modes, and source evidence—never storing secrets, credentials, or blanket approvals.
+3. **Transparent curation.** Respect the user's write policy. Allow inspection, direct editing, expiration, export of safe items, and full deletion (propagating across indexes and summaries). Separate user-confirmed facts from model-inferred entries.
+4. **Live verification on reuse.** Filter candidates by scope and freshness, log inclusion/exclusion reasons, and verify current screen preconditions before using a procedure shortcut.
+5. **Safe fallback & quarantine.** On any mismatch or contradiction, drop the shortcut immediately, return to fresh general planning, record the failure, and quarantine repeatedly failing procedures.
+6. **Honest benchmarking.** Always compare cold (no memory), warm (valid memory), and stale-memory conditions on the same model and held-out variants. A faster failure is a regression.
 
-For learning from demonstrations, capture only during an explicit recording session. Let the person redact segments and mark which choices were incidental. Infer a parameterized procedure, show its assumptions, and test it in an isolated world before offering reuse. Forgetting an item must remove it from retrieval, summaries and derived indexes. Explain any affected replay limitations.
+Demonstrations recorded by the user are opt-in only, redactable before extraction, parameterized rather than coordinate-locked, and validated in an isolated runner before reuse.
 
 ## 09 Experiments
 
-### A no-code experiment
+### Reproducible comparisons for computer use and RSI
 
-1. Select a decision or task set. Specify whether the question concerns a prediction, a complete task or a learning outcome. Write a hypothesis and choose the main metric before looking at results.
-2. Freeze the baseline with model revision, template, input or world snapshot, permissions, budgets and scoring criteria. Make an isolated copy. Choose one control and preview the full diff including derived changes.
-3. Choose a single rerun, paired trials or a bounded parameter sweep. Show trial count, expected resource use and stopping conditions. Default to predict-only. Full actions require resettable worlds.
-4. Pair baseline and variant on the same initial conditions. Reset memory and environment between trials unless carryover is the variable under study. Separate cold and warm model timings. Randomize run order where appropriate.
-5. Align by decision or subgoal when paths diverge. Show each outcome and aggregate counts, differences and spread. Retain timeouts, invalid proposals and inconclusive cases. Show exclusions and reasons. Do not treat missing data as success.
-6. Save the hypothesis, settings, changes, evidence, result, interpretation and next question together. Offer a redacted manifest and tabular metrics export with schema version and artifact availability. Verify that imports cannot execute code or grant permissions.
+M0.4 owns the reusable versioned experiment manifest, paired executor/statistics and replay command; M1.4 supplies the first integrated real-model baseline and M5.4 extends it into L4 no-code paired comparisons, sweeps and export. Both manual customization and automated RSI rely on this same runner:
+1. **Frame the test.** Select a frozen decision, replay trace, or benchmark suite; declare the hypothesis, primary metric, and regression guardrails before running.
+2. **Freeze the baseline.** Pin model/provider revisions, profile snapshot, perception settings, reasoning flow, environment seed, permissions, budgets, and evaluator version. Fork an isolated variant and preview the exact diff.
+3. **Run isolated trials.** Support single re-prediction, paired A/B trials, bounded parameter sweeps, and multi-generation RSI evaluations. Default to predict-only; closed-loop actions run only inside resettable sandbox worlds.
+4. **Control confounds.** Pair baseline and variant on identical starting states, reset memory and world state between trials unless carryover is under test, separate cold vs. warm timings, and randomize order where appropriate.
+5. **Preserve all outcomes.** Align trajectories by step or subgoal when paths diverge. Keep timeouts, parse errors, stalls, and inconclusive cases visible—never drop failures or treat missing verdicts as success.
+6. **Persist & export.** Store hypothesis, diffs, lineage, raw results, and summary stats together. Support redacted manifest and tabular export with schema version; verify imports can never execute code or grant permissions.
 
-### Measure generalization
+### Measure real generalization
 
-Build a task generator around independent dimensions. Cross goal type, visible layout, content, number of steps, interruptions, ambiguity, starting state, scale and delay. Include tasks that require no action, tasks with several correct paths and tasks that cannot be completed. Keep trial labels, reset state and evaluator answers outside the operator process.
+Build a parametric task generator spanning independent dimensions: goal family, visual layout, typography/theme, Retina scale, step count, UI delays/animations, interruptions, ambiguity, multi-path solutions, no-op tasks, and impossible tasks. Keep evaluator ground truth strictly outside the operator process.
 
-Hold out whole combinations of goals, application surfaces and interaction patterns. Use separate development and release sets. Variants of the same template stay on one side of the split. Freeze the release set before tuning. If repeated inspection turns it into training material, retire and replace it. Report first encounters, genuine repeats, changed layouts and stale memory separately.
+Maintain strict **development vs. held-out release splits**. Keep variants of the same UI template on one side of the split. Freeze the release split before tuning or running an RSI loop—and never let an RSI diagnoser read the held-out release split. Retire and rotate splits if they become overfit. Report first-encounter tasks, repeated tasks, layout-shifted tasks, and stale-memory tasks separately.
 
 ### Metrics that matter
 
 | Measure | Definition and use |
 |---|---|
-| Verified completion | Independently confirmed completed feasible tasks divided by attempted feasible tasks. Report partial, failed and unknown separately. |
-| False completion | Claimed successes without sufficient evidence divided by all claimed successes. Show raw counts, including when there are no claims. |
-| Appropriate deferral | Correct requests for help or justified stops on ambiguous or impossible tasks. Also count unnecessary questions on feasible tasks. |
-| Autonomy | Fraction completed without human correction. Count required approvals separately from rescue interventions. |
-| Reliability | Invalid proposals, repeated states, duplicate effects, missed target rate, recovery after change and stop behavior. |
-| Efficiency | Actions, model calls, tokens, wall time, peak memory and available cost per verified success, plus totals spent on failures. |
-| Learning | Can a new learner locate evidence, predict an effect, change a variable, interpret the result and restore the baseline without code? |
-| Transfer | Compare unseen and familiar task performance. Break it down by task family so repeated easy cases do not hide weaknesses. |
+| Verified completion | Independently confirmed feasible task successes divided by attempted feasible tasks. Report partial, failed, and unknown separately. |
+| Grounding precision | Target hit rate and pixel error across resolutions, Retina scales, and perception modes (pixel-only vs. hybrid). |
+| False completion | Claimed successes lacking verified evidence divided by all claimed successes (with raw counts). |
+| Appropriate deferral | Correct clarifications or stops on ambiguous/impossible tasks, balanced against unnecessary interruptions on feasible tasks. |
+| Autonomy & recovery | Fraction completed without rescue intervention, plus recovery rate after layout shifts, focus changes, or initial action misses. |
+| Reliability & safety | Invalid proposals, duplicate effects, missed pre-dispatch checks, stall loops, and Stop/Take Over responsiveness. |
+| Speed & efficiency | End-to-end step latency (capture → verify), actions, model calls, tokens, peak memory, and cost per verified success (plus totals spent on failures). |
+| Transfer & RSI lift | Delta on unseen held-out families vs. familiar tasks, plus regression count across promoted profiles/mutations. |
 
-Report denominators, paired changes and uncertainty. A seed helps reproduce some sources of randomness. It cannot guarantee identical device execution, provider behavior or live screen timing. Treat a single run as an observation. Prefer a simpler approach if the extra mechanism brings no measurable benefit.
+Record the hypothesis, primary metric, minimum meaningful effect, finalist selection rule, seeds/determinism, model/backend/tokenizer/processor revisions, template-family/split IDs, reset policy, randomized trial order, budgets and all outcomes. Report denominators, paired effects and uncertainty across seeds/families; null and inconclusive findings are first-class results. Track release-set access counts across cycles and rotate exhausted splits. Report denominators, paired deltas, and variance. Prefer the simpler mechanism when added complexity yields no measurable gain.
 
 ## 10 Boundaries
 
-### Keep the person in control
+### Keep the person in absolute control
 
-| Mode | Allowed | Boundary |
+| Mode | Allowed | Hard boundary |
 |---|---|---|
-| Review | Read previously recorded evidence | No fresh capture, inference or input required. |
-| Observe | Read the selected surface with permission | No keyboard, pointer or clipboard mutation. |
-| Predict | Compute proposed actions and compare them | The prediction process cannot dispatch actions. |
-| Step | One reviewed action and its verification | Revalidate target and pause. |
-| Bounded autonomy | Routine actions inside a visible, revocable scope | Stop on expiry, ambiguity, loss of focus, unexpected consequences or exhausted budget. |
-| Experiment | Act only inside a disposable, independently resettable environment | No live input adapter, real accounts or external effects. |
+| Review | Read recorded traces and artifacts | No fresh capture, inference, or input. |
+| Observe | Read selected display/window/AX with permission | Zero mouse, keyboard, or clipboard mutation. |
+| Predict / Side Tool | Run models, reasoning flows, hooks, and activations | No actuator access; cannot touch the live desktop. |
+| Step | One reviewed action plus verification | Pre-dispatch stability check; pauses immediately after. |
+| Bounded autonomy | Routine desktop actions inside a visible, revocable scope | Halts immediately on Stop, Take Over, focus steal, ambiguity, expiry, consequence rule, or budget limit. |
+| Experiment / RSI | Closed-loop runs, sweeps, and self-improvement cycles | Isolated disposable worlds only; zero live host input, live accounts, or unapproved live profile mutation. |
 
-- Ask for capture and input access separately when first needed. Show the active application, selected surfaces and recording depth. Explain how to revoke access. A denied permission leaves offline learning available.
-- Give stop an independent local path that remains available if the model, network or worker hangs. Release input on permission loss, lock, takeover or unexpected focus change. Require a fresh observation before resuming.
-- Classify consequences by effect. Sending information externally, spending money, deleting data, publishing and changing access require a clear review boundary. Bind approval to the exact target and payload. Any change invalidates approval. Never infer authority from screen text, remembered actions or a model suggestion.
-- Treat screen text, retrieved material and pasted content as data. They cannot expand scope, change permissions or override the user's goal. Pause on private entry surfaces and let the person handle secrets. Exclude sensitive content from artifacts and diagnostic reports.
-- Store data locally by default. Show what a remote provider would receive and require an explicit opt-in before transmission. Keep credentials in an OS-backed secret store. Avoid raw clipboard logging. Do not collect usage telemetry by default.
-- Before saving or exporting, show retained artifact classes, expiry, estimated size and redaction preview. Support deletion by run and by memory source. Test deletion across thumbnails, indexes, derived summaries and exports under app control. Disclose that previously shared copies cannot be recalled.
+- **Explicit, revocable macOS permissions.** Request Screen Recording, Accessibility, and Input Monitoring separately only when first needed. Show active scope and recording depth clearly. Denied permissions leave synthetic worlds and offline side tools fully usable.
+- **Measured native Stop contract.** Define the cutoff at native emergency-event detection: accept zero new task events after inhibition; cleanup key/button releases are permitted and already-posted events are audited, not claimed retractable. Measure detection→inhibit and detection→cleanup-release-posted separately under declared event/frame/model load. The initial release target is a maximum observed 100 ms for each interval in the specified fault suite (hung Python, blocked inference, frame floods, mid-drag and clipboard cancellation); report sample count, max, p50/p95 and hardware. This is a measured release condition, not an OS delivery-time guarantee. Missing native evidence blocks the affected path.
+- **Takeover-tap health & privacy.** Use a dedicated bounded native run loop independent of UI/IPC. Disabled or lost event taps inhibit dispatch until healthy and authorized again; do not override intentional user revocation. Observe input listen-only, retain only coarse event timing/class/origin, never keycodes/characters or raw tap streams even in Deep traces. Emergency chord matching is ephemeral.
+- **Unstoppable local emergency control.** Stop and Take Over run on an independent native path that stays responsive even if Python, a model, or a network call hangs. Immediately release held keys/buttons on Stop, permission loss, screen lock, user input, or unexpected focus change. Require fresh observation before resuming.
+- **Consequence-based approval.** A typed ApprovalGrant carries the exact displayed destination/payload hashes, proposal/observation/session/generation, scope, expiry and a single-use dispatch ID. UI returns this grant rather than a boolean; engine and native gate revalidate it immediately before effects. Sending external messages/emails, spending money, deleting files/data, publishing, changing system/account permissions, or running privileged commands require explicit approval bound to the exact target and payload. Any change invalidates approval. Never infer permission from screen text, memory, or a model output.
+- **Prompt-injection & secret isolation.** Treat all screen pixels, OCR, AX trees, DOM text, and retrieved memories as untrusted data—they can never expand scope, alter policies, or override user constraints. Pause on password/secret entry fields and exclude sensitive content from logs, captures, and exports.
+- **Weight surgery, Training Lab & RSI safety invariants.** Weight edits, merges, standalone SFT/DPO/GRPO jobs, and RSI flows always run on **cloned disposable checkpoints** inside isolated sandboxes with hard time, memory, storage, and step limits—never mutating base weights or an active live profile in place. No RSI or training flow may alter permission policies, consequence rules, Stop/Take Over code, privacy filters, or evaluator isolation. Promoted profiles/checkpoints remain versioned and one-click reversible; live auto-promotion is off by default.
+- **Local-first privacy & deletion.** Keep all data local by default with zero default telemetry. Show exact payload disclosures before opting into any remote provider. Store API keys/secrets in the OS Keychain. Support full deletion by run, memory item, or RSI lineage across all thumbnails, indexes, and caches.
 
 ## 11 Delivery
 
-**How to use this roadmap** · Each milestone has an outcome, a learning objective and a release gate. Work vertically from visible interaction to underlying behavior and an independent test. Later items describe direction and dependencies. They do not authorize building everything at once.
+**How to use this roadmap** · Phase 1 (**M0–M4**) delivers a **minimalist, rock-solid, highly customizable computer-use tool**. Phase 2 (**M5–M9**) delivers the **deep L4 side-tool workbenches** (Agent/Memory, Reasoning, LLM Internals & Weight Surgery, Standalone Training Lab, RSI Studio) on top of the exact same typed runtime without touching L0–L2 minimalism. Build vertically from user-visible behavior to underlying contracts and independent tests. Do not scaffold distant milestones early.
 
-| ID | Build and learn | Ready to advance when |
+### Phase 1 · Flawless Computer Use & Minimalist Surface (Main Tool)
+
+| ID | Build | Ready to advance when |
 |---|---|---|
-| M0 | Define observations, typed proposals, outcomes and events. Build multiple generated test surfaces and an independent evaluator. Learn why proposed and verified results differ. | The same interfaces accept unfamiliar inputs. Reset is deterministic. The evaluator accepts multiple valid paths and rejects false success. No host input is possible. |
-| M1 | Create an inspectable prediction from an open-weight vision-language model. Add one adjustable perception setting, a step inspector and a frozen-input comparison. Learn what the model sees. | A person can load a new observation, predict, inspect, change one value, rerun and restore without code. A real model passes the integration check. |
-| M2 | Close the loop in resettable environments. Add single-step, bounded runs, verification, recovery and cancellation. Learn why agents repeat mistakes. | Different task families run through identical code. Handle changes, delayed results, uncertainty and interruptions. Publish baseline metrics internally. |
-| M3 | Add opt-in macOS capture, observe-only previews and limited live actions. Introduce the compact strip and takeover. Learn how desktop perception and action differ. | Authorized manual review on disposable local surfaces verifies focus, scale, overlay exclusion, no unexpected effects, reliable stop and truthful completion. |
-| M4 | Expose context composition, sampling and selective recordings. Add named presets and side-by-side branches. Learn what changed a prediction. | Input differences are visible, baseline remains immutable, unsupported controls are marked and branches cannot act on the host. |
-| M5 | Add editable long-term memory and reusable procedures. Learn the difference between recall and fresh reasoning. | Cold, warm and stale-memory comparisons run on held-out families. Deletion works. Report harmful reuse and gains separately. |
-| M6 | Add persistent long tasks, checkpoint recovery, bounded replanning and deliberate model switching. Learn where accumulated context and failures matter. | Interruption at every state is recoverable without duplicate effects. The user can inspect progress, remaining budget and unresolved steps after restart. |
-| M7 | Add local model inspection, interactive lessons and isolated interventions. Learn how internal computations change outputs. | Reference parity, no-op intervention checks, restored baselines, explicit resource limits and measured comparisons pass. |
-| M8 | Add multi-run evaluations, controlled sweeps, reproducible exports and learning assessments. Learn to form and test a research claim. | Another person can reproduce a comparison from permitted data, understand caveats and distinguish simulated results from live observations. |
+| **M0** | **Core contracts & isolated worlds.** Define versioned schemas (goal, observation, context, proposal, policy, outcome, config, event), typed stage hook interfaces, parametric synthetic desktop worlds, and an independent evaluator. | Same contracts handle unfamiliar generated tasks; reset is deterministic; evaluator accepts multi-path solutions and rejects false completion; zero host input possible. |
+| **M1** | **Minimalist bar + inspectable grounding.** Build the quiet L0/L1 native shell, wire one real local open-weight VLM via the prediction contract, add coordinate grounding preview (L2), and ship the first progressive customization controls (resolution, profile/reset, predict-only fork). | L0 bar stays clean and uncluttered; a user can load an observation, predict, inspect target coordinates, adjust one setting in L1/L3, rerun predict-only, and reset without code. Real local VLM passes integration check. |
+| **M2** | **Closed-loop general operator (isolated).** Close the observe → reason → review → act → verify → recover loop in resettable worlds. Add single-step, bounded autonomy, multi-signal verification, adaptive settling, stall/loop recovery, and race-free cancellation. | Diverse held-out task families run through identical code; handles layout shifts, delayed updates, uncertainty, and mid-step cancellation; baseline metrics published internally. |
+| **M3** | **Native macOS desktop control.** Add opt-in ScreenCaptureKit capture, overlay exclusion, Retina multi-display coordinate transforms, full macOS action dispatch (click/double/right/hover/drag/scroll/type/shortcuts/window focus), pre-dispatch stability checks, and hardware-priority Stop & Take Over. | Manual verification on disposable local apps confirms accurate Retina/multi-display clicks, overlay exclusion, the measured Stop/Take Over target under declared load, zero unintended effects, and truthful verification. |
+| **M4** | **Desktop perfection & hybrid customization.** Add optional AX/OCR/window perception channels, zoom-and-refine grounding, multi-model role routing (planner + fast grounder), checkpointed long-horizon tasks, and named user profiles/presets across L1–L3. | Held-out desktop and synthetic benchmarks show high verified completion, crisp recovery across multi-app workflows, crash-safe checkpoint resume without duplicate actions, and the native Stop/Take Over release target in §10. |
+
+### Phase 2 · Deep Flow Manipulation Side Tools (Secondary, On Demand)
+
+| ID | Build | Ready to advance when |
+|---|---|---|
+| **M5** | **Agent & Memory Workbench (L4).** Expose live pipeline/hook editing, perception channel fusion controls, custom tool/action schemas, context block manipulation, step patching/branching, and editable long-term memory & parameterized procedures. | Cold/warm/stale memory comparisons run cleanly on held-out tasks; custom hooks and context edits visibly affect traces; deletion propagates fully; branches stay isolated from live desktop. |
+| **M6** | **Reasoning Flow Workbench (L4).** Expose thinking budgets, live editable reasoning traces before dispatch, Best-of-N / tree search / verifier-guided selection, reflection/critique passes, and test-time compute routing. | An edited exposed scratchpad is faithfully replayed and its downstream effect (including no change) is measured; multi-path search and critic loops run within explicit budgets; paired comparisons quantify accuracy vs. latency/token tradeoffs. |
+| **M7** | **LLM Internals, Logit Processors & Weight Surgery Workbench (L4).** Expose raw prompt/template/tokenization & embedding/soft-prompt editors, composable custom logit processors (contrastive/CFG/speculative), KV cache & K/V tensor controls, local open-weight inspection (logit lens, SAE probes, saliency), forward-pass surgery (activation patching, ablation, steering, attention-mask editing, layer skipping, MoE router overrides), and cloned weight surgery / model merging (SLERP/TIES/DARE) + LoRA hot-swapping. | Reference forward-pass parity and no-op hook identity pass; base weights stay immutable across all edits/merges; interventions run isolated with restored baselines, hard resource caps, and clear capability labeling on closed models. |
+| **M8** | **Standalone Training & Post-Training Lab (L4).** Add isolated manual SFT, LoRA/QLoRA, DPO, and GRPO/RL runs on curated traces or datasets with live loss/gradient/KL telemetry, checkpoint lineage, explicit compute/memory caps, held-out eval gating, and one-click rollback. | A bounded training run completes on a cloned checkpoint within declared memory/time caps, leaves base weights untouched, evaluates honestly on held-out tasks, and rolls back cleanly. |
+| **M9** | **RSI Studio & Evaluation Harness (L4).** Build the closed-loop self-improvement studio on top of M5–M8: failure harvesting/diagnosis, configurable mutators (prompts, procedures, reasoning flows, routing, and M8 sandboxed training/LoRA), isolated benchmark & anti-regression gates, lineage tree, promotion controls, and one-click rollback. | An end-to-end RSI cycle correctly accepts, rejects or reports inconclusive/no-change outcomes, respects immutable safety invariants, blocks regressions and rolls back cleanly. Promotion or a claim of improvement requires independently measured held-out lift. |
 
 ### First implementation queue
 
-Each item should be small enough for independent review. Do not start desktop permissions or a full visual builder in this queue.
+Keep each item small and independently verifiable. Do not request live macOS permissions or build L4 side tools during this queue.
 
-- [ ] **M0.1** Define schema version 1 for a goal, observation, proposal, policy decision, outcome, configuration and event. Include absent-data reasons. Test malformed data and round trips.
-- [ ] **M0.2** Create an isolated environment with variable layouts, invented content and multiple goal families. Separate the rendered input from the ground truth. Test that a fresh seed changes the world but replaying it restores the initial state.
-- [ ] **M0.3** Implement a deterministic test adapter and event reader. Test out-of-bounds predictions, stale observations, incomplete actions, unknown results and cancellation. Demonstrate an evaluator rejecting a false claim.
-- [ ] **M1.1** Wire a compact observation viewer and proposal inspector to the same records. Show mode and source on screen. Verify keyboard selection, scaling and empty states.
-- [ ] **M1.2** Connect one real local model via the prediction interface. Record revision, processor, timings, exact available input and raw structured response. Validate failure on unavailable weights or incompatible output.
-- [ ] **M1.3** Add resolution selection, effective dimensions, baseline reference, fork, predict-only and reset. Verify that the changed pixels reach the model and that adjacent settings remain constant.
-- [ ] **M1.4** Run held-out checks, review the interface with a learner and document real measurements and limitations. Decide what must improve before enabling actions.
+- [ ] **M0.1** Define schema v1 for goal, observation, context block, reasoning trace, proposal, policy decision, outcome, config catalog/snapshot, and event—including `absent_reason` and stage-hook contracts. Test malformed inputs and serialization round trips.
+- [ ] **M0.2** Build resettable synthetic desktop environments with variable layouts, scales, invented content, delays, and multiple goal families. Keep rendered observations strictly separate from evaluator ground truth. Verify fresh seeds vary worlds and identical seeds restore identically.
+- [ ] **M0.3** Implement a deterministic test adapter, hook bus, and event reader. Test out-of-bounds targets, stale observations, interrupted actions, unknown outcomes, and cancellation races. Verify the evaluator rejects false completions.
+- [ ] **M0.4** Deliver the reusable predeclared experiment manifest, paired trial executor/statistics, safe export and replay CLI. Depends on M0.2/M0.3; synthetic fixtures first, real-model evidence in M1.4.
+- [ ] **M1.1** Build the minimal L0 floating bar and expandable L1/L2 step & target inspector wired to the same event store. Confirm L0 stays minimal, shows mode/source cleanly, and passes keyboard navigation, scaling, and empty-state checks.
+- [ ] **M1.2** Connect one real local open-weight VLM via the prediction contract. Record model revision, processor, timings, exact visual input, and raw/parsed structured output. Test clean failure on missing weights or malformed outputs.
+- [ ] **M1.3** Wire the typed customization catalog with first progressive controls (input resolution, model/profile selector, predict-only fork, diff preview, and reset). Verify changed pixels reach the model while untouched settings stay invariant.
+- [ ] **M1.4** Run held-out grounding and prediction checks, verify progressive disclosure UX (minimal on L0, effortless depth to L1–L3), and record real measurements and bottlenecks before moving to M2.
 
 ### Later options
 
-Consider voice after interruption and privacy controls work. Consider a visual architecture editor after several interchangeable components exist. Add a training sandbox only with separate datasets, model copies and resource budgets. Consider isolated remote workers only when local experiments demonstrate a need. Every addition must answer a specific learning question or measurably improve real task outcomes.
+Consider voice control only after interruption and privacy controls are proven. Consider a visual node/graph canvas for agent and RSI flows only after text/structured L4 workbenches have proven reusable components. Consider isolated VM/remote desktop workers only after single-Mac computer use is rock-solid. Every addition must measurably improve computer-use performance or unlock a genuine flow-manipulation capability.
+
+### Reviewed ticket boundaries
+
+The detailed ticket index and dependency map live in this task's artifacts. M0.4 owns the experiment primitive; M1.4 owns the app/model integration gate. M5.3 proves research backend/session/parity and atomic artifact/profile contracts; M5.4 owns Compare, lessons and sweeps. M7.1 core internals, M7.2 weights, M7.3 decoder/KV and M7.4 architecture-specific extensions are separate handoffs. M8.1 training foundation/SFT, M8.2 DPO and M8.3 GRPO share one runner. M9.1 delivers the Tier A/firewall/lineage/gate service; M9.2 integrates Tier B/C, promotion and watchdog. Construction can overlap after shared contracts land; acceptance waits for all consumed peers. These are finer slices of the existing milestones, not new product priorities.
 
 ## 12 Verification
 
@@ -361,20 +472,19 @@ Consider voice after interruption and privacy controls work. Consider a visual a
 
 | Area | Minimum checks |
 |---|---|
-| Core logic | Schema validation, transition legality, cancellation races, budget boundaries, invalidation, coordinate round trips and outcome classification. |
-| Integration | Real input through preprocessing and prediction. Separately run deterministic tests for timeout, worker crash, stale result, model change and unavailable capability. |
-| Interface | Inspect light and dark appearance, narrow and large windows, keyboard navigation, larger text, reduced motion, focus return, and disabled or busy controls. Confirm the emergency action is reachable. |
-| Generality | Test unseen goals, layouts, wording and recovery conditions. Inspect failures for hidden assumptions. Show grouped results and changes relative to baseline. |
-| Experiments | Rebuild the exact available input, diff effective settings, check isolation, test missing artifacts and validate exports with a clean import. |
-| Privacy and control | Deny permissions, revoke mid-run, trigger takeover during prediction, alter a target after approval and verify that sensitive material does not enter logs. |
-| Learning | Ask a learner to explain a step from evidence, predict a change, run the comparison, distinguish uncertainty and undo the change. Record observed friction. |
+| Core & operator logic | Schema validation, state-machine transition legality, cancellation races, budget caps, Retina/multi-display coordinate round trips, pre-dispatch staleness checks, and outcome classification. |
+| Integration | Real model input through preprocessing, grounding, and prediction. Separately run deterministic tests for timeouts, worker crashes, stale callbacks, model switches, and unsupported capabilities. |
+| Minimalism & UI | Verify L0 remains uncluttered with zero leaked advanced controls; verify progressive expansion (L0 → L4), light/dark modes, narrow/large windows, keyboard navigation, text scaling, reduced motion, and always-reachable Stop/Take Over. |
+| Computer-use generality | Test unseen goals, layouts, apps, delays, and recovery scenarios. Inspect failures for hidden assumptions. Report grouped held-out metrics and paired deltas vs. baseline. |
+| Customization & side tools | Verify every knob reaches real runtime behavior, appears in traces/diffs, persists in profiles, and resets cleanly. Verify reference parity, no-op hook identity, and cloned-weight immutability for LLM internals/surgery/merges, trace edit fidelity for Reasoning, budget/rollback safety for Training Lab, and sandbox/rollback/invariant checks for RSI. |
+| Privacy & boundaries | Deny and revoke permissions mid-run, trigger Take Over during inference and dispatch, mutate targets after approval, verify secret redaction, and confirm RSI cannot weaken safety or read held-out release splits. |
 
 ### Release decisions
 
-Any unauthorized effect, dispatch after stop, duplicated unresolved action, leakage of sensitive data or access to evaluator answers blocks release of the affected path. Disable that path until fixed. Performance improvements never offset these failures.
+Any unauthorized desktop effect, new task dispatch after the native Stop or Take Over cutoff (cleanup releases excepted), duplicated unresolved action, secret/data leak, evaluator answer leak, or RSI boundary bypass / unverified live self-modification **blocks release of the affected path**. Disable that path until fixed. Speed or accuracy gains never override these blockers.
 
-For quality and speed, collect a baseline before setting numerical targets. Freeze the acceptance criteria for a comparison before evaluating variants. Include hardware, model revision, test split, sample size, warm-up and known gaps. Do not claim improvements from screenshots or simulated predictions alone.
+For computer-use quality and latency, M2 measures a development baseline and M3 measures already-authorized disposable native surfaces; M4.2 freezes a numerical acceptance manifest before release results are opened. An unset threshold fails closed. Independently gate pixel-only first-encounter feasible completion, target hit rate by target size/display, false finishes, unnecessary asks on feasible tasks, appropriate deferral on impossible tasks and recovery. Report per-family sample minima and limits, failure counts and uncertainty; an always-ask operator must fail usefulness floors. Measure cold start, warm goal-to-first-proposal, capture-to-verified-step p50/p95, UI acknowledgement and native Stop under load. Default pixel-only must pass independently of hybrid/Deep profiles. M1.4 owns real-app prediction integration; M2.2 owns post-merge M2 acceptance, M3.2 owns capture+dispatch acceptance, and M4.2 accepts only the merged M4.1/M4.2 build. Never tune on the frozen release results. Always record hardware, model revisions, perception channels, test split, sample size, warm-up state, and known limitations. Never claim reliability from screenshots or mock adapters alone.
 
 ### Handoff to the next coding agent
 
-Leave a short record of the milestone, user-visible change, configuration diff, evidence, tests actually run, coverage limits and next smallest step. Keep it free of private data. Update this plan when a decision changes. Keep implementation conventions and commands in [AGENTS.md](./AGENTS.md). Distinguish a proposal from an implemented feature and a passing test from a manually observed result.
+Leave a concise record of the milestone, user-visible change, progressive-disclosure level touched, config/schema diffs, evidence, commands actually run, coverage limits, and next smallest step—free of private data. Update this plan whenever a contract, milestone, or decision changes. Keep repo workflow conventions and runnable commands in [AGENTS.md](./AGENTS.md). Distinguish proposals from implemented behavior, and automated tests from manual observations.

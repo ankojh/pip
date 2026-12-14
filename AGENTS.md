@@ -1,27 +1,31 @@
 # Working on Pip
 
-**Read [PLAN.md](./PLAN.md) before changing this repository.** It is the product specification and delivery plan for PIP, Personal Intelligence Playground. Follow the user's current request first. The plan describes intended behavior. Verify the actual state of the checkout before assuming anything exists.
+**Read [PLAN.md](./PLAN.md) before changing this repository.** It is the product specification and delivery plan for Pip: a minimalist, highly customizable macOS computer-use tool built to work reliably across any desktop task, paired with opt-in side tools for deep manipulation of LLM, agent, reasoning, and RSI flows. Follow the user's current request first. The plan describes intended behavior; verify the actual state of the checkout before assuming anything exists.
 
 ## Start a change
 
-1. Check the working tree, applicable instructions and existing tests. Preserve unrelated edits. For planning-only requests, edit documentation only.
-2. Identify the requested capability and the smallest relevant item in [delivery](./PLAN.md#11-delivery). With no more specific direction, start at the earliest unmet milestone. Do not scaffold every future subsystem.
-3. State the user outcome, the concept someone can explore, the evidence they can inspect, and how success will be tested. Identify an independent evaluation condition before tuning.
-4. Read [experience](./PLAN.md#02-experience), [boundaries](./PLAN.md#10-boundaries) and the relevant technical sections. For a new control, use the [playground contract](./PLAN.md#06-playground). For data format changes, review [evidence](./PLAN.md#05-evidence).
-5. Use the project's actual build and test tools. At the documentation-only stage there is no prescribed executable command. When adding the first runnable component, document reproducible setup, test and launch commands here and verify them in a clean environment.
+1. Check the working tree, applicable instructions, and existing tests. Preserve unrelated edits. For planning-only requests, edit documentation only.
+2. Identify the requested capability and the smallest relevant item in [delivery](./PLAN.md#11-delivery). With no more specific direction, start at the earliest unmet milestone (Phase 1 builds flawless computer use before Phase 2 adds L4 side-tool workbenches). Do not scaffold future subsystems early.
+3. State the user outcome (main computer-use capability vs. secondary side tool), the progressive-disclosure level it lives at (L0–L4), the trace/evidence it produces, and how success will be tested. Define an independent evaluation condition before tuning.
+4. Read [experience](./PLAN.md#02-experience), [boundaries](./PLAN.md#10-boundaries), and the relevant technical sections. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence).
+5. Use the project's actual build and test tools. At the documentation-only stage there is no prescribed executable command. When adding the first runnable component, document reproducible setup, test, and launch commands here and verify them in a clean environment.
 
-## Keep Pip general
+## Core engineering principles
 
-- Build an operator that can perceive, decide, act, verify and recover across unfamiliar tasks. No privileged app, workflow, fixed target, lookup table of answers or scripted success path. Keep evaluator state outside the model's inputs.
-- Keep the default operator screen-first. Label any extra information channel. Use capability detection. Never invent model internals, scores or measurements.
-- Keep the everyday controls compact. Put advanced controls behind the selected step. Support keyboard access, reset, comparison and a useful explanation without requiring source edits.
-- A user-facing control must affect real behavior. Test the value received by the component. Disable unsupported options with a reason.
-- Separate prediction from execution. Route every real effect through the permission and input boundary. Replay and experiments are isolated by default. Never repeat an uncertain external effect.
-- Develop against synthetic, resettable environments. Do not exercise live accounts, grant system permissions, publish private artifacts or send external communications as part of a test. A request to build automation does not grant that automation permission to operate a person's accounts.
-- Keep personal captures, traces, prompts, model files, keys and local databases outside the repository. Use invented fixtures. Keep examples in tests from becoming production assumptions.
+- **Computer use first.** The main product is a rock-solid, general macOS computer-use operator—accurate perception and Retina/multi-display grounding, reliable input dispatch, multi-signal verification, recovery, and instant Stop/Take Over. Side tools for LLM, agent, reasoning, and RSI manipulation are secondary workbenches built on the same typed runtime contracts; never let them slow down, destabilize, or clutter the main operator.
+- **Minimal by default, deep on demand.** Keep the default L0 floating bar whisper-quiet and uncluttered. Reveal deeper controls strictly through progressive disclosure (`L0 Minimal Bar → L1 Quick Controls → L2 Step Drawer → L3 Stage Tuning → L4 Side-Tool Workbenches`). Never push advanced knobs, telemetry panels, or side-tool chrome onto everyday surfaces.
+- **Keep Pip general.** Build an operator that can observe, ground, reason, act, verify, and recover across unfamiliar apps and workflows. No privileged app, hardcoded target, lookup table of answers, or scripted success path. Keep evaluator ground truth strictly outside the operator's inputs.
+- **Screen-first baseline, honest capabilities.** Pixels plus mouse/keyboard are the universal default; optional channels (macOS AX, OCR, window metadata, DOM) must be explicitly labeled and composable. Use startup capability detection. Never fabricate model internals, logprobs, scores, or verification outcomes.
+- **Real, reversible customization.** Every user-facing knob, hook, or override must reach real runtime behavior, show up in recorded traces/diffs, persist cleanly in profiles, and support reset. Disable unsupported controls with a clear reason instead of silently ignoring them. Support keyboard access and safe predict-only previews without requiring source edits.
+- **Strict execution and RSI boundaries.** Separate prediction/reasoning from actuation. Route every real desktop effect through the permission, consequence, and pre-dispatch stability boundary. Keep replays, interventions, weight surgery/merges, standalone training jobs, and RSI cycles isolated on cloned checkpoints with live input disabled and base weights immutable. An RSI flow must never weaken permission gates, consequence approvals, Stop/Take Over, privacy redaction, or evaluator isolation; any promoted self-improvement must pass held-out regression checks and remain versioned with one-click rollback.
+- **Safe test environments and privacy.** Develop against synthetic, resettable worlds or disposable local surfaces. Never exercise live personal accounts, grant system permissions, publish private artifacts, or send external communications as part of tests. Keep personal captures, traces, prompts, model weights, API keys, and local databases outside the repository. Use invented fixtures and keep test examples from becoming production assumptions.
+
+## Shared contracts and handoff
+
+Name one producer/consumer contract owner, its golden fixture and exact integration command before parallel construction. Shared package manifests, entry points and integration suites have one writer per wave; acceptance waits for all consumed peers to merge. Label evidence as synthetic, real-model, already-authorized disposable-native, or unverified. Proposed commands in tickets are not results: the first runnable component must document and verify setup, tests and launch from a clean checkout. Keep runtime captures, weights and results outside the repository.
 
 ## Finish a change
 
-Apply the relevant [verification checks](./PLAN.md#12-verification). Report the milestone, changed files, commands actually run, results, remaining gaps and next dependency. Distinguish automatic checks, manual review and untested claims. Never mark a milestone complete on the strength of a mock alone.
+Apply the relevant [verification checks](./PLAN.md#12-verification). Report the milestone, changed files, progressive-disclosure level touched, commands actually run, results, remaining gaps, and next dependency. Distinguish automated checks, manual review, and untested claims. Never mark a milestone complete on the strength of a mock alone.
 
-Keep the plan and these links current when an interface, constraint or decision changes. Record important tradeoffs where the affected requirement lives. Do not copy the whole plan into this file or create a second roadmap. Commit or publish only within the scope of the current request.
+Keep the plan and these links current whenever an interface, constraint, or decision changes. Record important tradeoffs where the affected requirement lives. Do not duplicate the whole plan in this file or create a second roadmap. Commit or publish only within the scope of the current request.
