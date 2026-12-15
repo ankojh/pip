@@ -183,7 +183,10 @@ public enum L2EvidenceCopy {
 // MARK: - Reasoning provenance
 
 public struct L2ReasoningPresentation: Equatable {
-    public let provenance: ReasoningProvenance
+    // Fully qualified: the L4 Reasoning Workbench declares its own UI-local
+    // `ReasoningProvenance` in this same module, and L2 must stay on the frozen
+    // Schema v1 wire enum (`native_thinking`, `prompted_cot`, ...).
+    public let provenance: PipSchema.ReasoningProvenance
     public let flowType: String
     public let rawText: String?
     public let summaryText: String?
@@ -196,7 +199,7 @@ public struct L2ReasoningPresentation: Equatable {
     /// The provenance rules are applied here, once, so no view can leak a provider
     /// summary into the raw field.
     public init(
-        provenance: ReasoningProvenance,
+        provenance: PipSchema.ReasoningProvenance,
         flowType: String,
         rawText: String?,
         summaryText: String?,

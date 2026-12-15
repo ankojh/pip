@@ -37,7 +37,10 @@ public final class PipShellCoordinator: NSObject, NSWindowDelegate {
         store.effectHandler = { [weak self] effects in
             MainActor.assumeIsolated {
                 guard let self else { return }
-                self.handle(effects)
+                // The reducer emits an ordered effect list; apply it in order.
+                for effect in effects {
+                    self.handle(effect)
+                }
             }
         }
     }

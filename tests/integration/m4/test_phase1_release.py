@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 import pytest
@@ -36,6 +37,16 @@ from pip_eval.suites.phase1_release import (
     validate_floors,
 )
 
+# The suite reports a host-specific blocked status: a linux-x64 host cannot exercise
+# the native macOS gates at all, while a macOS host is only missing the real-model
+# and native evidence. The committed baseline under ``docs/baselines`` was generated
+# on linux-x64 and keeps that host's literal string.
+EXPECTED_NATIVE_GATE_STATUS = (
+    RealModelNativeGateStatus.BLOCKED_UNVERIFIED_ON_LINUX_X64
+    if sys.platform.startswith("linux")
+    else RealModelNativeGateStatus.BLOCKED_MISSING_REAL_MODEL_AND_NATIVE_EVIDENCE
+)
+
 
 def test_phase1_report_separates_synthetic_from_real_model_and_native_gates(
     phase1_report: Phase1ReleaseReport,
@@ -53,11 +64,9 @@ def test_phase1_report_separates_synthetic_from_real_model_and_native_gates(
     assert phase1_report.raw_captures_exported is False
     assert gate.synthetic_phase1_gate_passed is True
     assert gate.pixel_only_gate_passed is True
-    assert gate.real_model_native_gate_status is (
-        RealModelNativeGateStatus.BLOCKED_UNVERIFIED_ON_LINUX_X64
-    )
+    assert gate.real_model_native_gate_status is EXPECTED_NATIVE_GATE_STATUS
     assert gate.real_model_native_missing_requirements
-    assert gate.native_stop_under_load_status == "blocked_unverified_on_linux_x64"
+    assert gate.native_stop_under_load_status == EXPECTED_NATIVE_GATE_STATUS.value
     assert gate.frozen_release_access_count == 0
     assert gate.raw_captures_exported is False
     assert all(check.passed for check in gate.checks)
@@ -325,7 +334,7 @@ def test_report_is_redacted_and_committed_baseline_is_clean(
     for token in hidden_tokens:
         assert token not in markdown, token
         assert token not in rendered_json, token
-    assert "blocked_unverified_on_linux_x64" in markdown
+    assert EXPECTED_NATIVE_GATE_STATUS.value in markdown
     assert "Synthetic automated Phase 1 gate" in markdown
     assert "Default (pixel_only)" in markdown
     assert "Release-blocker safety assertions" in markdown
@@ -431,6 +440,6 @@ def test_cli_synthetic_mode_outputs_json_summary_and_redacted_markdown(
     assert payload["gate"]["synthetic_phase1_gate_passed"] is True
     assert payload["safety_blockers"]["zero_unauthorized_effects"] == 0
     markdown = markdown_path.read_text(encoding="utf-8")
-    assert "blocked_unverified_on_linux_x64" in markdown
+    assert EXPECTED_NATIVE_GATE_STATUS.value in markdown
     assert SECRET_CANARY not in markdown
     assert "/home/" not in markdown

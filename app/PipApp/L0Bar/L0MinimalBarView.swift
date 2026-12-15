@@ -141,14 +141,14 @@ public struct L0MinimalBarView: View {
         .highPriorityGesture(
             TapGesture().onEnded {
                 if !goalFocused {
-                    store.send(.requestGoalEditing())
+                    store.send(.requestGoalEditing)
                     goalFocused = true
                 }
             }
         )
         .onChange(of: goalFocused) { _, focused in
             if focused {
-                store.send(.requestGoalEditing())
+                store.send(.requestGoalEditing)
             }
         }
         .padding(.horizontal, PipSpacing.withinGroup)

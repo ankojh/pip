@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import platform
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 
 import numpy as np
 
@@ -26,6 +27,35 @@ GOLDEN_TAPS: tuple[str, ...] = (
     "blocks.1.resid_post",
     "ln_final",
 )
+
+GOLDEN_REFERENCE_PLATFORM: Final = "linux-x86_64"
+"""Platform the committed golden's float values were generated on.
+
+The reference forward's matmuls go through whatever BLAS numpy is linked against
+(OpenBLAS on linux-x64, Accelerate on Apple Silicon), which fixes only the
+summation order, not the last bits. Weight generation is seeded RNG and stays
+bit-exact everywhere, so ``checkpoint_hash`` and every structural field match on
+any host; the logits agree only to within the declared float64 parity tolerance,
+and the byte digests over them are exact only on this platform.
+"""
+
+FLOAT_VALUE_FIELDS: Final = ("logits_at_positions",)
+"""Golden fields holding raw float results of the forward pass."""
+
+FLOAT_DERIVED_HASH_FIELDS: Final = ("logits_sha256", "tap_sha256")
+"""Golden fields digesting float bytes, so architecture-scoped by construction."""
+
+
+def host_platform_tag() -> str:
+    """``system-machine`` tag comparable with :data:`GOLDEN_REFERENCE_PLATFORM`."""
+
+    return f"{platform.system().lower()}-{platform.machine().lower()}"
+
+
+def on_golden_reference_platform() -> bool:
+    """True when this host is bit-comparable with the committed golden."""
+
+    return host_platform_tag() == GOLDEN_REFERENCE_PLATFORM
 
 
 def array_sha256(array: np.ndarray[Any, Any]) -> str:

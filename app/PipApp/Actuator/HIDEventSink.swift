@@ -28,8 +28,8 @@ public enum HIDPostEvent: Equatable {
     case unicodeText(String)
     case keyDown(UInt16, Set<HeldModifier>)
     case keyUp(UInt16, Set<HeldModifier>)
-    case modifierDown(HeldModifier, Set<HeldModifier>)
-    case modifierUp(HeldModifier, Set<HeldModifier>)
+    case modifierDown(HeldModifier, otherModifiers: Set<HeldModifier>)
+    case modifierUp(HeldModifier, otherModifiers: Set<HeldModifier>)
     case pasteShortcut
     case focusWindow(windowId: String, appBundleId: String?)
     case raiseApp(appBundleId: String)
@@ -359,7 +359,7 @@ public final class CoreGraphicsEventSink: HIDEventPosting {
     private func makeSource() -> CGEventSource? {
         let source = CGEventSource(stateID: .hidSystemState)
         if let source {
-            CGEventSourceSetUserData(source, stamp.userData)
+            source.userData = stamp.userData
         }
         return source
     }

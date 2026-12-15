@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
 import pytest
@@ -62,7 +63,13 @@ def test_synthetic_pipeline_passes_while_real_model_signoff_stays_blocked(
     assert gate.real_model_missing_requirements
     assert gate.m1_acceptance_status is M1AcceptanceStatus.BLOCKED_MISSING_REAL_MODEL_EVIDENCE
     assert gate.stop_native_safety_target == "unverified_until_m3"
-    assert gate.native_app_evidence_status is NativeAppEvidenceStatus.UNVERIFIED_EXCLUDED_ON_LINUX
+    # A non-macOS host cannot exercise the native app at all; a macOS host can, but
+    # only under manual review, so the suite reports a different honest status there.
+    assert gate.native_app_evidence_status is (
+        NativeAppEvidenceStatus.UNVERIFIED_MANUAL_REQUIRED
+        if sys.platform == "darwin"
+        else NativeAppEvidenceStatus.UNVERIFIED_EXCLUDED_ON_LINUX
+    )
     assert suite_report.frozen_release_opened is False
     assert suite_report.raw_captures_exported is False
     assert all(check.passed for check in gate.checks if check.applicable)

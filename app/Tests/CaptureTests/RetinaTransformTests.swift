@@ -107,10 +107,15 @@ final class RetinaTransformTests: XCTestCase {
             )
             let origin = transform.display.originGlobalPt
             guard origin.x < 0 || origin.y < 0 else { continue }
-            XCTAssertEqual(transform.globalToNative(origin).x, 0, accuracy: 0)
-            XCTAssertEqual(transform.globalToNative(origin).y, 0, accuracy: 0)
-            XCTAssertEqual(transform.nativeToGlobal(.zero).x, origin.x, accuracy: 0)
-            XCTAssertEqual(transform.nativeToGlobal(.zero).y, origin.y, accuracy: 0)
+            // Native pixels are measured from the capture origin, which is the
+            // scoped window when the case captures one and the display otherwise.
+            // Asserting against the display origin would only hold for
+            // full-display cases.
+            let captureOrigin = transform.window?.originGlobalPt ?? origin
+            XCTAssertEqual(transform.globalToNative(captureOrigin).x, 0, accuracy: 0)
+            XCTAssertEqual(transform.globalToNative(captureOrigin).y, 0, accuracy: 0)
+            XCTAssertEqual(transform.nativeToGlobal(.zero).x, captureOrigin.x, accuracy: 0)
+            XCTAssertEqual(transform.nativeToGlobal(.zero).y, captureOrigin.y, accuracy: 0)
             XCTAssertEqual(transform.display.globalBoundsPt.minX, origin.x, accuracy: 0)
             XCTAssertEqual(transform.display.globalBoundsPt.minY, origin.y, accuracy: 0)
         }

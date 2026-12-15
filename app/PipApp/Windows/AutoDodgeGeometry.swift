@@ -205,7 +205,7 @@ public enum PipBarGeometry {
         in visibleFrame: CGRect,
         margin: CGFloat
     ) -> PipBarPlacement {
-        let target = placement(
+        let target = PipBarGeometry.placement(
             edge: placement.edge,
             screenVisibleFrame: visibleFrame,
             barSize: placement.frame.size,

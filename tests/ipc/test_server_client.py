@@ -1,6 +1,7 @@
 """Live Unix-domain-socket round trips for the private IPC layer.
 
-Every socket lives in a pytest ``tmp_path`` directory. The tests drive the real
+Every socket lives in a private 0o700 ``private_socket_dir`` directory. The tests
+drive the real
 :class:`IpcServer` and :class:`IpcClient`; nothing here captures a screen or posts a
 desktop effect, and the bound native transport refuses every intent.
 """
@@ -37,6 +38,7 @@ from pip_core.ipc.messages import (
     QueryIntentPayload,
     parse_payload,
 )
+from pip_core.ipc.paths import private_socket_dir
 from pip_core.ipc.samples import sample_dispatch_intent
 from pip_core.ipc.server import IpcServer
 from pip_core.schemas import (
@@ -53,14 +55,18 @@ WAIT_S = 3.0
 
 
 @pytest.fixture()
-def server(tmp_path: Path) -> Iterator[IpcServer]:
+def server() -> Iterator[IpcServer]:
     plane = ControlPlane(boot_id=SERVER_BOOT)
-    instance = IpcServer(tmp_path / "engine.sock", plane=plane)
-    instance.start()
-    try:
-        yield instance
-    finally:
-        instance.stop()
+    # The engine's own private 0o700 temp directory keeps the endpoint owner-only
+    # and, unlike pytest's nested ``tmp_path``, stays inside the 104-byte AF_UNIX
+    # ``sun_path`` limit that macOS enforces.
+    with private_socket_dir() as directory:
+        instance = IpcServer(directory / "engine.sock", plane=plane)
+        instance.start()
+        try:
+            yield instance
+        finally:
+            instance.stop()
 
 
 def hello_payload(

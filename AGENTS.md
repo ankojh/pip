@@ -12,7 +12,7 @@
 
 ## Runnable commands
 
-Verified on linux-x64 with Python 3.12 through `uv` across the implemented engine milestones M0·1 through M9·2 (synthetic fixtures and deterministic local checks only). The SwiftPM app is macOS 14+ only; see the caveat below.
+Verified on linux-x64 and on macOS 27.2 arm64 with Python 3.12 through `uv` across the implemented engine milestones M0·1 through M9·2 (synthetic fixtures and deterministic local checks only). The SwiftPM app is macOS 14+ only; see the Swift section below.
 
 ```bash
 # 1. Create the environment and install the editable engine + dev tools.
@@ -34,34 +34,59 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`, `make handshake`, `make check`.
 
 Expected result across the M0·1–M9·2 engine: `ruff` and `mypy` report no issues,
-and `pytest` passes the full Linux-runnable suite with only the real-model
-Apple-silicon paths skipped. The suite covers schema goldens/validation/hooks,
+and `pytest` passes the full suite with only the real-model weight-dependent paths
+skipped (macOS 27.2 arm64: **1963 passed, 8 skipped, 0 failed**). The suite covers
+schema goldens/validation/hooks, catalog/perception/models,
 IPC framing/envelope/session/queues/ledger/control-plane/live socket/subprocess
-handshake, catalog/perception/models, operator state machine/context/ledger/
-policy, contracts, store, the M2 decision stack and closed-loop benchmark,
+handshake, operator state machine/context/ledger/policy,
+contracts, store, the M2 decision stack and closed-loop benchmark,
 experiments/compare, decoder lab, eval, memory, reasoning, LLM internals,
 research session, network extensions, training (SFT/DPO/GRPO), weights,
 M4 crash-safe checkpoints and Phase 1 release suite, M8 training firewalls,
 M9 RSI policy/safety-lock/split-firewall/gates/lessons, M9·2 promotion,
 search, watchdog and Tier B/C extensions, workbench/customization surfaces,
-and Python-Swift parity. The skipped paths require local Apple-silicon
-real-model weights and native macOS capture/actuation; the handshake prints six
-steps and exits 0 while confirming socket mode `0o600` and
+and Python-Swift parity. The skipped paths require a local open-weight checkpoint
+(`PIP_RESEARCH_MODEL_PATH` / `PIP_TRAINING_REAL_MODEL_PATH`) plus an MLX or
+torch+transformers runtime, neither of which is installed here, and each skip
+prints the exact reason and the command to run once they are; the handshake prints
+six steps and exits 0 while confirming socket mode `0o600` and
 `pre_dispatch_check=not_run`.
 
-Evidence boundaries are explicit: all Linux-runnable checks are
-`synthetic_automated` fixture evidence. They do not establish real-model VLM
-accuracy, native macOS capture/input-dispatch reliability, or native
-Stop/Take Over behaviour under load. The three skips are the real-model
-Apple-silicon paths that no Linux host can exercise.
+Two checks are architecture-scoped rather than host-independent, and say so where
+they live: `tests/research_session/test_parity.py` compares the committed reference
+golden bit-exactly only on `linux-x86_64` (the platform it was generated on) and
+within the declared float64 parity tolerance elsewhere, because numpy routes the
+reference forward through the host BLAS; and the M1/M4 suites report a
+host-specific honest gate status (`unverified_excluded_on_linux` /
+`blocked_unverified_on_linux_x64` on linux, `unverified_manual_required` /
+`blocked_missing_real_model_and_native_evidence` on macOS).
 
-Swift caveat: `swift build && swift test` requires macOS 14+ with a Swift 5.9+
-toolchain and is **unverified (macOS/SwiftUI excluded on linux-x64)** here. The
-scaffold lives in `app/` and shares the committed goldens under
-`schemas/v1/goldens/`. Cross-language contract parity (wire keys, enum raw values,
-shared constants, manifest coverage) is still checked automatically on Linux by
+Evidence boundaries are explicit: every automated check above is
+`synthetic_automated` fixture evidence on both hosts. They do not establish
+real-model VLM accuracy, native macOS capture/input-dispatch reliability, or
+native Stop/Take Over behaviour under load. The skips are the real-model paths
+that need local weights no host here has.
+
+Swift: `cd app && swift build && swift test` (also `make swift-test`) requires
+macOS 14+ with a Swift 5.9+ toolchain, so it stays **unverified on linux-x64**,
+where no Swift toolchain exists. It is **verified on macOS 27.2 arm64 with Swift
+6.4.2**: `swift build` is clean and `swift test` passes 263 tests with 0 failures
+across all five bundles (`PipSchemaTests` 13, `PipAppTests` 116,
+`NativeIntegrationTests` 6, `CaptureTests` 49, `ActuatorTests` 79). Those bundles
+are harness/fake-driven: they contain no capture, actuation, AX or permission call,
+so a green `swift test` is still **synthetic fixture** evidence and never native
+actuation evidence. The app lives in `app/` and shares the committed goldens under
+`schemas/v1/goldens/`; `app/.build/out/Products/Debug/PipApp --verify-goldens
+schemas/v1/goldens` decodes all 40 of them from the compiled binary, and `--print`
+and `--help` exit 0 without opening a window or touching a permission.
+Cross-language contract parity (wire keys, enum raw values, shared constants,
+manifest coverage) is checked automatically on Linux too by
 `tests/swift/test_swift_parity.py`. Labels used in reports: synthetic fixture /
 unverified platform — never claim native actuation evidence from this suite.
+
+Launching the shell itself (`PipApp` with no arguments) starts the floating window
+and the composition root; that path is **unverified** here and is the only one that
+can reach a macOS permission prompt.
 
 ## Core engineering principles
 

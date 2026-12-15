@@ -7,12 +7,15 @@ import json
 import numpy as np
 import pytest
 from golden_support import (
+    FLOAT_DERIVED_HASH_FIELDS,
+    FLOAT_VALUE_FIELDS,
     GOLDEN_INPUT_TOKEN_IDS,
     GOLDEN_POSITIONS,
     GOLDEN_TAPS,
     build_golden_payload,
     golden_path,
     golden_payload_sha256,
+    on_golden_reference_platform,
 )
 
 from pip_workbenches.session.identity import ResearchDtype
@@ -164,8 +167,28 @@ def test_committed_reference_golden_is_reproducible_and_exact() -> None:
     assert path.is_file()
     golden = json.loads(path.read_text(encoding="utf-8"))
     payload = build_golden_payload()
-    assert payload == golden
-    assert golden_payload_sha256(payload) == golden_payload_sha256(golden)
+
+    # Config, seed, checkpoint hash, tokenizer, chat template and tap shapes are
+    # bit-exact on every host: weight generation is seeded RNG, not BLAS.
+    assert set(payload) == set(golden)
+    architecture_scoped = set(FLOAT_VALUE_FIELDS) | set(FLOAT_DERIVED_HASH_FIELDS)
+    for key in sorted(set(payload) - architecture_scoped):
+        assert payload[key] == golden[key], key
+
+    # The forward pass runs through the host BLAS, so the logits are only equal
+    # within the declared float64 parity tolerance away from the golden's platform.
+    logits_comparison = compare_arrays(
+        np.asarray(payload["logits_at_positions"], dtype=np.float64),
+        np.asarray(golden["logits_at_positions"], dtype=np.float64),
+        tolerance_for(ResearchDtype.FLOAT64),
+    )
+    assert logits_comparison.passed, logits_comparison
+
+    if on_golden_reference_platform():
+        # On the platform the golden was generated on, nothing may drift at all.
+        assert payload == golden
+        assert golden_payload_sha256(payload) == golden_payload_sha256(golden)
+
     assert golden["schema_version"] == "m5.3.reference-parity-golden.v1"
     assert golden["input_token_ids"] == list(GOLDEN_INPUT_TOKEN_IDS)
     assert golden["positions"] == list(GOLDEN_POSITIONS)
@@ -185,4 +208,12 @@ def test_committed_reference_golden_is_reproducible_and_exact() -> None:
     expected_logits = np.asarray(golden["logits_at_positions"], dtype=np.float64).reshape(
         logits_at_positions.shape
     )
-    assert np.array_equal(logits_at_positions, expected_logits)
+    if on_golden_reference_platform():
+        assert np.array_equal(logits_at_positions, expected_logits)
+    else:
+        rebuilt = compare_arrays(
+            logits_at_positions,
+            expected_logits,
+            tolerance_for(ResearchDtype.FLOAT64),
+        )
+        assert rebuilt.passed, rebuilt

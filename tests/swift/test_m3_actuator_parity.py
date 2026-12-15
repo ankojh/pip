@@ -773,7 +773,10 @@ def test_hid_event_stamp_distinguishes_pip_generated_from_physical_input() -> No
     assert "public static func decode(_ userData: Int64)" in types
     assert "isPipGenerated" in types
     sink = _read(ACTUATOR_ROOT / "HIDEventSink.swift")
-    assert "CGEventSourceSetUserData" in sink
+    # The event source is stamped through the modern `CGEventSource.userData`
+    # property; `CGEventSourceSetUserData` was obsoleted in Swift 3 and is a hard
+    # compile error on the current macOS SDK.
+    assert "source.userData = stamp.userData" in sink
     assert ".eventSourceUserData" in sink
     assert "stamp.userData" in sink
     tracker = _read(SAFETY_ROOT / "ModifierAndButtonTracker.swift")

@@ -504,10 +504,17 @@ public struct PipAXSecureTextFieldLocator: SecureFieldLocating {
                 kAXSizeAttribute as CFString,
                 &sizeValue
             ) == .success,
-            let positionAX = positionValue as? AXValue,
-            let sizeAX = sizeValue as? AXValue else {
+            let positionRef = positionValue,
+            let sizeRef = sizeValue,
+            // `as? AXValue` is an unconditional bridge on current SDKs, so the only
+            // real guard that the attribute is an AXValue is its CFTypeID. Without
+            // it, AXValueGetValue could be handed an unrelated CF object.
+            CFGetTypeID(positionRef) == AXValueGetTypeID(),
+            CFGetTypeID(sizeRef) == AXValueGetTypeID() else {
             return nil
         }
+        let positionAX = positionRef as! AXValue
+        let sizeAX = sizeRef as! AXValue
         var position = CGPoint.zero
         var size = CGSize.zero
         guard AXValueGetValue(positionAX, .cgPoint, &position),

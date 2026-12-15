@@ -105,7 +105,12 @@ public enum PipIPCFraming {
         }
         let end = headerBytes + Int(length)
         guard buffer.count >= end else { return nil }
-        let body = Data(buffer[headerBytes..<end])
+        // `removeFirst` below leaves a slice whose indices do NOT restart at zero,
+        // so every later frame must be sliced relative to `startIndex`. Absolute
+        // offsets read past the end of the second frame and trap.
+        let bodyStart = buffer.index(buffer.startIndex, offsetBy: headerBytes)
+        let bodyEnd = buffer.index(bodyStart, offsetBy: Int(length))
+        let body = Data(buffer[bodyStart..<bodyEnd])
         buffer.removeFirst(end)
         return body
     }
@@ -493,7 +498,8 @@ public final class PipIPCClient {
             "model_id": PipIPCWire.absentOr(request.modelId),
             "mode": .string(request.mode)
         ]
-        let reply = try request(messageType: .predict, payload: payload, expect: .result)
+        // `self.` qualified: the `request` parameter shadows the transport method.
+        let reply = try self.request(messageType: .predict, payload: payload, expect: .result)
         let result: ResultPayload = try decodePayload(ResultPayload.self, from: reply)
         do {
             try result.validate()

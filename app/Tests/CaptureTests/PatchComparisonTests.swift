@@ -282,7 +282,10 @@ final class PatchComparisonTests: XCTestCase {
         let dark = try PatchPixelBuffer(width: 1, height: 1, rgba: [0, 0, 0, 255])
         XCTAssertEqual(dark.lumaMean, 0, accuracy: 0)
         let white = try PatchPixelBuffer(width: 1, height: 1, rgba: [255, 255, 255, 255])
-        XCTAssertEqual(white.lumaMean, 255, accuracy: 0)
+        // The Rec. 709 weights sum to 1.0 only in exact arithmetic; summing the
+        // three binary-FP products lands a few ULPs below 255 on arm64, where the
+        // compiler contracts them into fused multiply-adds.
+        XCTAssertEqual(white.lumaMean, 255, accuracy: 1e-9)
         let mixed = try PatchPixelBuffer(width: 1, height: 1, rgba: [128, 64, 32, 255])
         XCTAssertEqual(mixed.lumaMean, 75.296, accuracy: 1e-9)
     }

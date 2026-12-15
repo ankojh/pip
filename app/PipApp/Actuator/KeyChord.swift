@@ -66,7 +66,7 @@ public enum KeyChordDecoder {
                     continue
                 }
                 guard keyCode == nil else { throw KeyChordError.multipleNonModifierKeys }
-                guard let code = keyCode(for: token) else {
+                guard let code = KeyChordDecoder.keyCode(for: token) else {
                     throw KeyChordError.unknownToken(token)
                 }
                 keyCode = code

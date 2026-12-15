@@ -1,4 +1,5 @@
-# Pip development entry points. Verified on linux-x64 with Python 3.12 via uv.
+# Pip development entry points. Verified on linux-x64 and macOS 27.2 arm64 with
+# Python 3.12 via uv; `swift-test` is verified on macOS only (Swift 6.4.2).
 #
 # Engine: Python (this Makefile). App: SwiftPM macOS 14+ package in app/ (macOS only).
 

@@ -15,10 +15,13 @@ honestly.
 
 from __future__ import annotations
 
+import functools
+import importlib.util
 import math
 import os
 import platform
 import resource
+import sys
 import threading
 import tracemalloc
 from collections.abc import Callable
@@ -38,6 +41,9 @@ RESEARCH_WEIGHT_OVERHEAD_RATIO: Final = 0.02
 INFERENCE_ACTIVATION_MULTIPLIER: Final = 12.0
 TRAINING_ACTIVATION_MULTIPLIER: Final = 12.0
 RESEARCH_TEMPORARY_BASE_BYTES: Final = 64 * MIB
+# libproc flavor + struct size for the current-RSS read on macOS.
+_PROC_PIDTASKINFO: Final = 4
+_PROC_PIDTASKINFO_SIZE: Final = 136
 RESEARCH_IMAGE_PREPROCESS_BYTES: Final = 8 * MIB
 
 T = TypeVar("T")
@@ -533,7 +539,66 @@ def preflight_research_resources(
     return ResearchResourcePreflight(request, **workload).preflight()
 
 
+@functools.lru_cache(maxsize=1)
+def _darwin_proc_pidinfo() -> Any | None:
+    """Resolve libproc's ``proc_pidinfo`` once, or None when it is unavailable."""
+
+    try:
+        import ctypes
+    except ImportError:  # pragma: no cover - ctypes ships with CPython
+        return None
+    try:
+        libc = ctypes.CDLL(None, use_errno=True)
+        entry = libc.proc_pidinfo
+    except (OSError, AttributeError):  # pragma: no cover - non-Darwin libc
+        return None
+    entry.restype = ctypes.c_int
+    entry.argtypes = [
+        ctypes.c_int,
+        ctypes.c_int,
+        ctypes.c_uint64,
+        ctypes.c_void_p,
+        ctypes.c_int,
+    ]
+    return entry
+
+
+def _darwin_resident_bytes() -> int | None:
+    """Current RSS on macOS, where ``/proc`` does not exist.
+
+    ``PROC_PIDTASKINFO`` starts with ``pti_virtual_size`` then
+    ``pti_resident_size``, both ``uint64``; that prefix is stable ABI, so a short
+    write that still covers the first sixteen bytes is usable.
+    """
+
+    entry = _darwin_proc_pidinfo()
+    if entry is None:
+        return None
+    import ctypes
+
+    buffer = ctypes.create_string_buffer(_PROC_PIDTASKINFO_SIZE)
+    try:
+        written = int(
+            entry(
+                os.getpid(),
+                _PROC_PIDTASKINFO,
+                0,
+                buffer,
+                _PROC_PIDTASKINFO_SIZE,
+            )
+        )
+    except OSError:  # pragma: no cover - defensive
+        return None
+    if written < 16:
+        return None
+    return int.from_bytes(buffer.raw[8:16], sys.byteorder)
+
+
 def _read_current_rss_bytes() -> int | None:
+    """Current resident set size, or None when no cheap source exists."""
+
+    if platform.system().lower() == "darwin":
+        return _darwin_resident_bytes()
     statm = Path("/proc/self/statm")
     try:
         fields = statm.read_text(encoding="ascii").split()
@@ -544,6 +609,28 @@ def _read_current_rss_bytes() -> int | None:
         return int(pages * page_size)
     except (OSError, ValueError, AttributeError):
         return None
+
+
+def _apple_silicon_real_model_runtime_present() -> bool:
+    """True only when this host can actually run real MLX/MPS open-weight models.
+
+    Being on Apple Silicon is not evidence on its own: without an importable MLX or
+    torch+transformers runtime, real unified-memory behavior stays unmeasured here
+    and the limitation must still be reported.
+    """
+
+    if platform.system().lower() != "darwin":
+        return False
+    if platform.machine().lower() not in {"arm64", "aarch64"}:
+        return False
+
+    def installed(name: str) -> bool:
+        try:
+            return importlib.util.find_spec(name) is not None
+        except (ImportError, ValueError):  # pragma: no cover - broken namespace pkg
+            return False
+
+    return installed("mlx") or (installed("torch") and installed("transformers"))
 
 
 def _hardware_label() -> tuple[str, tuple[str, ...]]:
@@ -571,7 +658,7 @@ def _hardware_label() -> tuple[str, tuple[str, ...]]:
         "sub-millisecond spikes and GPU memory are not measured here",
         "never infer Apple-silicon unified memory pressure from a linux-x64 measurement",
     ]
-    if system.lower() != "darwin" or machine.lower() not in {"arm64", "aarch64"}:
+    if not _apple_silicon_real_model_runtime_present():
         limitations.append(
             "real open-weight MLX/MPS memory behavior on Apple Silicon is unverified "
             "on this host"

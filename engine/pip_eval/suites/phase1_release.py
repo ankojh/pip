@@ -3533,7 +3533,10 @@ def _process_max_rss_bytes() -> int | None:
     except ImportError:  # pragma: no cover - non-POSIX
         return None
     usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-    if sys.platform == "darwin":
+    # macOS reports bytes; Linux reports kilobytes. ``platform.system()`` is used
+    # instead of ``sys.platform`` so the non-matching branch stays reachable for
+    # mypy on both hosts (see ``pip_workbenches.session.preflight``).
+    if platform.system().lower() == "darwin":
         return int(usage)
     return int(usage) * 1024
 

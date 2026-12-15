@@ -271,7 +271,7 @@ public final class CoreGraphicsHeldInputReleasePoster: HeldInputReleasePosting {
 
     public func postModifierRelease(_ modifier: HeldModifier) {
         let source = CGEventSource(stateID: .hidSystemState)
-        if let source { CGEventSourceSetUserData(source, stamp.userData) }
+        if let source { source.userData = stamp.userData }
         guard let event = CGEvent(
             keyboardEventSource: source,
             virtualKey: modifier.virtualKeyCode,
@@ -292,7 +292,7 @@ public final class CoreGraphicsHeldInputReleasePoster: HeldInputReleasePosting {
             location = CGEvent(source: nil)?.location ?? .zero
         }
         let source = CGEventSource(stateID: .hidSystemState)
-        if let source { CGEventSourceSetUserData(source, stamp.userData) }
+        if let source { source.userData = stamp.userData }
         guard let event = CGEvent(
             mouseEventSource: source,
             mouseType: button.upEventType,
