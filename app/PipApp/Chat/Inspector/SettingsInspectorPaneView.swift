@@ -88,6 +88,7 @@ struct SettingsInspectorPaneView: View {
     @AppStorage(PipThemeStorageKeys.appearancePreference)
     private var appearanceRawValue: String = PipAppearancePreference.defaultPreference.rawValue
     @State private var draft: ChatRuntimeConfig
+    @State private var draftModels: [String]
     @State private var apiKeyDraft = ""
     @State private var problems: [String] = []
     @State private var modelRefreshError: String?
@@ -98,6 +99,7 @@ struct SettingsInspectorPaneView: View {
     init(store: PipChatStore) {
         self.store = store
         _draft = State(initialValue: store.runtimeConfig ?? ChatRuntimeConfig())
+        _draftModels = State(initialValue: store.availableModels)
     }
 
     var body: some View {
@@ -123,12 +125,18 @@ struct SettingsInspectorPaneView: View {
         .onChange(of: store.runtimeConfig) { newValue in
             if let newValue, !savedFlash {
                 draft = newValue
+                draftModels = store.availableModels
             }
             savedFlash = false
         }
+        .onChange(of: store.availableModels) { newModels in
+            if draft.providerPreset == store.runtimeConfig?.providerPreset {
+                draftModels = newModels
+            }
+        }
         .task {
             store.refreshAPIKeyStatus()
-            if store.availableModels.isEmpty {
+            if draftModels.isEmpty {
                 await refreshDraftModels(silent: true)
             }
         }
@@ -252,6 +260,12 @@ struct SettingsInspectorPaneView: View {
             .labelsHidden()
             .onChange(of: draft.providerPreset) { newValue in
                 modelRefreshError = nil
+                if newValue != store.runtimeConfig?.providerPreset {
+                    draftModels = []
+                    draft.defaultModel = ""
+                } else {
+                    draftModels = store.availableModels
+                }
                 if newValue.isLocalMLX {
                     draft.baseUrl = newValue.defaultBaseURL
                     draft.allowRemote = false
@@ -485,7 +499,7 @@ struct SettingsInspectorPaneView: View {
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.danger.swiftUIColor)
                     .fixedSize(horizontal: false, vertical: true)
-            } else if store.availableModels.isEmpty {
+            } else if draftModels.isEmpty {
                 Text(
                     draft.providerPreset.isLocalMLX
                         ? "No local MLX checkpoints discovered yet. Cache an MLX model in ~/.cache/huggingface/hub or ~/.pip/models and click Refresh."
@@ -499,25 +513,30 @@ struct SettingsInspectorPaneView: View {
     }
 
     private var modelOptions: [String] {
-        ChatModelPickerOptions.options(available: store.availableModels, selected: draft.defaultModel)
+        ChatModelPickerOptions.options(available: draftModels, selected: draft.defaultModel)
     }
 
     private func refreshDraftModels(silent: Bool) async {
         modelRefreshError = nil
-        let previousError = store.lastError
-        await store.refreshModels(
-            preset: draft.providerPreset,
-            baseURL: draft.providerPreset.isLocalMLX ? nil : draft.resolvedBaseURL
-        )
-        if let err = store.lastError, !err.isEmpty, err != previousError {
-            if silent {
-                store.dismissError()
-            } else {
-                modelRefreshError = err
+        let preset = draft.providerPreset
+        let baseURL = preset.isLocalMLX ? nil : draft.resolvedBaseURL
+        do {
+            let models = try await store.fetchModels(preset: preset, baseURL: baseURL)
+            guard draft.providerPreset == preset else { return }
+            draftModels = models
+            if draft.defaultModel.isEmpty || !models.contains(draft.defaultModel) {
+                draft.defaultModel = models.first ?? draft.defaultModel
             }
-        }
-        if draft.defaultModel.isEmpty || !store.availableModels.contains(draft.defaultModel) {
-            draft.defaultModel = store.availableModels.first ?? draft.defaultModel
+            // Keep the live store's model list fresh when previewing the active preset.
+            if preset == store.runtimeConfig?.providerPreset {
+                await store.refreshModels(preset: preset, baseURL: baseURL)
+            }
+        } catch {
+            guard draft.providerPreset == preset else { return }
+            draftModels = []
+            if !silent {
+                modelRefreshError = String(describing: error)
+            }
         }
     }
 

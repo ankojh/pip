@@ -468,6 +468,13 @@ public final class PipChatStore: ObservableObject {
                 if selectedModel.isEmpty || !models.contains(selectedModel) {
                     selectedModel = models.first ?? selectedModel
                 }
+                if config.defaultModel.isEmpty && !selectedModel.isEmpty {
+                    var updated = config
+                    updated.defaultModel = selectedModel
+                    if let persisted = try? await transport.saveConfig(updated) {
+                        runtimeConfig = persisted
+                    }
+                }
             }
             tools = try await transport.listTools()
             refreshAPIKeyStatus()
@@ -652,6 +659,31 @@ public final class PipChatStore: ObservableObject {
         }
     }
 
+    /// Discover models for an arbitrary provider preset/URL without mutating
+    /// the active chat store state (used by Settings draft previews).
+    public func fetchModels(
+        preset: ChatProviderPreset,
+        baseURL: String? = nil
+    ) async throws -> [String] {
+        guard let transport else {
+            throw PipChatAPIError.notConnected
+        }
+        let response = try await transport.listModels(preset: preset, baseURL: baseURL)
+        return response.models
+    }
+
+    /// Select a model for chat and persist it as the default model for the
+    /// active provider so restarts keep the user's choice.
+    public func selectModel(_ modelId: String) async {
+        selectedModel = modelId
+        guard let transport, !modelId.isEmpty, var config = runtimeConfig else { return }
+        guard config.defaultModel != modelId else { return }
+        config.defaultModel = modelId
+        if let saved = try? await transport.saveConfig(config) {
+            runtimeConfig = saved
+        }
+    }
+
     public func refreshModels(
         preset: ChatProviderPreset? = nil,
         baseURL: String? = nil
@@ -664,13 +696,28 @@ public final class PipChatStore: ObservableObject {
             } else {
                 response = try await transport.listModels()
             }
-            availableModels = response.models
-            if !response.models.isEmpty,
-               selectedModel.isEmpty || !response.models.contains(selectedModel) {
-                selectedModel = response.models.first ?? selectedModel
-            }
-            if !response.model.isEmpty, selectedModel.isEmpty {
-                selectedModel = response.model
+            let targetsActiveProvider = preset == nil
+                || runtimeConfig == nil
+                || preset == runtimeConfig?.providerPreset
+            if targetsActiveProvider {
+                availableModels = response.models
+                let previousModel = selectedModel
+                if !response.models.isEmpty,
+                   selectedModel.isEmpty || !response.models.contains(selectedModel) {
+                    selectedModel = response.models.first ?? selectedModel
+                }
+                if !response.model.isEmpty, selectedModel.isEmpty {
+                    selectedModel = response.model
+                }
+                if !selectedModel.isEmpty,
+                   selectedModel != previousModel,
+                   var config = runtimeConfig,
+                   config.defaultModel.isEmpty {
+                    config.defaultModel = selectedModel
+                    if let saved = try? await transport.saveConfig(config) {
+                        runtimeConfig = saved
+                    }
+                }
             }
             lastError = nil
         } catch {
@@ -1130,9 +1177,20 @@ public final class PipChatStore: ObservableObject {
                 baseURL: saved.providerPreset.isLocalMLX ? nil : saved.resolvedBaseURL
             ) {
                 availableModels = discovered.models
-                if selectedModel.isEmpty, let first = discovered.models.first {
-                    selectedModel = first
+                if !discovered.models.isEmpty,
+                   selectedModel.isEmpty || (saved.defaultModel.isEmpty && !discovered.models.contains(selectedModel)) {
+                    selectedModel = discovered.models.first ?? selectedModel
+                    if saved.defaultModel.isEmpty, !selectedModel.isEmpty {
+                        var persistedConfig = saved
+                        persistedConfig.defaultModel = selectedModel
+                        if let persisted = try? await transport.saveConfig(persistedConfig) {
+                            runtimeConfig = persisted
+                        }
+                    }
                 }
+            } else {
+                availableModels = saved.defaultModel.isEmpty ? [] : [saved.defaultModel]
+                selectedModel = saved.defaultModel
             }
             await refreshLabsTelemetry()
             lastError = nil

@@ -903,6 +903,36 @@ final class PipChatStoreTests: XCTestCase {
         XCTAssertNil(store.lastError)
     }
 
+    func testSelectModelPersistsDefaultModelInConfig() async {
+        let fake = seededFake(threads: [makeThread()])
+        fake.config.defaultModel = "gemma4:12b-mlx"
+        fake.models = ["gemma4:12b-mlx", "gemma4:26b"]
+        let store = makeStore(transport: fake)
+        await store.bootstrap()
+
+        await store.selectModel("gemma4:26b")
+
+        XCTAssertEqual(store.selectedModel, "gemma4:26b")
+        XCTAssertEqual(store.runtimeConfig?.defaultModel, "gemma4:26b")
+        XCTAssertEqual(fake.config.defaultModel, "gemma4:26b")
+    }
+
+    func testFetchModelsForDraftPresetDoesNotMutateActiveChatSelection() async throws {
+        let fake = seededFake(threads: [makeThread()])
+        fake.config.providerPreset = .localOllama
+        fake.config.defaultModel = "gemma4:12b-mlx"
+        fake.models = ["gemma4:12b-mlx"]
+        let store = makeStore(transport: fake)
+        await store.bootstrap()
+
+        fake.models = ["mlx-community/Qwen3.5-4B-4bit"]
+        let preview = try await store.fetchModels(preset: .mlxLocal, baseURL: nil)
+
+        XCTAssertEqual(preview, ["mlx-community/Qwen3.5-4B-4bit"])
+        XCTAssertEqual(store.selectedModel, "gemma4:12b-mlx")
+        XCTAssertEqual(store.availableModels, ["gemma4:12b-mlx"])
+    }
+
     func testSendFromComposerAutoCreatesThreadWhenEmpty() async {
         let fake = seededFake(threads: [])
         fake.models = ["gemma4:latest"]

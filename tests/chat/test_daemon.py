@@ -1515,3 +1515,55 @@ def test_daemon_auto_titles_default_thread_on_first_message(
         assert daemon.store.get_thread(custom_thread.id).title == "My Custom Title"
     finally:
         daemon.shutdown()
+
+
+def test_daemon_auto_selects_and_persists_default_model_on_startup(tmp_path: Path) -> None:
+    db_path = tmp_path / "autodefault.db"
+    daemon = ChatDaemon(
+        db_path=db_path,
+        discovery=lambda _cfg: ["gemma4:12b-mlx", "gemma4:26b"],
+    )
+    daemon.start()
+    try:
+        assert daemon.config.default_model == "gemma4:12b-mlx"
+        assert daemon.store.load_runtime_config().default_model == "gemma4:12b-mlx"
+    finally:
+        daemon.shutdown()
+
+
+def test_daemon_falls_back_to_local_mlx_when_ollama_is_unreachable(tmp_path: Path) -> None:
+    import socket
+
+    from pip_chat.contracts import ProviderPreset
+
+    # Create a minimal cached MLX checkpoint on disk.
+    mlx_dir = tmp_path / "models" / "demo-mlx-4bit"
+    mlx_dir.mkdir(parents=True)
+    (mlx_dir / "config.json").write_text('{"model_type": "qwen2"}', encoding="utf-8")
+    (mlx_dir / "tokenizer_config.json").write_text(
+        '{"chat_template": "{% for m in messages %}{{ m.content }}{% endfor %}"}',
+        encoding="utf-8",
+    )
+    (mlx_dir / "model.safetensors").write_bytes(b"weights")
+
+    # Bind and close a port so connecting to it fails immediately with ECONNREFUSED.
+    sock = socket.socket()
+    sock.bind(("127.0.0.1", 0))
+    dead_port = sock.getsockname()[1]
+    sock.close()
+
+    daemon = ChatDaemon(
+        db_path=tmp_path / "fallback.db",
+        base_url=f"http://127.0.0.1:{dead_port}/v1",
+        mlx_search_dirs=[tmp_path / "models"],
+        mlx_installed_check=lambda: True,
+    )
+    daemon.start()
+    try:
+        assert daemon.config.provider_preset is ProviderPreset.MLX_LOCAL
+        assert daemon.config.default_model == "demo-mlx-4bit"
+        persisted = daemon.store.load_runtime_config()
+        assert persisted.provider_preset is ProviderPreset.MLX_LOCAL
+        assert persisted.default_model == "demo-mlx-4bit"
+    finally:
+        daemon.shutdown()

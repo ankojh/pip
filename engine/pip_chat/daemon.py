@@ -1966,10 +1966,76 @@ class ChatDaemon:
 
     def start(self) -> None:
         self._refresh_models()
+        self._ensure_default_model()
         self._thread.start()
 
     def refresh_models(self) -> list[str]:
         return self._refresh_models()
+
+    def _pick_default_model(
+        self, models: Sequence[str], *, preset: ProviderPreset
+    ) -> str:
+        candidates = [m for m in models if isinstance(m, str) and m.strip()]
+        if not candidates:
+            return ""
+        if preset is ProviderPreset.MLX_LOCAL:
+            local_models = discover_local_mlx_models(
+                search_dirs=self._effective_mlx_search_dirs()
+            )
+            chat_ready = {
+                m.model_id for m in local_models if m.has_chat_template and m.model_id
+            }
+            for candidate in candidates:
+                if candidate in chat_ready:
+                    return candidate
+        return candidates[0]
+
+    def _ensure_default_model(self) -> None:
+        """Ensure a working default model is selected and persisted on startup."""
+
+        if self._models:
+            needs_default = not self._config.default_model or (
+                self._discovery is discover_models
+                and self._config.default_model not in self._models
+            )
+            if needs_default:
+                chosen = self._pick_default_model(
+                    self._models, preset=self._config.provider_preset
+                )
+                if chosen:
+                    updated = self._config.model_copy(update={"default_model": chosen})
+                    self.store.save_runtime_config(updated)
+                    self._config = updated
+            return
+
+        # When a local HTTP server (Ollama / LM Studio) isn't running at launch
+        # in real runtime mode, fall back automatically to a cached Local MLX
+        # checkpoint if one is ready on disk so chat works out of the box.
+        if (
+            self._discovery is discover_models
+            and self._config.provider_preset
+            in {ProviderPreset.LOCAL_OLLAMA, ProviderPreset.LOCAL_LMSTUDIO}
+            and self._mlx_installed_check()
+        ):
+            local_models = discover_local_mlx_models(
+                search_dirs=self._effective_mlx_search_dirs()
+            )
+            mlx_ids = sorted({m.model_id for m in local_models if m.model_id})
+            if mlx_ids:
+                chosen = self._pick_default_model(
+                    mlx_ids, preset=ProviderPreset.MLX_LOCAL
+                )
+                updated = self._config.model_copy(
+                    update={
+                        "provider_preset": ProviderPreset.MLX_LOCAL,
+                        "base_url": DEFAULT_BASE_URLS[ProviderPreset.MLX_LOCAL],
+                        "allow_remote": False,
+                        "default_model": chosen,
+                    }
+                )
+                self.store.save_runtime_config(updated)
+                self._config = updated
+                self._models = mlx_ids
 
     def _refresh_models(self) -> list[str]:
         config = self._config.to_provider_config()
@@ -2225,7 +2291,16 @@ class ChatDaemon:
         workspace = request.workspace_path or thread.workspace_path
         if request.workspace_path and request.workspace_path != thread.workspace_path:
             thread = self.store.update_thread(thread_id, workspace_path=request.workspace_path)
-        model_id = request.model_id or thread.model_id or self._config.default_model
+        thread_model = (
+            thread.model_id
+            if thread.provider_preset == self._config.provider_preset.value
+            else ""
+        )
+        model_id = request.model_id or self._config.default_model or thread_model
+        if not model_id:
+            self._refresh_models()
+            self._ensure_default_model()
+            model_id = self._config.default_model
         effort = request.reasoning_effort or self._config.reasoning_effort
         run_config = self._config.to_run_config(
             model_id=model_id, system_prompt=thread.system_prompt or self._config.system_prompt
@@ -2537,15 +2612,28 @@ class ChatDaemon:
                     )
                 else:
                     models = daemon._discovery(config, api_key=api_key)
+                effective_model = config.model_id
                 if not overrides or config.preset == daemon.config.provider_preset:
                     daemon._models = list(models)
+                    if models and not daemon.config.default_model:
+                        chosen = daemon._pick_default_model(
+                            models, preset=daemon.config.provider_preset
+                        )
+                        if chosen:
+                            updated = daemon.config.model_copy(
+                                update={"default_model": chosen}
+                            )
+                            daemon.store.save_runtime_config(updated)
+                            daemon._config = updated
+                            if not effective_model:
+                                effective_model = chosen
                 self._send_json(
                     200,
                     {
                         "models": list(models),
                         "preset": config.preset.value,
                         "base_url": config.base_url,
-                        "model": config.model_id,
+                        "model": effective_model,
                     },
                 )
 

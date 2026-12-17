@@ -197,7 +197,7 @@ struct ChatTranscriptView: View {
             Spacer()
 
             if !modelOptions.isEmpty {
-                Picker("Model", selection: $store.selectedModel) {
+                Picker("Model", selection: modelSelectionBinding) {
                     if store.selectedModel.isEmpty {
                         Text("Select model…").tag("")
                     }
@@ -248,7 +248,7 @@ struct ChatTranscriptView: View {
             Spacer(minLength: 0)
 
             if !modelOptions.isEmpty {
-                Picker("Model", selection: $store.selectedModel) {
+                Picker("Model", selection: modelSelectionBinding) {
                     if store.selectedModel.isEmpty {
                         Text("Model…").tag("")
                     }
@@ -299,6 +299,17 @@ struct ChatTranscriptView: View {
         }
         .padding(.horizontal, PipSpacing.drawerHorizontal)
         .padding(.vertical, PipSpacing.barVertical)
+    }
+
+    private var modelSelectionBinding: Binding<String> {
+        Binding(
+            get: { store.selectedModel },
+            set: { newModel in
+                guard newModel != store.selectedModel else { return }
+                store.selectedModel = newModel
+                Task { await store.selectModel(newModel) }
+            }
+        )
     }
 
     private var modelOptions: [String] {
