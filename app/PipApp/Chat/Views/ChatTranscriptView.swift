@@ -208,6 +208,19 @@ struct ChatTranscriptView: View {
                 .pickerStyle(.menu)
                 .frame(maxWidth: 220)
                 .accessibilityLabel("Model")
+            } else {
+                Button("Select Model…") {
+                    Task {
+                        await store.refreshModels()
+                        if store.availableModels.isEmpty {
+                            store.selectInspectorTab(.settings)
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .help("Discover local models or open Model & Settings (⌘3)")
+                .accessibilityLabel("Select Model")
             }
 
             Picker("Reasoning effort", selection: $store.reasoningEffort) {
@@ -247,6 +260,19 @@ struct ChatTranscriptView: View {
                 .labelsHidden()
                 .frame(maxWidth: 120)
                 .accessibilityLabel("Model")
+            } else {
+                Button("Model…") {
+                    Task {
+                        await store.refreshModels()
+                        if store.availableModels.isEmpty {
+                            store.selectInspectorTab(.settings)
+                        }
+                    }
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
+                .help("Discover local models or open Model & Settings (⌘3)")
+                .accessibilityLabel("Select Model")
             }
 
             Button {

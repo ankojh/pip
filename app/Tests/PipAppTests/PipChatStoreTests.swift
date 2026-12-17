@@ -868,6 +868,41 @@ final class PipChatStoreTests: XCTestCase {
         XCTAssertNil(store.lastError)
     }
 
+    func testSendMessageAutoDiscoversModelWhenInitiallyUnset() async {
+        let fake = seededFake(threads: [makeThread()])
+        fake.config.defaultModel = ""
+        fake.models = []
+        var capturedModelId: String?
+        let driver = ChatStreamDriver()
+        fake.streamHandler = { request in
+            capturedModelId = request.modelId
+            return driver.stream
+        }
+        let store = makeStore(transport: fake)
+        await store.bootstrap()
+        XCTAssertEqual(store.selectedModel, "")
+
+        // Simulate Ollama starting after Pip launched.
+        fake.models = ["gemma4:12b-mlx", "gemma4:26b"]
+        let task = Task { await store.sendMessage("hello") }
+        _ = await waitUntil { store.isStreaming }
+        driver.yield(event("run_started", #"{"run_id":"run-1","thread_id":"t1","turn_id":"turn-1","model_id":"gemma4:12b-mlx"}"#))
+        driver.yield(
+            event(
+                "turn_completed",
+                #"{"run_id":"run-1","turn_id":"turn-1","content":"hi","reasoning":{"text":"","provenance":"unavailable","thinking_tokens":null},"status":"completed","stop_reason":"completed","steps":1,"tool_calls":[],"metrics":{"ttft_ms":null,"total_ms":null,"prompt_tokens":null,"completion_tokens":null,"thinking_tokens":null}}"#
+            )
+        )
+        driver.finish()
+        _ = await waitUntil { !store.isStreaming }
+        await task.value
+
+        XCTAssertEqual(capturedModelId, "gemma4:12b-mlx")
+        XCTAssertEqual(store.selectedModel, "gemma4:12b-mlx")
+        XCTAssertEqual(store.availableModels, ["gemma4:12b-mlx", "gemma4:26b"])
+        XCTAssertNil(store.lastError)
+    }
+
     func testSendFromComposerAutoCreatesThreadWhenEmpty() async {
         let fake = seededFake(threads: [])
         fake.models = ["gemma4:latest"]

@@ -251,10 +251,29 @@ struct ChatSidebarView: View {
                     .accessibilityLabel("Restart Chat Engine")
                 }
             }
-            Text(modelLabel)
-                .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .lineLimit(1)
+            if store.selectedModel.isEmpty {
+                Button {
+                    Task {
+                        await store.refreshModels()
+                        if store.selectedModel.isEmpty {
+                            store.selectInspectorTab(.settings)
+                        }
+                    }
+                } label: {
+                    Text("No model selected — choose…")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                        .foregroundStyle(theme.palette.accent.swiftUIColor)
+                        .lineLimit(1)
+                }
+                .buttonStyle(.plain)
+                .help("Discover local models or open Model & Settings (⌘3)")
+                .accessibilityLabel("Select Model")
+            } else {
+                Text(modelLabel)
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)

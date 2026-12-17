@@ -844,6 +844,17 @@ public final class PipChatStore: ObservableObject {
         composerDraft = ""
         lastError = nil
 
+        // If Ollama or another local runtime started after Pip launched,
+        // discover models once before sending so the turn doesn't fail with
+        // "No model selected".
+        if selectedModel.isEmpty,
+           let discovered = try? await transport.listModels().models,
+           !discovered.isEmpty
+        {
+            availableModels = discovered
+            selectedModel = discovered.first ?? selectedModel
+        }
+
         // Optimistic user turn so the transcript updates immediately.
         let userTurn = ChatTurn(
             id: "local-user-\(UUID().uuidString)",

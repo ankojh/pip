@@ -90,6 +90,7 @@ struct SettingsInspectorPaneView: View {
     @State private var draft: ChatRuntimeConfig
     @State private var apiKeyDraft = ""
     @State private var problems: [String] = []
+    @State private var modelRefreshError: String?
     @State private var savedFlash = false
     /// Live slider value while dragging; committed to the daemon once on release.
     @State private var adapterScaleDraft: Double?
@@ -127,6 +128,9 @@ struct SettingsInspectorPaneView: View {
         }
         .task {
             store.refreshAPIKeyStatus()
+            if store.availableModels.isEmpty {
+                await refreshDraftModels(silent: true)
+            }
         }
     }
 
@@ -247,14 +251,12 @@ struct SettingsInspectorPaneView: View {
             .pickerStyle(.menu)
             .labelsHidden()
             .onChange(of: draft.providerPreset) { newValue in
+                modelRefreshError = nil
                 if newValue.isLocalMLX {
                     draft.baseUrl = newValue.defaultBaseURL
                     draft.allowRemote = false
                     Task {
-                        await store.refreshModels(preset: .mlxLocal, baseURL: nil)
-                        if draft.defaultModel.isEmpty || !store.availableModels.contains(draft.defaultModel) {
-                            draft.defaultModel = store.availableModels.first ?? draft.defaultModel
-                        }
+                        await refreshDraftModels(silent: true)
                     }
                     return
                 }
@@ -265,6 +267,11 @@ struct SettingsInspectorPaneView: View {
                 }
                 if isPresetDefault || draft.baseUrl.isEmpty {
                     draft.baseUrl = newValue.defaultBaseURL
+                }
+                if !newValue.isRemote {
+                    Task {
+                        await refreshDraftModels(silent: true)
+                    }
                 }
             }
 
@@ -455,13 +462,7 @@ struct SettingsInspectorPaneView: View {
 
                 Button {
                     Task {
-                        await store.refreshModels(
-                            preset: draft.providerPreset,
-                            baseURL: draft.providerPreset.isLocalMLX ? nil : draft.resolvedBaseURL
-                        )
-                        if draft.defaultModel.isEmpty || !store.availableModels.contains(draft.defaultModel) {
-                            draft.defaultModel = store.availableModels.first ?? draft.defaultModel
-                        }
+                        await refreshDraftModels(silent: false)
                     }
                 } label: {
                     Label("Refresh Models", systemImage: "arrow.clockwise")
@@ -479,7 +480,12 @@ struct SettingsInspectorPaneView: View {
             .textFieldStyle(.roundedBorder)
             .font(PipTypeRole.monospaced.font(in: theme))
             .accessibilityLabel("Model identifier")
-            if store.availableModels.isEmpty {
+            if let modelRefreshError, !modelRefreshError.isEmpty {
+                Text(modelRefreshError)
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.danger.swiftUIColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if store.availableModels.isEmpty {
                 Text(
                     draft.providerPreset.isLocalMLX
                         ? "No local MLX checkpoints discovered yet. Cache an MLX model in ~/.cache/huggingface/hub or ~/.pip/models and click Refresh."
@@ -494,6 +500,25 @@ struct SettingsInspectorPaneView: View {
 
     private var modelOptions: [String] {
         ChatModelPickerOptions.options(available: store.availableModels, selected: draft.defaultModel)
+    }
+
+    private func refreshDraftModels(silent: Bool) async {
+        modelRefreshError = nil
+        let previousError = store.lastError
+        await store.refreshModels(
+            preset: draft.providerPreset,
+            baseURL: draft.providerPreset.isLocalMLX ? nil : draft.resolvedBaseURL
+        )
+        if let err = store.lastError, !err.isEmpty, err != previousError {
+            if silent {
+                store.dismissError()
+            } else {
+                modelRefreshError = err
+            }
+        }
+        if draft.defaultModel.isEmpty || !store.availableModels.contains(draft.defaultModel) {
+            draft.defaultModel = store.availableModels.first ?? draft.defaultModel
+        }
     }
 
     // MARK: Generation & agent controls
