@@ -1,8 +1,9 @@
-// Pip v2 · Chat·3 message rendering: assistant turns with collapsible thinking
-// cards, inline tool cards, clickable RAG citation chips & drawer, the verbatim
-// approval banner, a lightweight Markdown renderer and code blocks with copy
-// buttons. Every card reads `PipTheme` tokens and keeps full payload text
-// selectable — nothing is paraphrased or truncated in the approval path.
+// Pip · message rendering: assistant turns with a collapsible "Thought for…"
+// line, plain-language action lines ("Read notes.md"), clickable source chips
+// & drawer, the verbatim approval banner, a lightweight Markdown renderer and
+// code blocks with copy buttons. Every card reads `PipTheme` tokens and keeps
+// full payload text selectable — the approval banner adds a plain headline
+// but never paraphrases or truncates the exact target and payload.
 
 import AppKit
 import SwiftUI
@@ -31,7 +32,9 @@ struct ChatPreferenceCaptureAction {
 
 // MARK: - Turn container
 
-/// One user or assistant turn with hover actions.
+/// One user or assistant turn. Reply actions appear on hover only: copy,
+/// "How Pip answered" (Details → Thinking), branch, and a ••• menu with the
+/// deeper Labs hand-offs (look inside the model, compare two answers).
 struct ChatTurnView: View {
     @Environment(\.pipTheme) private var theme
     let turn: ChatTurn
@@ -47,22 +50,27 @@ struct ChatTurnView: View {
     @State private var isHovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {
                 if turn.isUser {
                     Text("You")
                         .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
                         .foregroundStyle(theme.palette.muted.swiftUIColor)
                 } else {
-                    Text(isLive ? "Pip" : "Pip · \(ChatTimeFormat.duration(ms: turn.totalMs))")
+                    Text("Pip")
                         .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
                         .foregroundStyle(theme.palette.accent.swiftUIColor)
+                    if !isLive, turn.totalMs != nil {
+                        Text(ChatTimeFormat.duration(ms: turn.totalMs))
+                            .font(PipTypeRole.caption.font(in: theme))
+                            .foregroundStyle(theme.palette.muted.swiftUIColor.opacity(isHovering ? 1 : 0.7))
+                    }
                     if turn.turnStatus == .cancelled {
-                        Text("cancelled")
+                        Text("Stopped")
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(theme.palette.warning.swiftUIColor)
                     } else if turn.turnStatus == .error {
-                        Text("error")
+                        Text("Didn't finish")
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(theme.palette.danger.swiftUIColor)
                     }
@@ -70,7 +78,7 @@ struct ChatTurnView: View {
                 Spacer()
                 if !turn.isUser && !isLive {
                     hoverActions
-                        .opacity(isHovering ? 1.0 : 0.35)
+                        .opacity(isHovering || preferenceCapture?.hasOtherCandidate == true || preferenceCapture?.isCandidate == true ? 1.0 : 0.0)
                 }
             }
 
@@ -85,8 +93,8 @@ struct ChatTurnView: View {
                 )
             }
         }
-        .padding(.horizontal, PipSpacing.betweenControls)
-        .padding(.vertical, 10)
+        .padding(.horizontal, PipSpacing.betweenControls + 4)
+        .padding(.vertical, 12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .onHover { isHovering = $0 }
         .accessibilityElement(children: .contain)
@@ -98,106 +106,96 @@ struct ChatTurnView: View {
     }
 
     private var hoverActions: some View {
-        HStack(spacing: PipSpacing.withinGroup) {
-            Button {
-                copyToPasteboard(turn.content)
-            } label: {
-                Image(systemName: "doc.on.doc")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .accessibilityLabel("Copy response")
-            Button {
-                onInspectReasoning(turn.id)
-            } label: {
-                Image(systemName: "sidebar.right")
-            }
-            .buttonStyle(.borderless)
-            .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .accessibilityLabel("Inspect turn")
-            if let onInspectInternals {
+        HStack(spacing: 10) {
+            if let preferenceCapture, preferenceCapture.hasOtherCandidate {
                 Button {
-                    onInspectInternals()
+                    preferenceCapture.onPreferThis()
                 } label: {
-                    Image(systemName: "scope")
+                    Text("This one is better")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
                 }
                 .buttonStyle(.borderless)
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .help("Inspect in Internals: tokenizer, logit lens, steering and saliency on this turn's prompt (local MLX)")
-                .accessibilityIdentifier("chat.turn.inspect-internals")
-                .accessibilityLabel("Inspect in Internals")
+                .disabled(preferenceCapture.isBusy)
+                .foregroundStyle(theme.palette.accent.swiftUIColor)
+                .help("Save a preference pair: this answer (B) is chosen, the marked answer A is rejected")
+                .accessibilityIdentifier("chat.turn.prefer-b")
+                .accessibilityLabel("Prefer this response over the marked turn A")
+                Button {
+                    preferenceCapture.onPreferCandidate()
+                } label: {
+                    Text("A is better")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
+                }
+                .buttonStyle(.borderless)
+                .disabled(preferenceCapture.isBusy)
+                .foregroundStyle(theme.palette.accent.swiftUIColor)
+                .help("Save a preference pair: the marked answer A is chosen, this answer is rejected")
+                .accessibilityIdentifier("chat.turn.prefer-a")
+                .accessibilityLabel("Prefer the marked turn A over this response")
             }
-            if let preferenceCapture {
-                preferenceActions(preferenceCapture)
+            iconButton("doc.on.doc", label: "Copy response", help: "Copy") {
+                copyToPasteboard(turn.content)
             }
-            Button {
+            iconButton("lightbulb", label: "Inspect turn", help: "How Pip answered") {
+                onInspectReasoning(turn.id)
+            }
+            iconButton("arrow.triangle.branch", label: "Fork from here", help: "Branch a new chat from here") {
                 onFork()
-            } label: {
-                Image(systemName: "arrow.triangle.branch")
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .accessibilityLabel("Fork from here")
+            moreMenu
         }
         .font(.system(size: 12))
     }
 
-    /// "Save as Preference Pair" → "Prefer A / Prefer B" on a second turn.
+    private func iconButton(
+        _ symbol: String,
+        label: String,
+        help: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(theme.palette.muted.swiftUIColor)
+        .help(help)
+        .accessibilityLabel(label)
+    }
+
     @ViewBuilder
-    private func preferenceActions(_ action: ChatPreferenceCaptureAction) -> some View {
-        if action.hasOtherCandidate {
-            Button {
-                action.onPreferCandidate()
+    private var moreMenu: some View {
+        if onInspectInternals != nil || preferenceCapture != nil {
+            Menu {
+                if let onInspectInternals {
+                    Button("Look inside the model (Labs)") {
+                        onInspectInternals()
+                    }
+                    .accessibilityIdentifier("chat.turn.inspect-internals")
+                }
+                if let preferenceCapture, !preferenceCapture.hasOtherCandidate {
+                    Button(
+                        preferenceCapture.isCandidate
+                            ? "Stop comparing this answer"
+                            : "Compare with another answer…"
+                    ) {
+                        preferenceCapture.onToggleCandidate()
+                    }
+                    .disabled(preferenceCapture.isBusy)
+                    .accessibilityIdentifier("chat.turn.save-preference-pair")
+                }
             } label: {
-                Text("Prefer A")
-                    .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
+                Image(systemName: preferenceCapture?.isCandidate == true ? "a.square.fill" : "ellipsis")
             }
-            .buttonStyle(.borderless)
-            .disabled(action.isBusy)
-            .foregroundStyle(theme.palette.accent.swiftUIColor)
-            .help("Save a preference pair: the marked turn A is chosen, this turn is rejected")
-            .accessibilityIdentifier("chat.turn.prefer-a")
-            .accessibilityLabel("Prefer the marked turn A over this response")
-            Button {
-                action.onPreferThis()
-            } label: {
-                Text("Prefer B")
-                    .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-            }
-            .buttonStyle(.borderless)
-            .disabled(action.isBusy)
-            .foregroundStyle(theme.palette.accent.swiftUIColor)
-            .help("Save a preference pair: this turn B is chosen, the marked turn A is rejected")
-            .accessibilityIdentifier("chat.turn.prefer-b")
-            .accessibilityLabel("Prefer this response over the marked turn A")
-        } else {
-            Button {
-                action.onToggleCandidate()
-            } label: {
-                Image(
-                    systemName: action.isCandidate
-                        ? "a.square.fill"
-                        : "square.on.square.badge.person.crop"
-                )
-            }
-            .buttonStyle(.borderless)
-            .disabled(action.isBusy)
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
             .foregroundStyle(
-                action.isCandidate
+                preferenceCapture?.isCandidate == true
                     ? theme.palette.accent.swiftUIColor
                     : theme.palette.muted.swiftUIColor
             )
-            .help(
-                action.isCandidate
-                    ? "Marked as A. Hover another answer to pick Prefer A or Prefer B, or click again to clear."
-                    : "Save as Preference Pair: mark this answer as A, then pick Prefer A or Prefer B on another answer"
-            )
-            .accessibilityIdentifier("chat.turn.save-preference-pair")
-            .accessibilityLabel(
-                action.isCandidate
-                    ? "Marked as preference candidate A. Activate to clear."
-                    : "Save as Preference Pair"
-            )
+            .help("More")
+            .accessibilityLabel("More actions")
         }
     }
 
@@ -505,36 +503,29 @@ struct ChatThinkingCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            HStack(spacing: 6) {
-                Button {
-                    onToggle()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(theme.palette.muted.swiftUIColor)
-                            .accessibilityHidden(true)
-                        Text(summaryLabel)
-                            .font(PipTypeRole.caption.font(in: theme, weight: .medium))
-                            .foregroundStyle(theme.palette.muted.swiftUIColor)
-                        Spacer(minLength: 0)
-                    }
-                    .contentShape(Rectangle())
+            Button {
+                onToggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: isLive ? "lightbulb.fill" : "lightbulb")
+                        .font(.system(size: 10))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                        .accessibilityHidden(true)
+                    Text(summaryLabel)
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(summaryLabel), \(isExpanded ? "collapse" : "expand")")
-
-                Button {
-                    onInspect()
-                } label: {
-                    Text("Inspect →")
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.accent.swiftUIColor)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Inspect reasoning")
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(thinkingTokens.map { "\($0) thinking tokens · \(provenance.title)" } ?? provenance.title)
+            .accessibilityLabel("\(summaryLabel), \(isExpanded ? "collapse" : "expand")")
 
             if isExpanded {
                 HStack(alignment: .top, spacing: 10) {
@@ -543,36 +534,38 @@ struct ChatThinkingCard: View {
                         .frame(width: 2)
                         .clipShape(Capsule())
                         .accessibilityHidden(true)
-                    Text(reasoningText.isEmpty ? "(no thinking text yet)" : reasoningText)
-                        .font(PipTypeRole.metadata.font(in: theme))
-                        .foregroundStyle(theme.palette.muted.swiftUIColor)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(reasoningText.isEmpty ? "(nothing yet)" : reasoningText)
+                            .font(PipTypeRole.metadata.font(in: theme))
+                            .foregroundStyle(theme.palette.muted.swiftUIColor)
+                            .lineSpacing(2)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if !isLive {
+                            Button("Open in Details") { onInspect() }
+                                .buttonStyle(.borderless)
+                                .font(PipTypeRole.caption.font(in: theme))
+                                .foregroundStyle(theme.palette.accent.swiftUIColor)
+                                .accessibilityLabel("Inspect reasoning")
+                        }
+                    }
                 }
                 .padding(.leading, 4)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("\(summaryLabel). Double-click to \(isExpanded ? "collapse" : "expand").")
     }
 
     private var summaryLabel: String {
         if isLive {
             return "Thinking…"
         }
-        var parts = ["Thought"]
-        if let thinkingTokens {
-            parts.append("\(thinkingTokens) tokens")
-        }
         if let totalMs {
-            parts.append(ChatTimeFormat.duration(ms: totalMs))
+            return "Thought for \(ChatTimeFormat.duration(ms: totalMs))"
         }
-        if parts.count == 1 {
-            parts.append(provenance.title)
-        }
-        return parts.joined(separator: " · ")
+        return "Thought it through"
     }
 }
 
@@ -587,43 +580,41 @@ struct ChatToolCallCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            HStack(spacing: 6) {
-                Button {
-                    isExpanded.toggle()
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "chevron.right")
-                            .rotationEffect(.degrees(isExpanded ? 90 : 0))
-                            .font(.system(size: 10, weight: .semibold))
-                            .foregroundStyle(theme.palette.muted.swiftUIColor)
-                            .accessibilityHidden(true)
-                        Image(systemName: toolIcon)
-                            .foregroundStyle(theme.palette.muted.swiftUIColor)
-                            .accessibilityHidden(true)
-                        Text(record.toolName)
-                            .font(PipTypeRole.monospaced.font(in: theme, weight: .medium))
-                            .foregroundStyle(theme.palette.ink.swiftUIColor)
-                        ChatRiskPill(risk: record.riskLevel)
-                        Spacer(minLength: 0)
-                        Text(statusLabel)
+            Button {
+                isExpanded.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: ChatPlainLanguage.actionSymbol(record.riskLevel))
+                        .font(.system(size: 10))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                        .accessibilityHidden(true)
+                    Text(ChatPlainLanguage.actionDoneTitle(record.toolName))
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    if let target = ChatPlainLanguage.actionTarget(record.arguments) {
+                        Text(target)
+                            .font(PipTypeRole.monospaced.font(in: theme))
+                            .foregroundStyle(theme.palette.ink.swiftUIColor.opacity(0.8))
+                            .lineLimit(1)
+                            .truncationMode(.middle)
+                    }
+                    if record.isError || record.approvalStatus == .denied || record.approvalStatus == .pending {
+                        Text(ChatPlainLanguage.outcomeTitle(record.approvalStatus, isError: record.isError))
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(statusColor)
                     }
-                    .contentShape(Rectangle())
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                        .font(.system(size: 8, weight: .bold))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                        .accessibilityHidden(true)
+                    Spacer(minLength: 0)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Tool \(record.toolName), \(statusLabel), \(isExpanded ? "collapse" : "expand")")
-
-                Button {
-                    onInspect()
-                } label: {
-                    Text("Inspect →")
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.accent.swiftUIColor)
-                }
-                .buttonStyle(.borderless)
-                .accessibilityLabel("Inspect \(record.toolName) call")
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .help(record.toolName)
+            .accessibilityLabel("Tool \(record.toolName), \(statusLabel), \(isExpanded ? "collapse" : "expand")")
 
             if isExpanded {
                 HStack(alignment: .top, spacing: 10) {
@@ -634,26 +625,35 @@ struct ChatToolCallCard: View {
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
                         if !record.arguments.isEmpty {
-                            labeledMono("Arguments", record.argumentsJSON)
+                            labeledMono("What it asked for", record.argumentsJSON)
                         }
                         if !record.outputText.isEmpty {
-                            labeledMono(record.isError ? "Error output" : "Output", record.outputText)
+                            labeledMono(record.isError ? "What went wrong" : "What came back", record.outputText)
+                        }
+                        HStack(spacing: 8) {
+                            Text(statusLabel)
+                                .font(PipTypeRole.caption.font(in: theme))
+                                .foregroundStyle(statusColor)
+                            Button("Show in Actions") { onInspect() }
+                                .buttonStyle(.borderless)
+                                .font(PipTypeRole.caption.font(in: theme))
+                                .foregroundStyle(theme.palette.accent.swiftUIColor)
+                                .accessibilityLabel("Inspect \(record.toolName) call")
                         }
                     }
                 }
                 .padding(.leading, 4)
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Tool \(record.toolName), \(statusLabel)")
     }
 
     private func labeledMono(_ label: String, _ text: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(label)
-                .font(PipTypeRole.caption.font(in: theme))
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
             Text(text)
                 .font(PipTypeRole.monospaced.font(in: theme))
@@ -664,10 +664,11 @@ struct ChatToolCallCard: View {
     }
 
     private var statusLabel: String {
+        let outcome = ChatPlainLanguage.outcomeTitle(record.approvalStatus, isError: record.isError)
         if let duration = record.durationMs {
-            return "\(record.approvalStatus.title) · \(ChatTimeFormat.duration(ms: Double(duration)))"
+            return "\(outcome) · \(ChatTimeFormat.duration(ms: Double(duration)))"
         }
-        return record.approvalStatus.title
+        return outcome
     }
 
     private var statusColor: Color {
@@ -675,16 +676,7 @@ struct ChatToolCallCard: View {
         switch record.approvalStatus {
         case .denied: return theme.palette.danger.swiftUIColor
         case .pending: return theme.palette.warning.swiftUIColor
-        case .auto, .allowOnce, .allowSession: return theme.palette.success.swiftUIColor
-        }
-    }
-
-    private var toolIcon: String {
-        switch record.riskLevel {
-        case .read: return "doc.text.magnifyingglass"
-        case .write: return "pencil.line"
-        case .shell: return "terminal"
-        case .network: return "network"
+        case .auto, .allowOnce, .allowSession: return theme.palette.muted.swiftUIColor
         }
     }
 }
@@ -727,13 +719,13 @@ struct ChatApprovalBannerView: View {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .foregroundStyle(theme.palette.warning.swiftUIColor)
                     .accessibilityHidden(true)
-                Text("Approval Required")
+                Text("Pip wants to \(ChatPlainLanguage.actionTitle(pending.toolName).lowercased())")
                     .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
                 Text(pending.toolName)
                     .font(PipTypeRole.monospaced.font(in: theme))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-                ChatRiskPill(risk: pending.riskLevel)
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .help(ChatPlainLanguage.riskExplanation(pending.riskLevel))
                 Spacer(minLength: 0)
             }
 
@@ -751,17 +743,17 @@ struct ChatApprovalBannerView: View {
             }
 
             HStack(spacing: PipSpacing.withinGroup) {
-                approvalButton("Allow Once", decision: .allowOnce, prominent: true)
-                approvalButton("Allow in Session", decision: .allowSession, prominent: false)
+                approvalButton("Allow once", decision: .allowOnce, prominent: true)
+                approvalButton("Allow for this chat", decision: .allowSession, prominent: false)
                 Button {
                     onDecision(.deny)
                 } label: {
-                    Text("Deny")
+                    Text("Don't allow")
                         .font(PipTypeRole.metadata.font(in: theme, weight: .medium))
                         .foregroundStyle(theme.palette.danger.swiftUIColor)
                 }
                 .buttonStyle(.bordered)
-                .accessibilityLabel("Deny")
+                .accessibilityLabel("Don't allow")
             }
         }
         .padding(PipSpacing.betweenControls)

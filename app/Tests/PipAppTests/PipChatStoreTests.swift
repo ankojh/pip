@@ -30,7 +30,15 @@ final class FakeChatTransport: PipChatTransport {
     var patches: [(id: String, request: ChatThreadPatchRequest)] = []
     var policyUpdates: [(name: String, policy: ChatToolPolicy)] = []
     var savedConfigs: [ChatRuntimeConfig] = []
+    var contextPreviews: [String: ChatContextPreview] = [:]
+    var contextRequests: [String] = []
     private var threadCounter = 0
+
+    func threadContext(id: String) async throws -> ChatContextPreview {
+        contextRequests.append(id)
+        if let preview = contextPreviews[id] { return preview }
+        throw PipChatAPIError.http(status: 404, code: "store_error", message: "missing")
+    }
 
     func health() async throws -> ChatHealth {
         if failHealth { throw PipChatAPIError.http(status: 502, code: "down", message: "down") }
@@ -756,8 +764,8 @@ final class PipChatStoreTests: XCTestCase {
         XCTAssertEqual(store.inspectorTab, .tools)
         XCTAssertEqual(store.inspectedToolCallId, "call-7")
 
-        store.selectInspectorTab(.labs)
-        XCTAssertEqual(store.inspectorTab, .labs)
+        store.selectInspectorTab(.context)
+        XCTAssertEqual(store.inspectorTab, .context)
         XCTAssertTrue(store.isInspectorVisible)
     }
 

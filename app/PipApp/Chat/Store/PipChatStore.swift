@@ -14,29 +14,42 @@ import PipSchema
 // MARK: - Inspector tabs
 
 public enum ChatInspectorTab: String, CaseIterable, Identifiable {
+    /// What the model sees on the next message (instructions, history, tools, documents).
+    case context
+    /// How the selected reply was produced: thinking, timing, size.
     case reasoning
+    /// What Pip did in this chat and what it is allowed to do.
     case tools
+    /// Live settings for this chat first, then app-wide setup.
     case settings
-    case labs
 
     public var id: String { rawValue }
 
     public var title: String {
         switch self {
-        case .reasoning: return "Reasoning"
-        case .tools: return "Tools"
+        case .context: return "Context"
+        case .reasoning: return "Thinking"
+        case .tools: return "Actions"
         case .settings: return "Settings"
-        case .labs: return "Labs"
+        }
+    }
+
+    public var symbolName: String {
+        switch self {
+        case .context: return "text.below.photo"
+        case .reasoning: return "lightbulb"
+        case .tools: return "hammer"
+        case .settings: return "slider.horizontal.3"
         }
     }
 
     /// 1-based index for the ⌘1–⌘4 shortcuts.
     public var shortcutNumber: Int {
         switch self {
-        case .reasoning: return 1
-        case .tools: return 2
-        case .settings: return 3
-        case .labs: return 4
+        case .context: return 1
+        case .reasoning: return 2
+        case .tools: return 3
+        case .settings: return 4
         }
     }
 }
@@ -55,6 +68,16 @@ public enum ChatConnectionState: Equatable {
         case .connecting: return "Engine Connecting…"
         case .connected: return "Engine Ready · Loopback"
         case .failed(let detail): return "Engine Error (\(detail.prefix(48)))"
+        }
+    }
+
+    /// Everyday wording for the sidebar footer; `label` keeps the technical form.
+    public var friendlyLabel: String {
+        switch self {
+        case .idle: return "Not running"
+        case .connecting: return "Starting…"
+        case .connected: return "Ready"
+        case .failed: return "Something went wrong"
         }
     }
 
@@ -181,11 +204,16 @@ public final class PipChatStore: ObservableObject {
     @Published public private(set) var runtimeConfig: ChatRuntimeConfig?
     @Published public private(set) var tools: [ChatToolDefinition] = []
     @Published public private(set) var ragCollections: [RagCollection] = []
+    /// What the next message in the selected chat would send (engine-built).
+    @Published public private(set) var contextPreview: ChatContextPreview?
+    @Published public private(set) var isLoadingContext = false
+    /// The reply Labs last auto-followed (so a deliberate "inspect this reply" sticks).
+    public private(set) var labsFollowedTurnId: String?
 
     // Pane visibility & inspector focus
     @Published public var isSidebarVisible = true
     @Published public var isInspectorVisible = false
-    @Published public var inspectorTab: ChatInspectorTab = .reasoning
+    @Published public var inspectorTab: ChatInspectorTab = .context
     @Published public var inspectedTurnId: String?
     @Published public var inspectedToolCallId: String?
 
@@ -657,6 +685,7 @@ public final class PipChatStore: ObservableObject {
         } catch {
             lastError = Self.describe(error)
         }
+        await refreshContext()
     }
 
     /// Discover models for an arbitrary provider preset/URL without mutating
@@ -682,6 +711,7 @@ public final class PipChatStore: ObservableObject {
         if let saved = try? await transport.saveConfig(config) {
             runtimeConfig = saved
         }
+        await refreshContext()
     }
 
     public func refreshModels(
@@ -796,10 +826,17 @@ public final class PipChatStore: ObservableObject {
             selectedThreadId = id
             selectedThread = detail
             workspacePath = detail.thread.workspacePath
+            if let effort = ChatReasoningEffort(rawValue: detail.thread.reasoningEffort) {
+                reasoningEffort = effort
+            }
+            if activeLabsTab != nil {
+                bindLabsToSelectedChat()
+            }
             lastError = nil
         } catch {
             lastError = Self.describe(error)
         }
+        await refreshContext()
     }
 
     public func deleteThread(_ id: String) async {
@@ -862,6 +899,7 @@ public final class PipChatStore: ObservableObject {
         } catch {
             lastError = Self.describe(error)
         }
+        await refreshContext()
     }
 
     // MARK: - Sending & streaming
@@ -953,6 +991,10 @@ public final class PipChatStore: ObservableObject {
             }
         }
         await refreshThreads()
+        await refreshContext()
+        if activeLabsTab != nil {
+            bindLabsToSelectedChat()
+        }
     }
 
     public func stopGeneration() async {
@@ -1140,6 +1182,41 @@ public final class PipChatStore: ObservableObject {
     public func openLabs(_ tab: L4WorkbenchTab = .llm) {
         activeLabsTab = tab
         isInspectorVisible = false
+        bindLabsToSelectedChat()
+    }
+
+    /// Point the Labs at the selected chat so they always describe the
+    /// conversation in front of the user:
+    /// * LLM → Internals follows the chat's latest reply (prompt + instructions),
+    ///   unless the user deliberately inspected another reply of this chat;
+    /// * the Training Lab pre-selects this chat when nothing is selected yet.
+    /// Never runs a probe or a job — it only seeds inputs.
+    public func bindLabsToSelectedChat() {
+        guard let detail = selectedThread else { return }
+        let latestReply = detail.turns.last { turn in
+            !turn.isUser && !turn.content.isEmpty && !turn.id.hasPrefix("local-")
+        }
+        if let latestReply {
+            let current = internalsStore.lastInspect
+            let follows = current == nil
+                || current?.threadId != detail.thread.id
+                || current?.turnId == labsFollowedTurnId
+            if follows, current?.turnId != latestReply.id,
+               let request = PipInternalsInspectRequest.from(
+                   turns: detail.turns,
+                   assistantTurnId: latestReply.id,
+                   systemPrompt: detail.thread.systemPrompt.isEmpty
+                       ? runtimeConfig?.systemPrompt
+                       : detail.thread.systemPrompt
+               ) {
+                internalsStore.updateCapabilities(labsCapabilities)
+                internalsStore.prepareInspect(request)
+                labsFollowedTurnId = latestReply.id
+            }
+        }
+        if trainingStore.selectedThreadIds.isEmpty, detail.thread.turnCount > 0 {
+            trainingStore.selectedThreadIds = [detail.thread.id]
+        }
     }
 
     /// Return from in-window Deep Labs studio mode to the full Chat workspace.
@@ -1193,6 +1270,7 @@ public final class PipChatStore: ObservableObject {
                 selectedModel = saved.defaultModel
             }
             await refreshLabsTelemetry()
+            await refreshContext()
             lastError = nil
             return true
         } catch {
@@ -1212,6 +1290,94 @@ public final class PipChatStore: ObservableObject {
             lastError = nil
         } catch {
             lastError = Self.describe(error)
+        }
+        await refreshContext()
+    }
+
+    // MARK: - Live, per-chat controls (Details → Settings → This chat, Labs chat controls)
+
+    /// Fetch what the next message in the selected chat would send to the model.
+    public func refreshContext() async {
+        guard let transport, let threadId = selectedThreadId else {
+            contextPreview = nil
+            return
+        }
+        isLoadingContext = true
+        defer { isLoadingContext = false }
+        do {
+            let preview = try await transport.threadContext(id: threadId)
+            if selectedThreadId == threadId {
+                contextPreview = preview
+            }
+        } catch {
+            if selectedThreadId == threadId {
+                contextPreview = nil
+            }
+        }
+    }
+
+    /// Live context budget for the selected chat, including the unsent draft.
+    public var contextBudget: ChatContextBudget {
+        let preview = contextPreview?.threadId == selectedThreadId ? contextPreview : nil
+        return ChatContextBudget(preview: preview, draft: composerDraft)
+    }
+
+    /// Save instructions that apply only to the selected chat (empty falls back
+    /// to the app-wide default). Takes effect on the next message.
+    @discardableResult
+    public func updateSelectedThreadInstructions(_ instructions: String) async -> Bool {
+        guard let transport, let threadId = selectedThreadId else { return false }
+        guard selectedThread?.thread.systemPrompt != instructions else { return true }
+        do {
+            let updated = try await transport.patchThread(
+                id: threadId,
+                request: ChatThreadPatchRequest(systemPrompt: instructions)
+            )
+            replaceThread(updated)
+            if selectedThreadId == threadId {
+                selectedThread?.thread = updated
+            }
+            lastError = nil
+        } catch {
+            lastError = Self.describe(error)
+            return false
+        }
+        await refreshContext()
+        return true
+    }
+
+    /// Change how hard the model thinks; remembered on the selected chat.
+    public func setReasoningEffort(_ effort: ChatReasoningEffort) async {
+        reasoningEffort = effort
+        guard let transport, let threadId = selectedThreadId,
+              selectedThread?.thread.reasoningEffort != effort.rawValue else { return }
+        if let updated = try? await transport.patchThread(
+            id: threadId,
+            request: ChatThreadPatchRequest(reasoningEffort: effort)
+        ) {
+            replaceThread(updated)
+            if selectedThreadId == threadId {
+                selectedThread?.thread = updated
+            }
+        }
+    }
+
+    /// Live generation knobs (temperature, length, step budget) without the
+    /// provider/model churn of a full Settings save. Applies to the next message.
+    @discardableResult
+    public func updateGeneration(_ mutate: (inout ChatRuntimeConfig) -> Void) async -> Bool {
+        guard let transport, var config = runtimeConfig else { return false }
+        let before = config
+        mutate(&config)
+        guard config != before else { return true }
+        guard ChatSettingsValidation.validate(config).isValid else { return false }
+        do {
+            runtimeConfig = try await transport.saveConfig(config)
+            lastError = nil
+            return true
+        } catch {
+            lastError = Self.describe(error)
+            return false
         }
     }
 

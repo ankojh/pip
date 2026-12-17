@@ -102,21 +102,21 @@ public final class PipAppMenuBuilder: NSObject {
         )
         menu.addItem(
             item(
-                title: "Toggle Inspector Pane",
+                title: "Toggle Details",
                 action: #selector(PipChatAppDelegate.toggleInspector(_:)),
                 key: "i",
                 target: target
             )
         )
         menu.addItem(.separator())
-        menu.addItem(item(title: "Reasoning Pane", action: #selector(PipChatAppDelegate.openReasoningPane(_:)), key: "1", target: target))
-        menu.addItem(item(title: "Tools Pane", action: #selector(PipChatAppDelegate.openToolsPane(_:)), key: "2", target: target))
-        menu.addItem(item(title: "Settings Pane", action: #selector(PipChatAppDelegate.openSettingsPane(_:)), key: "3", target: target))
-        menu.addItem(item(title: "Deep Labs Pane", action: #selector(PipChatAppDelegate.openLabsPane(_:)), key: "4", target: target))
+        menu.addItem(item(title: "Context", action: #selector(PipChatAppDelegate.openContextPane(_:)), key: "1", target: target))
+        menu.addItem(item(title: "Thinking", action: #selector(PipChatAppDelegate.openReasoningPane(_:)), key: "2", target: target))
+        menu.addItem(item(title: "Actions", action: #selector(PipChatAppDelegate.openToolsPane(_:)), key: "3", target: target))
+        menu.addItem(item(title: "Settings Pane", action: #selector(PipChatAppDelegate.openSettingsPane(_:)), key: "4", target: target))
         menu.addItem(.separator())
         menu.addItem(
             item(
-                title: "Pop Out Inspector",
+                title: "Pop Out Details",
                 action: #selector(PipChatAppDelegate.popOutInspector(_:)),
                 key: "I",
                 modifiers: [.command, .shift],
@@ -125,7 +125,7 @@ public final class PipAppMenuBuilder: NSObject {
         )
         menu.addItem(
             item(
-                title: "Toggle Deep Labs",
+                title: "Toggle Labs",
                 action: #selector(PipChatAppDelegate.openDeepWorkbenches(_:)),
                 key: "L",
                 modifiers: [.command, .shift],
@@ -221,6 +221,11 @@ extension PipChatAppDelegate {
         store.toggleInspector()
     }
 
+    @objc public func openContextPane(_ sender: Any?) {
+        chatWindowController?.presentChat()
+        store.selectInspectorTab(.context)
+    }
+
     @objc public func openReasoningPane(_ sender: Any?) {
         chatWindowController?.presentChat()
         store.selectInspectorTab(.reasoning)
@@ -234,11 +239,6 @@ extension PipChatAppDelegate {
     @objc public func openSettingsPane(_ sender: Any?) {
         chatWindowController?.presentChat()
         store.selectInspectorTab(.settings)
-    }
-
-    @objc public func openLabsPane(_ sender: Any?) {
-        chatWindowController?.presentChat()
-        store.selectInspectorTab(.labs)
     }
 
     @objc public func popOutInspector(_ sender: Any?) {

@@ -1567,3 +1567,71 @@ def test_daemon_falls_back_to_local_mlx_when_ollama_is_unreachable(tmp_path: Pat
         assert persisted.default_model == "demo-mlx-4bit"
     finally:
         daemon.shutdown()
+
+
+# MARK: - Context preview ("what the model sees next")
+
+
+def test_context_preview_mirrors_the_next_request(env: DaemonEnv) -> None:
+    thread = env.create_thread("Context")
+    status, empty = env.authed("GET", f"/threads/{thread['id']}/context")
+    assert status == 200
+    assert empty["thread_id"] == thread["id"]
+    assert empty["model_id"] == "fake-model"
+    assert empty["estimate_method"] == "chars_div_4"
+    assert empty["instructions_source"] == "none"
+    assert [segment["kind"] for segment in empty["segments"]] == ["tools"]
+    assert empty["last_measured_prompt_tokens"] is None
+    # The fake server is LOCAL_CUSTOM on loopback and reports no window.
+    assert empty["window"]["source"] == "unknown"
+    assert empty["window"]["model_max_tokens"] is None
+
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    env.run_stream(thread["id"], "first message")
+    env.authed("PATCH", f"/threads/{thread['id']}", {"system_prompt": "Answer briefly."})
+
+    status, preview = env.authed("GET", f"/threads/{thread['id']}/context")
+    assert status == 200
+    kinds = [segment["kind"] for segment in preview["segments"]]
+    assert kinds == ["instructions", "message", "message", "tools"]
+    instructions, user, assistant, tools = preview["segments"]
+    assert preview["instructions_source"] == "chat"
+    assert instructions["chars"] == len("Answer briefly.")
+    assert user["label"] == "You" and user["preview"] == "first message"
+    assert assistant["label"] == "Pip" and assistant["preview"] == "Hello, world."
+    assert assistant["estimated_tokens"] == (len("Hello, world.") + 3) // 4
+    assert "read_file" in tools["detail"]
+    assert preview["total_estimated_tokens"] == sum(
+        segment["estimated_tokens"] for segment in preview["segments"]
+    )
+    # Measured by the (fake) model server on the last reply, never estimated.
+    assert preview["last_measured_prompt_tokens"] == 12
+    assert preview["last_measured_multi_step"] is False
+    assert preview["not_included"] == ["Earlier thinking is not sent back to the model."]
+
+
+def test_context_preview_reports_an_ollama_window(env: DaemonEnv) -> None:
+    env.llm.raw_post_routes["/api/show"] = (
+        200,
+        {
+            "model_info": {"llama.context_length": 131072},
+            "parameters": "temperature 0.7\nnum_ctx 8192",
+        },
+    )
+    thread = env.create_thread("Window")
+    status, preview = env.authed("GET", f"/threads/{thread['id']}/context")
+    assert status == 200
+    assert preview["window"] == {
+        "model_max_tokens": 131072,
+        "runtime_tokens": 8192,
+        "source": "ollama_show",
+        "note": "",
+    }
+    show = [request for request in env.llm.requests if request.path == "/api/show"]
+    assert show and show[-1].body == {"model": "fake-model"}
+
+
+def test_context_preview_for_a_missing_thread_is_404(env: DaemonEnv) -> None:
+    status, payload = env.authed("GET", "/threads/missing/context")
+    assert status == 404
+    assert payload["error"]["code"] == "store_error"

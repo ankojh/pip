@@ -99,14 +99,14 @@ struct PopoutPaneRootView: View {
     @ViewBuilder
     private var paneBody: some View {
         switch tab {
+        case .context:
+            ContextInspectorPaneView(store: store)
         case .reasoning:
             ReasoningInspectorPaneView(store: store)
         case .tools:
             ToolsInspectorPaneView(store: store)
         case .settings:
             SettingsInspectorPaneView(store: store)
-        case .labs:
-            WorkbenchBridgePaneView(openWorkbench: openWorkbench)
         }
     }
 }

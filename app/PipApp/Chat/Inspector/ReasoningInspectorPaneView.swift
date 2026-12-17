@@ -1,9 +1,9 @@
-// Pip v2 · Chat·4 Reasoning & Trace pane.
+// Pip · Details → Thinking: how one reply came about.
 //
-// Turn selector, per-thread RAG context controls, honest provenance badge,
-// metrics strip (every absent value renders "—", never a fabricated number),
-// searchable full reasoning trace, and collapsible system-context / raw-JSON
-// sections.
+// Reply picker, a plain-language note on where the thinking came from (honest
+// provenance), timing and size facts (every absent value renders "—", never a
+// fabricated number), the full searchable thinking text, and a "Technical
+// details" fold with the instructions, settings snapshot and raw turn JSON.
 
 import AppKit
 import SwiftUI
@@ -40,8 +40,6 @@ struct ReasoningInspectorPaneView: View {
     @Environment(\.pipTheme) private var theme
     @ObservedObject private var store: PipChatStore
     @State private var searchText = ""
-    @State private var showsSystemContext = false
-    @State private var showsRawJSON = false
 
     init(store: PipChatStore) {
         self.store = store
@@ -51,6 +49,10 @@ struct ReasoningInspectorPaneView: View {
         store.selectedThread?.turns ?? []
     }
 
+    private var replies: [ChatTurn] {
+        turns.filter { !$0.isUser }
+    }
+
     private var selectedTurn: ChatTurn? {
         ChatReasoningSelection.resolvedTurn(turns: turns, inspectedId: store.inspectedTurnId)
     }
@@ -58,20 +60,22 @@ struct ReasoningInspectorPaneView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PipSpacing.betweenControls) {
-                ThreadRagContextSection(store: store)
-
-                if turns.isEmpty {
+                if replies.isEmpty {
                     emptyNotice
                 } else if let turn = selectedTurn {
-                    turnSelector(selected: turn)
-                    provenanceBadge(turn)
-                    metricsStrip(turn)
-                    if !turn.ragCitations.isEmpty {
-                        ragTurnSummarySection(turn)
+                    replyPicker(selected: turn)
+                    if turn.isUser {
+                        Text("That's your message. Pick one of Pip's replies above to see how it answered.")
+                            .font(PipTypeRole.caption.font(in: theme))
+                            .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    } else {
+                        factsCard(turn)
+                        traceSection(turn)
+                        if !turn.ragCitations.isEmpty {
+                            documentsCard(turn)
+                        }
+                        technicalDetails(turn)
                     }
-                    traceSection(turn)
-                    systemContextSection
-                    rawJSONSection(turn)
                 }
             }
             .padding(PipSpacing.betweenControls)
@@ -79,42 +83,16 @@ struct ReasoningInspectorPaneView: View {
         .background(theme.palette.panel.swiftUIColor)
     }
 
-    private func ragTurnSummarySection(_ turn: ChatTurn) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Retrieved Context")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-            HStack(spacing: 8) {
-                Text("\(turn.ragCitations.count) chunks")
-                    .font(PipTypeRole.monospaced.font(in: theme, weight: .medium))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-                if let meta = turn.ragMeta {
-                    Text(meta.budgetSummary)
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    if let ms = meta.totalTimingMs {
-                        Text(ChatTimeFormat.duration(ms: ms))
-                            .font(PipTypeRole.caption.font(in: theme))
-                            .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    }
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(PipSpacing.withinGroup)
-        .background(theme.palette.canvas.swiftUIColor)
-        .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
-    }
-
     private var emptyNotice: some View {
         VStack(spacing: PipSpacing.withinGroup) {
-            Image(systemName: "brain.head.profile")
+            Image(systemName: "lightbulb")
+                .font(.system(size: 22))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityHidden(true)
-            Text("No turns yet")
-                .font(PipTypeRole.metadata.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-            Text("Send a message and its reasoning trace will appear here.")
+            Text("No replies yet")
+                .font(PipTypeRole.metadata.font(in: theme, weight: .medium))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+            Text("Send a message and you'll see how Pip worked out its answer.")
                 .font(PipTypeRole.caption.font(in: theme))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .multilineTextAlignment(.center)
@@ -123,13 +101,13 @@ struct ReasoningInspectorPaneView: View {
         .padding(.top, PipSpacing.betweenSections)
     }
 
-    private func turnSelector(selected: ChatTurn) -> some View {
-        VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            Text("Turn Trace")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
+    private func replyPicker(selected: ChatTurn) -> some View {
+        HStack(spacing: 8) {
+            Text("Reply")
+                .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
             Picker(
-                "Turn",
+                "Reply",
                 selection: Binding(
                     get: { selected.id },
                     set: { newValue in
@@ -140,128 +118,146 @@ struct ReasoningInspectorPaneView: View {
                     }
                 )
             ) {
-                ForEach(turns) { turn in
-                    Text("\(turn.sequence + 1) · \(turn.isUser ? "You" : "Pip")")
-                        .tag(turn.id)
+                if selected.isUser {
+                    Text("Your message").tag(selected.id)
+                }
+                ForEach(Array(replies.enumerated()), id: \.element.id) { index, turn in
+                    Text(Self.replyLabel(index: index, turn: turn)).tag(turn.id)
                 }
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .accessibilityLabel("Turn selector")
+            .accessibilityLabel("Choose a reply")
             .id(store.selectedThreadId)
         }
     }
 
-    private func provenanceBadge(_ turn: ChatTurn) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: provenanceIcon(turn.provenanceValue))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .accessibilityHidden(true)
-            Text(turn.provenanceValue.title)
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.ink.swiftUIColor)
-            if turn.provenanceValue == .unavailable && !turn.isUser {
-                Text("model did not expose thinking")
-                    .font(PipTypeRole.caption.font(in: theme))
+    static func replyLabel(index: Int, turn: ChatTurn) -> String {
+        let text = turn.content.split(whereSeparator: \.isNewline).first.map(String.init) ?? ""
+        let snippet = text.count > 40 ? String(text.prefix(39)) + "…" : text
+        return snippet.isEmpty ? "#\(index + 1)" : "#\(index + 1) · \(snippet)"
+    }
+
+    private func factsCard(_ turn: ChatTurn) -> some View {
+        ChatCard {
+            HStack(spacing: 6) {
+                Image(systemName: provenanceIcon(turn.provenanceValue))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .accessibilityHidden(true)
+                Text(ChatPlainLanguage.provenanceExplanation(turn.provenanceValue))
+                    .font(PipTypeRole.metadata.font(in: theme))
+                    .foregroundStyle(theme.palette.ink.swiftUIColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .help(turn.provenanceValue.title)
+            .accessibilityElement(children: .combine)
+
+            let columns = [
+                GridItem(.flexible(), spacing: PipSpacing.withinGroup),
+                GridItem(.flexible(), spacing: PipSpacing.withinGroup),
+            ]
+            LazyVGrid(columns: columns, alignment: .leading, spacing: 10) {
+                fact("Started answering after", ChatTimeFormat.duration(ms: turn.ttftMs))
+                fact("Finished in", ChatTimeFormat.duration(ms: turn.totalMs))
+                fact("What it read", ChatMetricsFormatting.tokenCount(turn.promptTokens), unit: "tokens")
+                fact("Thinking", ChatMetricsFormatting.tokenCount(turn.thinkingTokens), unit: "tokens")
+                fact("Answer", ChatMetricsFormatting.tokenCount(turn.completionTokens), unit: "tokens")
+                fact(
+                    "Speed",
+                    ChatMetricsFormatting.tokensPerSecond(
+                        completionTokens: turn.completionTokens,
+                        totalMs: turn.totalMs
+                    ),
+                    unit: "tokens/s"
+                )
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Reply facts")
+
+            if !turn.toolCalls.isEmpty {
+                Button {
+                    if let first = turn.toolCalls.first {
+                        store.inspectToolCall(first.callId)
+                    }
+                } label: {
+                    Text("Took \(turn.toolCalls.count) action\(turn.toolCalls.count == 1 ? "" : "s") — see Actions")
+                        .font(PipTypeRole.caption.font(in: theme))
+                        .foregroundStyle(theme.palette.accent.swiftUIColor)
+                }
+                .buttonStyle(.plain)
             }
         }
+    }
+
+    private func fact(_ label: String, _ value: String, unit: String? = nil) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value)
+                    .font(PipTypeRole.monospaced.font(in: theme, weight: .semibold))
+                    .foregroundStyle(theme.palette.ink.swiftUIColor)
+                if let unit, value != "—" {
+                    Text(unit)
+                        .font(PipTypeRole.caption.font(in: theme))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Reasoning provenance: \(turn.provenanceValue.title)")
     }
 
     private func provenanceIcon(_ provenance: ChatReasoningProvenance) -> String {
         switch provenance {
-        case .native: return "checkmark.seal.fill"
-        case .tagParsed: return "chevron.left.forwardslash.chevron.right"
-        case .unavailable: return "minus.circle"
+        case .native: return "checkmark.seal"
+        case .tagParsed: return "text.magnifyingglass"
+        case .unavailable: return "eye.slash"
         }
-    }
-
-    private func metricsStrip(_ turn: ChatTurn) -> some View {
-        let columns = [
-            GridItem(.flexible(), spacing: PipSpacing.withinGroup),
-            GridItem(.flexible(), spacing: PipSpacing.withinGroup),
-        ]
-        return LazyVGrid(columns: columns, alignment: .leading, spacing: PipSpacing.withinGroup) {
-            metricCell("TTFT", ChatTimeFormat.duration(ms: turn.ttftMs))
-            metricCell("Total", ChatTimeFormat.duration(ms: turn.totalMs))
-            metricCell("Prompt Tokens", ChatMetricsFormatting.tokenCount(turn.promptTokens))
-            metricCell("Thinking Tokens", ChatMetricsFormatting.tokenCount(turn.thinkingTokens))
-            metricCell("Completion Tokens", ChatMetricsFormatting.tokenCount(turn.completionTokens))
-            metricCell(
-                "Tokens/sec",
-                ChatMetricsFormatting.tokensPerSecond(
-                    completionTokens: turn.completionTokens,
-                    totalMs: turn.totalMs
-                )
-            )
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Turn metrics")
-    }
-
-    private func metricCell(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-            Text(value)
-                .font(PipTypeRole.monospaced.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.ink.swiftUIColor)
-        }
-        .padding(PipSpacing.withinGroup)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(theme.palette.canvas.swiftUIColor)
-        .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
     }
 
     private func traceSection(_ turn: ChatTurn) -> some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            HStack {
-                Text("Reasoning Trace")
-                    .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                Spacer()
-                if !turn.reasoningText.isEmpty {
+            ChatSectionHeader(
+                title: "Its thinking",
+                trailing: turn.reasoningText.isEmpty ? nil : AnyView(
                     Button {
                         let pasteboard = NSPasteboard.general
                         pasteboard.clearContents()
                         pasteboard.setString(turn.reasoningText, forType: .string)
                     } label: {
-                        Label("Copy", systemImage: "doc.on.doc")
-                            .labelStyle(.iconOnly)
+                        Image(systemName: "doc.on.doc")
                     }
                     .buttonStyle(.borderless)
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    .accessibilityLabel("Copy reasoning trace")
-                }
-            }
-            if !searchText.isEmpty {
+                    .help("Copy")
+                    .accessibilityLabel("Copy thinking")
+                )
+            )
+            if turn.reasoningText.isEmpty {
+                Text("Nothing to show for this reply.")
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+            } else {
                 HStack(spacing: PipSpacing.withinGroup) {
                     Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11))
                         .foregroundStyle(theme.palette.muted.swiftUIColor)
                         .accessibilityHidden(true)
-                    TextField("Search trace", text: $searchText)
+                    TextField("Find in thinking", text: $searchText)
                         .textFieldStyle(.plain)
                         .font(PipTypeRole.metadata.font(in: theme))
                 }
-                .padding(PipSpacing.withinGroup)
+                .padding(.horizontal, 9)
+                .padding(.vertical, 6)
                 .background(theme.palette.canvas.swiftUIColor)
                 .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
-            }
-            if turn.isUser {
-                Text("User turns carry no reasoning trace.")
-                    .font(PipTypeRole.metadata.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-            } else if turn.reasoningText.isEmpty {
-                Text("No thinking text was exposed for this turn.")
-                    .font(PipTypeRole.metadata.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-            } else {
+
                 Text(filteredTrace(turn.reasoningText))
                     .font(PipTypeRole.metadata.font(in: theme))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
+                    .lineSpacing(3)
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -277,56 +273,58 @@ struct ReasoningInspectorPaneView: View {
         return matching.isEmpty ? "(no lines match “\(query)”)" : matching.joined(separator: "\n")
     }
 
-    private var systemContextSection: some View {
-        DisclosureGroup(isExpanded: $showsSystemContext) {
-            VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-                Text("System Prompt")
-                    .font(PipTypeRole.caption.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                Text(systemPromptText)
-                    .font(PipTypeRole.metadata.font(in: theme))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
+    private func documentsCard(_ turn: ChatTurn) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ChatSectionHeader(
+                title: "Looked up in your documents",
+                subtitle: "\(turn.ragCitations.count) passage\(turn.ragCitations.count == 1 ? "" : "s") added before answering"
+                    + (turn.ragMeta.map { " · \($0.budgetSummary)" } ?? "")
+            )
+        }
+    }
+
+    private func technicalDetails(_ turn: ChatTurn) -> some View {
+        ChatTechnicalFold(title: "Technical details") {
+            labeled("Instructions used", systemPromptText)
+            if !turn.configSnapshot.isEmpty {
+                labeled("Settings for this reply", Self.prettyJSON(turn.configSnapshot), mono: true)
             }
-            .padding(.top, PipSpacing.withinGroup)
-        } label: {
-            Text("Prompt / System Context & Config Snapshot")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
+            labeled("Raw reply record", Self.prettyJSON(turn), mono: true)
+        }
+    }
+
+    private func labeled(_ label: String, _ text: String, mono: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label)
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
+            Text(text)
+                .font((mono ? PipTypeRole.monospaced : PipTypeRole.caption).font(in: theme))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
     private var systemPromptText: String {
-        let prompt = store.runtimeConfig?.systemPrompt
-            ?? store.selectedThread?.thread.systemPrompt
+        let prompt = store.selectedThread?.thread.systemPrompt.nonEmpty
+            ?? store.runtimeConfig?.systemPrompt
             ?? ""
-        if prompt.isEmpty { return "(no system prompt configured)" }
+        if prompt.isEmpty { return "(none)" }
         return prompt
     }
 
-    private func rawJSONSection(_ turn: ChatTurn) -> some View {
-        DisclosureGroup(isExpanded: $showsRawJSON) {
-            Text(Self.prettyJSON(turn))
-                .font(PipTypeRole.monospaced.font(in: theme))
-                .foregroundStyle(theme.palette.ink.swiftUIColor)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, PipSpacing.withinGroup)
-        } label: {
-            Text("Raw Turn JSON")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-        }
-    }
-
-    private static func prettyJSON(_ turn: ChatTurn) -> String {
+    private static func prettyJSON<T: Encodable>(_ value: T) -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(turn),
+        guard let data = try? encoder.encode(value),
               let text = String(data: data, encoding: .utf8) else {
-            return "(could not serialize turn)"
+            return "(could not serialize)"
         }
         return text
     }
+}
+
+private extension String {
+    var nonEmpty: String? { isEmpty ? nil : self }
 }

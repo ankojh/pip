@@ -112,6 +112,8 @@ public protocol PipChatTransport: AnyObject {
     func updateThreadRag(id: String, config: ThreadRagConfig) async throws -> ChatThread
     func deleteThread(id: String) async throws
     func forkThread(id: String, fromTurnId: String) async throws -> ChatThread
+    /// What the next message in this thread would send to the model.
+    func threadContext(id: String) async throws -> ChatContextPreview
     func streamMessage(
         threadId: String,
         request: ChatSendMessageRequest
@@ -121,6 +123,10 @@ public protocol PipChatTransport: AnyObject {
 }
 
 public extension PipChatTransport {
+    func threadContext(id: String) async throws -> ChatContextPreview {
+        throw PipChatAPIError.notConnected
+    }
+
     func listModels(
         preset: ChatProviderPreset?,
         baseURL: String? = nil
@@ -266,6 +272,10 @@ public final class PipChatHTTPClient: PipChatTransport {
 
     public func forkThread(id: String, fromTurnId: String) async throws -> ChatThread {
         try await post("/threads/\(percentEncoded(id))/fork", body: ChatForkRequest(fromTurnId: fromTurnId))
+    }
+
+    public func threadContext(id: String) async throws -> ChatContextPreview {
+        try await get("/threads/\(percentEncoded(id))/context")
     }
 
     public func streamMessage(

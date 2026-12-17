@@ -118,6 +118,7 @@ class FakeLLMServer:
         self.ollama_tags: Any = None
         self.openai_models: Any = None
         self.raw_get_routes: dict[str, tuple[int, Any]] = {}
+        self.raw_post_routes: dict[str, tuple[int, Any]] = {}
         self._sse_queue: list[_ScriptedResponse] = []
         self._json_queue: list[_ScriptedResponse] = []
         self._lock = threading.Lock()
@@ -222,6 +223,10 @@ class FakeLLMServer:
                         body=body if isinstance(body, dict) else {},
                     )
                 )
+                if self.path in server.raw_post_routes:
+                    status, payload = server.raw_post_routes[self.path]
+                    self._write_json(status, payload)
+                    return
                 response = server._next(server._sse_queue)
                 self._write(response)
 

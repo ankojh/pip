@@ -59,8 +59,9 @@ public struct PipChatWorkspaceView: View {
 
         if store.isInspectorVisible {
             PipHairline(.vertical)
+            // The pane sizes itself (340–560 pt via its own drag handle).
             ChatInspectorPaneView(store: store, openWorkbench: openWorkbench)
-                .frame(minWidth: 340, maxWidth: 560)
+                .fixedSize(horizontal: true, vertical: false)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
         }
     }

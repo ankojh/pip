@@ -692,3 +692,75 @@ class ToolPolicyUpdateRequest(ChatModel):
         if single == bulk:
             raise ValueError("send either {tool_name, policy} or {policies}")
         return self
+
+
+# MARK: - Thread context preview ("what the model sees next")
+
+
+CONTEXT_ESTIMATE_METHOD = "chars_div_4"
+
+
+def estimate_tokens(chars: int) -> int:
+    """Rough token estimate (≈4 characters per token), always labeled as such."""
+
+    if chars <= 0:
+        return 0
+    return (chars + 3) // 4
+
+
+class ContextSegmentKind(StrEnum):
+    INSTRUCTIONS = "instructions"
+    MESSAGE = "message"
+    TOOLS = "tools"
+    DOCUMENTS = "documents"
+
+
+class ContextSegment(ChatModel):
+    """One piece of the request the next message would send to the model.
+
+    ``estimated_tokens`` is a character-count estimate, never a tokenizer count;
+    for ``documents`` it is the configured per-message cap (an upper bound).
+    """
+
+    kind: ContextSegmentKind
+    label: str = Field(max_length=200)
+    role: str = ""
+    turn_id: str | None = None
+    chars: int = Field(ge=0)
+    estimated_tokens: int = Field(ge=0)
+    preview: str = Field(default="", max_length=400)
+    detail: str = Field(default="", max_length=2_000)
+
+
+class ContextWindowInfo(ChatModel):
+    """The model's context window as reported by the local server, or unknown.
+
+    ``model_max_tokens`` is what the model supports; ``runtime_tokens`` is what
+    the server is actually configured to use (Ollama ``num_ctx`` / LM Studio
+    ``loaded_context_length``). Either may be ``None`` — never guessed.
+    """
+
+    model_max_tokens: int | None = Field(default=None, ge=0)
+    runtime_tokens: int | None = Field(default=None, ge=0)
+    source: Literal["ollama_show", "lmstudio_models", "unknown"] = "unknown"
+    note: str = Field(default="", max_length=400)
+
+    @property
+    def effective_tokens(self) -> int | None:
+        return self.runtime_tokens or self.model_max_tokens
+
+
+class ThreadContextPreview(ChatModel):
+    """Everything the next message in a thread would send, broken down by piece."""
+
+    thread_id: str
+    model_id: str = ""
+    instructions_source: Literal["chat", "app_default", "none"] = "none"
+    estimate_method: Literal["chars_div_4"] = "chars_div_4"
+    segments: list[ContextSegment] = Field(default_factory=list)
+    total_estimated_tokens: int = Field(ge=0)
+    last_measured_prompt_tokens: int | None = Field(default=None, ge=0)
+    last_measured_turn_id: str | None = None
+    last_measured_multi_step: bool = False
+    window: ContextWindowInfo = Field(default_factory=ContextWindowInfo)
+    not_included: list[str] = Field(default_factory=list)

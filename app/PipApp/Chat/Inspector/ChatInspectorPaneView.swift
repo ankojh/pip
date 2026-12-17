@@ -1,9 +1,10 @@
-// Pip v2 · Chat·4 inspector pane container.
+// Pip · the Details panel (inspector container).
 //
-// The right-hand detail pane: resizable (340–560 pt via the leading divider),
-// segmented tab bar with ⌘1–⌘4 shortcuts, Pop Out support and a Close button.
-// The four tabs live in their own files and only this container (plus the
-// pop-out window) composes them.
+// The right-hand panel about the selected chat: resizable (340–560 pt via the
+// leading divider), four plain tabs — Context, Thinking, Actions, Settings —
+// with ⌘1–⌘4 shortcuts, Pop Out and Close, and a footer that opens Labs on
+// this chat. The tabs live in their own files and only this container (plus
+// the pop-out window) composes them.
 
 import SwiftUI
 
@@ -36,7 +37,7 @@ public struct ChatInspectorPaneView: View {
         .frame(width: width)
         .background(theme.palette.panel.swiftUIColor)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Inspector pane")
+        .accessibilityLabel("Details")
     }
 
     private var divider: some View {
@@ -62,19 +63,50 @@ public struct ChatInspectorPaneView: View {
                 .frame(height: 1)
             paneBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+            PipHairline(.horizontal)
+            labsFooter
         }
+    }
+
+    private var labsFooter: some View {
+        Button {
+            if let openWorkbench {
+                openWorkbench(.llm)
+            } else {
+                store.openLabs(.llm)
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "flask")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text("Explore this chat in Labs")
+                    .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .padding(.horizontal, PipSpacing.drawerHorizontal)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Look inside the model, compare answers and train — all tied to this chat (⌘⇧L)")
+        .accessibilityLabel("Explore this chat in Labs")
     }
 
     private var header: some View {
         HStack(spacing: PipSpacing.withinGroup) {
-            Picker("Inspector tab", selection: $store.inspectorTab) {
+            Picker("Details tab", selection: $store.inspectorTab) {
                 ForEach(ChatInspectorTab.allCases) { tab in
                     Text(tab.title).tag(tab)
                 }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .accessibilityLabel("Inspector pane tab")
+            .accessibilityLabel("Details tab")
             .accessibilityHint("⌘1–⌘4 switch tabs")
 
             Spacer(minLength: 0)
@@ -86,8 +118,8 @@ public struct ChatInspectorPaneView: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .help("Open this pane in its own window")
-            .accessibilityLabel("Pop Out Inspector")
+            .help("Open in its own window")
+            .accessibilityLabel("Pop Out Details")
 
             Button {
                 store.closeInspector()
@@ -96,7 +128,8 @@ public struct ChatInspectorPaneView: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .accessibilityLabel("Close Inspector")
+            .help("Hide details")
+            .accessibilityLabel("Close Details")
         }
         .padding(.horizontal, PipSpacing.drawerHorizontal)
         .padding(.vertical, PipSpacing.barVertical)
@@ -105,14 +138,14 @@ public struct ChatInspectorPaneView: View {
     @ViewBuilder
     private var paneBody: some View {
         switch store.inspectorTab {
+        case .context:
+            ContextInspectorPaneView(store: store)
         case .reasoning:
             ReasoningInspectorPaneView(store: store)
         case .tools:
             ToolsInspectorPaneView(store: store)
         case .settings:
             SettingsInspectorPaneView(store: store)
-        case .labs:
-            WorkbenchBridgePaneView(openWorkbench: openWorkbench)
         }
     }
 

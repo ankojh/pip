@@ -1,8 +1,10 @@
-// Pip v2 · P1·2 Per-thread RAG context controls inside the Chat Inspector.
+// Pip v2 · P1·2 "Your documents" — per-chat retrieval (RAG) controls shown in
+// Details → Context.
 //
-// Lets the user attach a local RAG collection to the active thread, toggle
-// injection on/off, tune Top-K, Lexical↔Semantic RRF balance (α), min score,
-// and prompt token budget, and jump directly to the live Retrieval Inspector.
+// Lets the user attach an indexed document collection to the selected chat and
+// switch look-ups on/off. Tuning (passages per message, size cap, keyword ↔
+// meaning balance α, minimum score) sits in a "Fine-tune" fold, and the live
+// Retrieval Inspector is one click away in Labs.
 
 import SwiftUI
 
@@ -31,7 +33,7 @@ struct ThreadRagContextSection: View {
             headerRow
 
             if store.selectedThread == nil {
-                Text("Select or create a thread to configure local RAG context.")
+                Text("Start a chat to attach documents to it.")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
             } else {
@@ -55,7 +57,7 @@ struct ThreadRagContextSection: View {
             syncDrafts()
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Thread RAG context settings")
+        .accessibilityLabel("Documents for this chat")
     }
 
     private var headerRow: some View {
@@ -68,10 +70,10 @@ struct ThreadRagContextSection: View {
                         : theme.palette.muted.swiftUIColor
                 )
                 .accessibilityHidden(true)
-            Text("RAG Context")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
+            Text("Your documents")
+                .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
                 .foregroundStyle(theme.palette.ink.swiftUIColor)
-            Text(currentConfig.isActive ? "Active" : "Off")
+            Text(currentConfig.isActive ? "On" : "Off")
                 .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                 .foregroundStyle(
                     currentConfig.isActive
@@ -87,18 +89,18 @@ struct ThreadRagContextSection: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .help("Refresh local RAG collections")
-            .accessibilityLabel("Refresh RAG collections")
+            .help("Refresh document collections")
+            .accessibilityLabel("Refresh document collections")
 
             Button {
                 store.openLabs(.agent)
             } label: {
-                Text("Inspector →")
-                    .font(PipTypeRole.caption.font(in: theme))
-                    .foregroundStyle(theme.palette.accent.swiftUIColor)
+                Image(systemName: "arrow.up.right.square")
+                    .font(.system(size: 11))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
             }
             .buttonStyle(.borderless)
-            .help("Open Live Retrieval Inspector in Deep Labs")
+            .help("Manage documents and test look-ups in Labs")
             .accessibilityLabel("Open Live Retrieval Inspector")
         }
     }
@@ -118,7 +120,7 @@ struct ThreadRagContextSection: View {
                     }
                 )
             ) {
-                Text("Retrieve local context before answering")
+                Text("Look things up in my documents before answering")
                     .font(PipTypeRole.metadata.font(in: theme))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
             }
@@ -126,7 +128,7 @@ struct ThreadRagContextSection: View {
             .controlSize(.small)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text("Collection")
+                Text("Documents")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
 
@@ -144,14 +146,14 @@ struct ThreadRagContextSection: View {
                         }
                     )
                 ) {
-                    Text("None (disabled)").tag("")
+                    Text("None").tag("")
                     if let currentId = currentConfig.collectionId,
                        !currentId.isEmpty,
                        !store.ragCollections.contains(where: { $0.id == currentId }) {
                         Text("Collection \(currentId.prefix(8))…").tag(currentId)
                     }
                     ForEach(store.ragCollections) { collection in
-                        Text("\(collection.name) (\(collection.chunkCount) chunks)")
+                        Text("\(collection.name) · \(collection.chunkCount) passages")
                             .tag(collection.id)
                     }
                 }
@@ -162,10 +164,10 @@ struct ThreadRagContextSection: View {
 
             if store.ragCollections.isEmpty {
                 HStack(spacing: 6) {
-                    Text("No indexed collections yet.")
+                    Text("No documents added yet.")
                         .font(PipTypeRole.caption.font(in: theme))
                         .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    Button("Manage in Retrieval Inspector") {
+                    Button("Add documents in Labs") {
                         store.openLabs(.agent)
                     }
                     .buttonStyle(.borderless)
@@ -175,11 +177,17 @@ struct ThreadRagContextSection: View {
             }
 
             if currentConfig.enabled || !(currentConfig.collectionId ?? "").isEmpty {
-                Divider()
-                    .overlay(theme.palette.hairline.swiftUIColor)
+                ChatTechnicalFold(title: "Fine-tune look-ups") {
+                    fineTuneControls
+                }
+            }
+        }
+    }
 
+    @ViewBuilder
+    private var fineTuneControls: some View {
                 HStack {
-                    Text("Top-K chunks")
+                    Text("Passages per message")
                         .font(PipTypeRole.caption.font(in: theme))
                         .foregroundStyle(theme.palette.muted.swiftUIColor)
                     Spacer()
@@ -203,7 +211,7 @@ struct ThreadRagContextSection: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text("Lexical ↔ Semantic (α)")
+                        Text("Match words ↔ match meaning (α)")
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(theme.palette.muted.swiftUIColor)
                         Spacer()
@@ -226,7 +234,7 @@ struct ThreadRagContextSection: View {
                 }
 
                 HStack {
-                    Text("Token Budget")
+                    Text("Size cap per message")
                         .font(PipTypeRole.caption.font(in: theme))
                         .foregroundStyle(theme.palette.muted.swiftUIColor)
                     Spacer()
@@ -251,7 +259,7 @@ struct ThreadRagContextSection: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text("Min Fused Score")
+                        Text("Minimum match score")
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(theme.palette.muted.swiftUIColor)
                         Spacer()
@@ -272,8 +280,6 @@ struct ThreadRagContextSection: View {
                     }
                     .controlSize(.small)
                 }
-            }
-        }
     }
 
     private var alphaPreviewLabel: String {

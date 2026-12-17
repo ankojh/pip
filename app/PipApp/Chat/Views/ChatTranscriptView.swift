@@ -92,16 +92,6 @@ struct ChatTranscriptView: View {
 
     private var fullHeader: some View {
         HStack(spacing: PipSpacing.withinGroup) {
-            if !store.isSidebarVisible {
-                Button {
-                    store.toggleSidebar()
-                } label: {
-                    Image(systemName: "sidebar.left")
-                }
-                .buttonStyle(.borderless)
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .accessibilityLabel("Show Sidebar")
-            }
             Text(store.selectedThread?.thread.title ?? "New chat")
                 .font(PipTypeRole.body.font(in: theme, weight: .semibold))
                 .foregroundStyle(theme.palette.ink.swiftUIColor)
@@ -110,7 +100,7 @@ struct ChatTranscriptView: View {
             if let ragConfig = store.selectedThread?.thread.ragConfig, ragConfig.isActive {
                 let colName = store.ragCollections.first(where: { $0.id == ragConfig.collectionId })?.name ?? "RAG"
                 Button {
-                    store.toggleInspector(tab: .reasoning)
+                    store.toggleInspector(tab: .context)
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "books.vertical")
@@ -126,8 +116,8 @@ struct ChatTranscriptView: View {
                     .background(Capsule().fill(theme.palette.accent.swiftUIColor.opacity(0.12)))
                 }
                 .buttonStyle(.plain)
-                .help("RAG collection active for this thread · click to configure")
-                .accessibilityLabel("Active RAG collection: \(colName)")
+                .help("Pip looks things up in “\(colName)” before answering · click for details")
+                .accessibilityLabel("Using documents: \(colName)")
             }
 
             if store.isLocalMLXActive && store.hasActiveAdapter {
@@ -197,19 +187,39 @@ struct ChatTranscriptView: View {
             Spacer()
 
             if !modelOptions.isEmpty {
-                Picker("Model", selection: modelSelectionBinding) {
-                    if store.selectedModel.isEmpty {
-                        Text("Select model…").tag("")
+                Menu {
+                    Picker("Model", selection: modelSelectionBinding) {
+                        ForEach(modelOptions, id: \.self) { model in
+                            Text(model).tag(model)
+                        }
                     }
-                    ForEach(modelOptions, id: \.self) { model in
-                        Text(model).tag(model)
+                    .pickerStyle(.inline)
+                    .labelsHidden()
+                    Divider()
+                    Button("Refresh models") {
+                        Task { await store.refreshModels() }
+                    }
+                    Button("Model settings…") {
+                        store.selectInspectorTab(.settings)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "cpu")
+                            .font(.system(size: 10))
+                            .accessibilityHidden(true)
+                        Text(store.selectedModel.isEmpty ? "Choose a model" : store.selectedModel)
+                            .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                            .lineLimit(1)
                     }
                 }
-                .pickerStyle(.menu)
-                .frame(maxWidth: 220)
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.visible)
+                .fixedSize()
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .help("Which AI model answers")
                 .accessibilityLabel("Model")
             } else {
-                Button("Select Model…") {
+                Button("Choose a model") {
                     Task {
                         await store.refreshModels()
                         if store.availableModels.isEmpty {
@@ -219,23 +229,12 @@ struct ChatTranscriptView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .help("Discover local models or open Model & Settings (⌘3)")
+                .help("Look for models on this Mac, or open Settings (⌘4)")
                 .accessibilityLabel("Select Model")
             }
-
-            Picker("Reasoning effort", selection: $store.reasoningEffort) {
-                ForEach(ChatReasoningEffort.allCases) { effort in
-                    Text(effort.title).tag(effort)
-                }
-            }
-            .pickerStyle(.menu)
-            .frame(maxWidth: 120)
-            .accessibilityLabel("Reasoning effort")
-
-            paneButtons
         }
-        .padding(.horizontal, PipSpacing.betweenControls)
-        .padding(.vertical, 8)
+        .padding(.horizontal, PipSpacing.betweenControls + 4)
+        .padding(.vertical, 10)
     }
 
     private var compactHeader: some View {
@@ -271,7 +270,7 @@ struct ChatTranscriptView: View {
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
-                .help("Discover local models or open Model & Settings (⌘3)")
+                .help("Look for models on this Mac, or open Settings (⌘4)")
                 .accessibilityLabel("Select Model")
             }
 
@@ -294,7 +293,7 @@ struct ChatTranscriptView: View {
             }
             .buttonStyle(.borderless)
             .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .help("Expand Chat (leave Labs)")
+            .help("Back to the full chat")
             .accessibilityLabel("Expand Chat")
         }
         .padding(.horizontal, PipSpacing.drawerHorizontal)
@@ -314,40 +313,6 @@ struct ChatTranscriptView: View {
 
     private var modelOptions: [String] {
         ChatModelPickerOptions.options(available: store.availableModels, selected: store.selectedModel)
-    }
-
-    private var paneButtons: some View {
-        HStack(spacing: 10) {
-            paneButton("RAG & Reasoning", icon: "books.vertical") {
-                store.toggleInspector(tab: .reasoning)
-            }
-            .help("Thread RAG Context & Reasoning (⌘1)")
-            paneButton("Tools", icon: "wrench.and.screwdriver") {
-                store.toggleInspector(tab: .tools)
-            }
-            .help("Tools & Policies (⌘2)")
-            paneButton("Settings", icon: "slider.horizontal.3") {
-                store.toggleInspector(tab: .settings)
-            }
-            .help("Model & Settings (⌘3)")
-            paneButton("Labs", icon: "flask") {
-                if let openWorkbench {
-                    openWorkbench(.llm)
-                } else {
-                    store.openLabs(.llm)
-                }
-            }
-            .help("Open Deep Labs (⌘⇧L)")
-        }
-    }
-
-    private func paneButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon)
-        }
-        .buttonStyle(.borderless)
-        .foregroundStyle(theme.palette.muted.swiftUIColor)
-        .accessibilityLabel(title)
     }
 
     // MARK: Transcript
@@ -449,7 +414,7 @@ struct ChatTranscriptView: View {
                     .textSelection(.enabled)
                 Spacer(minLength: 0)
                 if !store.preferenceStatusIsError {
-                    Button("Open DPO Lab") {
+                    Button("Open in Labs") {
                         store.openLabs(.llm)
                     }
                     .buttonStyle(.borderless)
@@ -475,7 +440,7 @@ struct ChatTranscriptView: View {
                 Image(systemName: "a.square.fill")
                     .foregroundStyle(theme.palette.accent.swiftUIColor)
                     .accessibilityHidden(true)
-                Text("Marked as A: \(candidate) — hover another answer and pick Prefer A or Prefer B.")
+                Text("Comparing: “\(candidate)” is answer A. Open ••• on another answer to pick the better one.")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
                     .lineLimit(2)
@@ -555,12 +520,12 @@ struct ChatEmptyStateView: View {
     var body: some View {
         VStack(spacing: isCompact ? PipSpacing.betweenControls : PipSpacing.betweenSections) {
             Spacer(minLength: isCompact ? 16 : 40)
-            Image(systemName: "bubble.left.and.text.bubble.right")
+            Image(systemName: "sparkles")
                 .font(.system(size: isCompact ? 22 : 34))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityHidden(true)
             VStack(spacing: isCompact ? 4 : PipSpacing.withinGroup) {
-                Text(isCompact ? "Chat companion" : "Start a conversation with Pip")
+                Text(isCompact ? "Chat" : "What can I help with?")
                     .font(
                         (isCompact ? PipTypeRole.body : PipTypeRole.title)
                             .font(in: theme, weight: .semibold)
@@ -616,20 +581,20 @@ struct ChatEmptyStateView: View {
     private var summaryLabel: String {
         var parts: [String] = []
         if !workspacePath.isEmpty {
-            parts.append("Workspace: \((workspacePath as NSString).lastPathComponent)")
+            parts.append("Pip can look at files in “\((workspacePath as NSString).lastPathComponent)” when you ask.")
         }
         if !modelLabel.isEmpty {
-            parts.append("Model: \(modelLabel)")
+            parts.append("Answering with \(modelLabel), right here on your Mac.")
         }
-        return parts.isEmpty ? "Ask about anything on this Mac." : parts.joined(separator: " · ")
+        return parts.isEmpty ? "Ask anything. Everything stays on this Mac." : parts.joined(separator: "\n")
     }
 
     private var starterPrompts: [String] {
         [
-            "Summarize this workspace",
-            "Find the source of the last error and propose a fix",
-            "Write tests for the recent changes",
-            "Explain a file or folder in this workspace",
+            "What's in this folder?",
+            "Explain how this project fits together",
+            "Find the cause of a bug and suggest a fix",
+            "Help me write something",
         ]
     }
 }

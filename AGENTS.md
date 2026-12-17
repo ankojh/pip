@@ -22,17 +22,17 @@ anything exists.
 | Path | Role |
 | --- | --- |
 | `engine/pip_chat/` | The chat engine: providers, reasoning extraction, tool registry + workspace sandbox, agent loop, SQLite store, loopback HTTP+SSE daemon. |
-| `app/PipApp/Chat/` | The SwiftUI chat app: models, streaming client + SSE parser, engine process manager, store, window/sidebar/transcript/composer views, Inspector panes. |
+| `app/PipApp/Chat/` | The SwiftUI chat app: models, streaming client + SSE parser, engine process manager, store, window/sidebar/transcript/composer views, the Details panel (Context / Thinking / Actions / Settings) and the plain-language vocabulary in `Views/ChatPlainLanguage.swift`. |
 | `app/PipApp/Main/` | The executable entry point: `main.swift` CLI flags, `PipChatAppCoordinator`, `PipAppMenuBuilder`, `PipCompositionRoot`. |
 | `engine/pip_core/`, `app/PipApp/{Capture,Actuator,Safety,Permissions,IPCClient,L0Bar,L1Popover,L2Drawer,L3Inspector}` | The retired computer-use engine and floating shell. Kept compiled and under test; never started from the launch path. |
-| `engine/pip_workbenches/`, `app/PipApp/L4Workbenches/` | Deep research workbenches, reachable from the Inspector's Labs pane. |
+| `engine/pip_workbenches/`, `app/PipApp/L4Workbenches/` | Deep research workbenches ("Labs"), opened from the Details panel footer, the toolbar or ⌘⇧L, and bound to the selected chat (`PipChatStore.bindLabsToSelectedChat`). |
 
 ## Start a change
 
 1. Check the working tree, applicable instructions, and existing tests. Preserve unrelated edits. For planning-only requests, edit documentation only.
 2. Identify the requested capability and the smallest surface that delivers it. Work on the chat app (engine, window, panes) unless the request is explicitly about the dormant computer-use engine or a workbench. Do not scaffold future subsystems early, and do not revive a retired computer-use path into the launch loop without being asked.
-3. State the user outcome (main chat capability vs. secondary workbench), where it sits on the disclosure ladder (`Chat Window → Sidebar → Inspector Panes → L4 Deep Workbenches`), the evidence it produces (stored turn, tool call row, reasoning trace, SSE event), and how success will be tested. Define an independent evaluation condition before tuning.
-4. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence). Chat wire contracts live in `engine/pip_chat/contracts.py` and are mirrored by `app/PipApp/Chat/Models/ChatModels.swift`; change both together.
+3. State the user outcome (main chat capability vs. secondary workbench), where it sits on the disclosure ladder (`Chat Window → Sidebar → Details Panel → L4 Labs`), the evidence it produces (stored turn, tool call row, reasoning trace, SSE event), and how success will be tested. Define an independent evaluation condition before tuning.
+4. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence). Chat wire contracts live in `engine/pip_chat/contracts.py` and are mirrored by `app/PipApp/Chat/Models/ChatModels.swift`; change both together. `GET /threads/{id}/context` (`engine/pip_chat/context.py`) is the single source for what the next message sends; its sizes are a labeled ≈4-chars-per-token estimate, the only measured number is a past reply's `prompt_tokens`, and the context window is reported only when a loopback Ollama / LM Studio server states it — never guessed.
 5. Use the project's actual build and test tools in [Runnable commands](#runnable-commands). Keep those commands accurate when setup, lint, type-check, test, or launch behavior changes, and verify them from a clean checkout.
 
 ## Runnable commands
@@ -67,10 +67,10 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`,
 `make chat-daemon`, `make handshake`, `make check`.
 
-Expected result: `ruff` and `mypy` report no issues (268 source files), and `pytest`
+Expected result: `ruff` and `mypy` report no issues (289 source files), and `pytest`
 passes the full suite with only the real-model weight-dependent paths skipped
-(macOS 27.2 arm64: **2215 passed, 8 skipped, 0 failed** in ~199s). The suite covers the
-chat engine (providers/reasoning/tools/agent loop, store, daemon — 245 tests under
+(macOS 27.2 arm64: **2744 passed, 8 skipped, 0 failed** in ~256s). The suite covers the
+chat engine (providers/reasoning/tools/agent loop, store, daemon, context preview — 315 tests under
 `tests/chat/`), schema goldens/validation/hooks, catalog/perception/models,
 IPC framing/envelope/session/queues/ledger/control-plane/live socket/subprocess
 handshake, operator state machine/context/ledger/policy,
@@ -109,8 +109,8 @@ no host here has.
 Swift: `cd app && swift build && swift test` (also `make swift-test`) requires
 macOS 14+ with a Swift 5.9+ toolchain, so it stays **unverified on linux-x64**,
 where no Swift toolchain exists. It is **verified on macOS 27.2 arm64 with Swift
-6.4.2**: `swift build` is clean and `swift test` passes 357 tests with 0 failures
-across all five bundles (`PipSchemaTests` 13, `PipAppTests` 210,
+6.4.2**: `swift build` is clean and `swift test` passes 581 tests with 0 failures
+across all five bundles (`PipSchemaTests` 13, `PipAppTests` 434,
 `NativeIntegrationTests` 6, `CaptureTests` 49, `ActuatorTests` 79). Those bundles
 are harness/fake-driven: they contain no capture, actuation, AX or permission call,
 no window is opened and no daemon process is spawned, so a green `swift test` is still
@@ -163,7 +163,7 @@ local OpenAI-compatible server (Ollama / LM Studio) that no test starts.
 ## Core engineering principles
 
 - **Agentic chat first.** The main product is a rock-solid local-first chat app—streaming conversation, honest reasoning traces, structured multi-step tool calling with approval gates, durable forkable threads, and instant cancel. Deep research workbenches for LLM, agent, reasoning, and RSI manipulation are secondary surfaces built on the same typed runtime contracts, reachable from the Labs pane; never let them slow down, destabilize, or clutter the chat.
-- **Minimal by default, deep on demand.** The default window is sidebar + transcript + composer, with thinking blocks collapsed and the Inspector hidden. Reveal deeper controls strictly through progressive disclosure (`Chat Window → Sidebar → Inspector Panes (Reasoning / Tools / Settings / Labs) → L4 Deep Workbenches`). Never push advanced knobs, telemetry panels, or workbench chrome onto everyday surfaces.
+- **Minimal by default, deep on demand.** The default window is sidebar + transcript + composer, with thinking blocks collapsed and the Inspector hidden. Reveal deeper controls strictly through progressive disclosure (`Chat Window → Sidebar → Details Panel (Context / Thinking / Actions / Settings) → L4 Labs`). Everyday surfaces use plain language about the conversation; technical names stay one fold deeper (tooltips, "Technical details"). Never push advanced knobs, telemetry panels, or workbench chrome onto everyday surfaces.
 - **Keep Pip general.** Any OpenAI-compatible endpoint and any model the endpoint serves. No privileged provider, hardcoded model list, lookup table of answers, or scripted success path. Tools are general-purpose and workspace-scoped, and the agent loop must cope with models that stream tool calls natively, emit them as fenced blocks, or emit none at all.
 - **Local-first baseline, honest capabilities.** A loopback provider (Ollama / LM Studio) is the universal default; a remote endpoint requires an explicit `allow_remote` opt-in plus a Keychain-stored key, and must be visibly labeled. Never fabricate reasoning traces, token counts, model internals, logprobs, scores, or tool results. Reasoning provenance is reported as `native`, `tag_parsed` or `unavailable`, never inferred.
 - **Real, reversible customization.** Every user-facing knob, hook, or override—model, endpoint, reasoning effort, system prompt, temperature, step budget, per-tool policy, workspace root—must reach real runtime behavior, show up in the stored thread/turn record, persist cleanly, and support reset. Disable unsupported controls with a clear reason instead of silently ignoring them. Support keyboard access and safe previews without requiring source edits.

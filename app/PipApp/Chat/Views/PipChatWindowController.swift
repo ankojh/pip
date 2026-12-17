@@ -179,21 +179,21 @@ public final class PipChatWindowController: NSWindowController, NSToolbarDelegat
             item.action = #selector(newThreadAction)
         case ToolbarIdentifier.labs:
             item.label = "Labs"
-            item.paletteLabel = "Toggle Deep Labs"
-            item.toolTip = "Toggle Deep Labs (⌘⇧L)"
+            item.paletteLabel = "Toggle Labs"
+            item.toolTip = "Explore this chat in Labs (⌘⇧L)"
             item.image = NSImage(
                 systemSymbolName: "flask",
-                accessibilityDescription: "Toggle Deep Labs"
+                accessibilityDescription: "Toggle Labs"
             )
             item.target = self
             item.action = #selector(toggleLabsAction)
         case ToolbarIdentifier.inspector:
-            item.label = "Inspector"
-            item.paletteLabel = "Toggle Inspector"
-            item.toolTip = "Toggle Inspector (⌘I)"
+            item.label = "Details"
+            item.paletteLabel = "Toggle Details"
+            item.toolTip = "Context, thinking, actions and settings for this chat (⌘I)"
             item.image = NSImage(
                 systemSymbolName: "sidebar.right",
-                accessibilityDescription: "Toggle Inspector"
+                accessibilityDescription: "Toggle Details"
             )
             item.target = self
             item.action = #selector(toggleInspectorAction)

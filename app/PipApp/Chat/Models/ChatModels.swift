@@ -1288,3 +1288,207 @@ public enum ChatTimeFormat {
         return formatter.string(from: date)
     }
 }
+
+// MARK: - Thread context preview ("what the model sees next")
+//
+// Mirrors `ContextSegment`, `ContextWindowInfo` and `ThreadContextPreview` in
+// `engine/pip_chat/contracts.py`. Sizes are a ≈4-characters-per-token estimate
+// (`estimate_method == "chars_div_4"`); the only measured number is
+// `last_measured_prompt_tokens`, reported by the model server for a past reply.
+
+public enum ChatContextSegmentKind: String, Codable, CaseIterable, Sendable {
+    case instructions
+    case message
+    case tools
+    case documents
+}
+
+public struct ChatContextSegment: Codable, Equatable, Identifiable, Sendable {
+    public let kind: ChatContextSegmentKind
+    public let label: String
+    public let role: String
+    public let turnId: String?
+    public let chars: Int
+    public let estimatedTokens: Int
+    public let preview: String
+    public let detail: String
+
+    public var id: String { turnId ?? "\(kind.rawValue):\(label)" }
+
+    public init(
+        kind: ChatContextSegmentKind,
+        label: String,
+        role: String = "",
+        turnId: String? = nil,
+        chars: Int = 0,
+        estimatedTokens: Int = 0,
+        preview: String = "",
+        detail: String = ""
+    ) {
+        self.kind = kind
+        self.label = label
+        self.role = role
+        self.turnId = turnId
+        self.chars = chars
+        self.estimatedTokens = estimatedTokens
+        self.preview = preview
+        self.detail = detail
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case kind, label, role, turnId, chars, estimatedTokens, preview, detail
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.kind = try container.decode(ChatContextSegmentKind.self, forKey: .kind)
+        self.label = try container.decodeIfPresent(String.self, forKey: .label) ?? ""
+        self.role = try container.decodeIfPresent(String.self, forKey: .role) ?? ""
+        self.turnId = try container.decodeIfPresent(String.self, forKey: .turnId)
+        self.chars = try container.decodeIfPresent(Int.self, forKey: .chars) ?? 0
+        self.estimatedTokens = try container.decodeIfPresent(Int.self, forKey: .estimatedTokens) ?? 0
+        self.preview = try container.decodeIfPresent(String.self, forKey: .preview) ?? ""
+        self.detail = try container.decodeIfPresent(String.self, forKey: .detail) ?? ""
+    }
+}
+
+public struct ChatContextWindowInfo: Codable, Equatable, Sendable {
+    public let modelMaxTokens: Int?
+    public let runtimeTokens: Int?
+    public let source: String
+    public let note: String
+
+    public init(
+        modelMaxTokens: Int? = nil,
+        runtimeTokens: Int? = nil,
+        source: String = "unknown",
+        note: String = ""
+    ) {
+        self.modelMaxTokens = modelMaxTokens
+        self.runtimeTokens = runtimeTokens
+        self.source = source
+        self.note = note
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case modelMaxTokens, runtimeTokens, source, note
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.modelMaxTokens = try container.decodeIfPresent(Int.self, forKey: .modelMaxTokens)
+        self.runtimeTokens = try container.decodeIfPresent(Int.self, forKey: .runtimeTokens)
+        self.source = try container.decodeIfPresent(String.self, forKey: .source) ?? "unknown"
+        self.note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+    }
+
+    /// The window the server actually uses when it says so, else the model's maximum.
+    public var effectiveTokens: Int? { runtimeTokens ?? modelMaxTokens }
+}
+
+public struct ChatContextPreview: Codable, Equatable, Sendable {
+    public let threadId: String
+    public let modelId: String
+    public let instructionsSource: String
+    public let estimateMethod: String
+    public let segments: [ChatContextSegment]
+    public let totalEstimatedTokens: Int
+    public let lastMeasuredPromptTokens: Int?
+    public let lastMeasuredTurnId: String?
+    public let lastMeasuredMultiStep: Bool
+    public let window: ChatContextWindowInfo
+    public let notIncluded: [String]
+
+    public init(
+        threadId: String,
+        modelId: String = "",
+        instructionsSource: String = "none",
+        estimateMethod: String = "chars_div_4",
+        segments: [ChatContextSegment] = [],
+        totalEstimatedTokens: Int = 0,
+        lastMeasuredPromptTokens: Int? = nil,
+        lastMeasuredTurnId: String? = nil,
+        lastMeasuredMultiStep: Bool = false,
+        window: ChatContextWindowInfo = ChatContextWindowInfo(),
+        notIncluded: [String] = []
+    ) {
+        self.threadId = threadId
+        self.modelId = modelId
+        self.instructionsSource = instructionsSource
+        self.estimateMethod = estimateMethod
+        self.segments = segments
+        self.totalEstimatedTokens = totalEstimatedTokens
+        self.lastMeasuredPromptTokens = lastMeasuredPromptTokens
+        self.lastMeasuredTurnId = lastMeasuredTurnId
+        self.lastMeasuredMultiStep = lastMeasuredMultiStep
+        self.window = window
+        self.notIncluded = notIncluded
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case threadId, modelId, instructionsSource, estimateMethod, segments
+        case totalEstimatedTokens, lastMeasuredPromptTokens, lastMeasuredTurnId
+        case lastMeasuredMultiStep, window, notIncluded
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.threadId = try container.decode(String.self, forKey: .threadId)
+        self.modelId = try container.decodeIfPresent(String.self, forKey: .modelId) ?? ""
+        self.instructionsSource = try container.decodeIfPresent(String.self, forKey: .instructionsSource) ?? "none"
+        self.estimateMethod = try container.decodeIfPresent(String.self, forKey: .estimateMethod) ?? "chars_div_4"
+        self.segments = try container.decodeIfPresent([ChatContextSegment].self, forKey: .segments) ?? []
+        self.totalEstimatedTokens = try container.decodeIfPresent(Int.self, forKey: .totalEstimatedTokens) ?? 0
+        self.lastMeasuredPromptTokens = try container.decodeIfPresent(Int.self, forKey: .lastMeasuredPromptTokens)
+        self.lastMeasuredTurnId = try container.decodeIfPresent(String.self, forKey: .lastMeasuredTurnId)
+        self.lastMeasuredMultiStep = try container.decodeIfPresent(Bool.self, forKey: .lastMeasuredMultiStep) ?? false
+        self.window = try container.decodeIfPresent(ChatContextWindowInfo.self, forKey: .window) ?? ChatContextWindowInfo()
+        self.notIncluded = try container.decodeIfPresent([String].self, forKey: .notIncluded) ?? []
+    }
+}
+
+/// Pure presentation of a context preview plus the unsent composer draft.
+/// Unit-tested in `PipChatContextTests`; never invents a number the engine
+/// did not report.
+public struct ChatContextBudget: Equatable, Sendable {
+    public let estimatedTokens: Int
+    public let draftTokens: Int
+    public let windowTokens: Int?
+
+    public init(preview: ChatContextPreview?, draft: String) {
+        let draftChars = draft.trimmingCharacters(in: .whitespacesAndNewlines).count
+        self.draftTokens = ChatContextBudget.estimate(chars: draftChars)
+        self.estimatedTokens = (preview?.totalEstimatedTokens ?? 0) + draftTokens
+        self.windowTokens = preview?.window.effectiveTokens
+    }
+
+    /// ≈4 characters per token, rounded up — the engine's `estimate_tokens`.
+    public static func estimate(chars: Int) -> Int {
+        chars <= 0 ? 0 : (chars + 3) / 4
+    }
+
+    /// Share of the window in use, 0…1, or nil when the window is unknown.
+    public var fraction: Double? {
+        guard let windowTokens, windowTokens > 0 else { return nil }
+        return min(1, Double(estimatedTokens) / Double(windowTokens))
+    }
+
+    public var isNearlyFull: Bool { (fraction ?? 0) >= 0.8 }
+
+    /// Short label for the composer meter: "12%" or "≈1.2k".
+    public var shortLabel: String {
+        if let fraction {
+            let percent = Int((fraction * 100).rounded())
+            return estimatedTokens > 0 && percent == 0 ? "<1%" : "\(percent)%"
+        }
+        return "≈\(ChatContextBudget.compact(estimatedTokens))"
+    }
+
+    public static func compact(_ tokens: Int) -> String {
+        if tokens >= 10_000 { return "\(tokens / 1_000)k" }
+        if tokens >= 1_000 {
+            return String(format: "%.1fk", Double(tokens) / 1_000)
+        }
+        return "\(tokens)"
+    }
+}

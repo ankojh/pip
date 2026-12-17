@@ -1,8 +1,11 @@
-// Pip v2 · Chat·4 Model & Settings pane.
+// Pip · Details → Settings.
 //
-// Provider preset, base URL with explicit remote opt-in, Keychain-only API key
-// (never shown after saving, never written to SQLite), model picker with
-// refresh, generation & agent controls, and Save / Reset Defaults. The pure
+// "This chat" (live, no Save: model, thinking, per-chat instructions,
+// creativity and limits) comes first. "App setup" below keeps a draft with
+// Save / Reset: appearance, where models run (provider preset, base URL with
+// explicit remote opt-in), Keychain-only API key (never shown after saving,
+// never written to SQLite), default model and default instructions. Saving
+// the draft never reverts live edits (`ChatSettingsDraftMerge`). The pure
 // `ChatSettingsValidation` rules are unit-tested in `PipChatInspectorTests`.
 
 import SwiftUI
@@ -66,6 +69,40 @@ public struct ChatSettingsValidation {
     }
 }
 
+/// Keeps an App-setup draft in step with live edits made elsewhere ("This
+/// chat", Labs chat controls) without discarding unsaved app-setup edits.
+public enum ChatSettingsDraftMerge {
+    /// Copy the fields the live controls own from `live` into `draft`.
+    public static func adoptingLiveFields(
+        _ draft: ChatRuntimeConfig,
+        from live: ChatRuntimeConfig
+    ) -> ChatRuntimeConfig {
+        var merged = draft
+        merged.temperature = live.temperature
+        merged.topP = live.topP
+        merged.maxTokens = live.maxTokens
+        merged.maxSteps = live.maxSteps
+        merged.toolPolicies = live.toolPolicies
+        merged.adapterPath = live.adapterPath
+        merged.adapterScale = live.adapterScale
+        return merged
+    }
+
+    /// The draft to show after the engine config moved from `previous` to
+    /// `incoming`: follow it wholesale when the draft had no pending edits,
+    /// otherwise keep the edits and adopt only the live-owned fields.
+    public static func merge(
+        draft: ChatRuntimeConfig,
+        previous: ChatRuntimeConfig?,
+        incoming: ChatRuntimeConfig
+    ) -> ChatRuntimeConfig {
+        if let previous, draft != previous {
+            return adoptingLiveFields(draft, from: incoming)
+        }
+        return incoming
+    }
+}
+
 /// Builds a Picker option list guaranteed to contain any non-empty current
 /// selection so SwiftUI never logs an invalid untagged Picker selection.
 public enum ChatModelPickerOptions {
@@ -105,14 +142,18 @@ struct SettingsInspectorPaneView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: PipSpacing.betweenControls) {
-                appearanceSection
+                ChatLiveSettingsSection(store: store)
                 PipHairline()
+                ChatSectionHeader(
+                    title: "App setup",
+                    subtitle: "Where models run, how Pip looks, and defaults for new chats. Press Save to apply."
+                )
+                appearanceSection
                 providerSection
                 if !draft.providerPreset.isLocalMLX {
                     apiKeySection
                 }
                 modelSection
-                generationSection
                 systemPromptSection
                 if !problems.isEmpty {
                     problemList
@@ -122,9 +163,9 @@ struct SettingsInspectorPaneView: View {
             .padding(PipSpacing.betweenControls)
         }
         .background(theme.palette.panel.swiftUIColor)
-        .onChange(of: store.runtimeConfig) { newValue in
+        .onChange(of: store.runtimeConfig) { oldValue, newValue in
             if let newValue, !savedFlash {
-                draft = newValue
+                draft = ChatSettingsDraftMerge.merge(draft: draft, previous: oldValue, incoming: newValue)
                 draftModels = store.availableModels
             }
             savedFlash = false
@@ -250,7 +291,7 @@ struct SettingsInspectorPaneView: View {
 
     private var providerSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            sectionTitle("Provider")
+            sectionTitle("Where models run")
             Picker("Provider preset", selection: $draft.providerPreset) {
                 ForEach(ChatProviderPreset.allCases) { preset in
                     Text(preset.title).tag(preset)
@@ -462,7 +503,7 @@ struct SettingsInspectorPaneView: View {
 
     private var modelSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            sectionTitle("Model")
+            sectionTitle("Default model for new chats")
             HStack(spacing: PipSpacing.withinGroup) {
                 Picker("Model", selection: $draft.defaultModel) {
                     Text("Auto (first available)").tag("")
@@ -540,74 +581,11 @@ struct SettingsInspectorPaneView: View {
         }
     }
 
-    // MARK: Generation & agent controls
-
-    private var generationSection: some View {
-        VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            sectionTitle("Generation & Agent Controls")
-
-            Picker("Reasoning Effort", selection: $draft.reasoningEffort) {
-                ForEach(ChatReasoningEffort.allCases) { effort in
-                    Text(effort.title).tag(effort)
-                }
-            }
-            .pickerStyle(.segmented)
-
-            sliderRow("Temperature", value: $draft.temperature, range: 0.0...2.0, step: 0.05)
-            sliderRow("Top-P", value: $draft.topP, range: 0.1...1.0, step: 0.05)
-
-            HStack(spacing: PipSpacing.betweenControls) {
-                stepperField("Max Output Tokens", value: $draft.maxTokens, range: 1...131_072)
-                stepperField("Max Agent Steps", value: $draft.maxSteps, range: 1...30)
-            }
-        }
-    }
-
-    private func sliderRow(
-        _ label: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>,
-        step: Double
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Text(label)
-                    .font(PipTypeRole.caption.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                Spacer()
-                Text(String(format: "%.2f", value.wrappedValue))
-                    .font(PipTypeRole.monospaced.font(in: theme))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-            }
-            Slider(value: value, in: range, step: step)
-                .accessibilityLabel(label)
-        }
-    }
-
-    private func stepperField(
-        _ label: String,
-        value: Binding<Int>,
-        range: ClosedRange<Int>
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(label)
-                .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-            Stepper(value: value, in: range) {
-                Text("\(value.wrappedValue)")
-                    .font(PipTypeRole.monospaced.font(in: theme))
-                    .foregroundStyle(theme.palette.ink.swiftUIColor)
-            }
-            .accessibilityLabel(label)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
     // MARK: System prompt
 
     private var systemPromptSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            sectionTitle("System Prompt")
+            sectionTitle("Default instructions (all chats)")
             TextEditor(text: $draft.systemPrompt)
                 .font(PipTypeRole.metadata.font(in: theme))
                 .scrollContentBackground(.hidden)
@@ -619,7 +597,7 @@ struct SettingsInspectorPaneView: View {
                     RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
                         .stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1)
                 )
-                .accessibilityLabel("System prompt")
+                .accessibilityLabel("Default instructions")
         }
     }
 
@@ -660,6 +638,9 @@ struct SettingsInspectorPaneView: View {
     }
 
     private func save() {
+        if let live = store.runtimeConfig {
+            draft = ChatSettingsDraftMerge.adoptingLiveFields(draft, from: live)
+        }
         let validation = ChatSettingsValidation.validate(draft)
         problems = validation.problems
         guard validation.isValid else { return }

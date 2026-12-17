@@ -161,44 +161,25 @@ final class PipChatInspectorTests: XCTestCase {
         ChatTurn(id: id, threadId: "t1", sequence: sequence, role: role, createdAtMs: 1)
     }
 
-    // MARK: - Workbench catalog & non-mutating open seam
+    // MARK: - Labs: plain names for every lab
 
-    func testWorkbenchCatalogCoversEveryL4TabExactlyOnce() {
-        let tabs = ChatWorkbenchCatalog.cards.map(\.tab)
-        XCTAssertEqual(Set(tabs), Set(L4WorkbenchTab.allCases))
-        XCTAssertEqual(tabs.count, L4WorkbenchTab.allCases.count)
-    }
-
-    func testWorkbenchCardsCarryTitles() {
-        for card in ChatWorkbenchCatalog.cards {
-            XCTAssertFalse(card.title.isEmpty)
-            XCTAssertFalse(card.summary.isEmpty)
+    func testEveryLabHasAPlainNameAndSummary() {
+        let titles = L4WorkbenchTab.allCases.map(\.friendlyTitle)
+        XCTAssertEqual(Set(titles).count, L4WorkbenchTab.allCases.count)
+        for tab in L4WorkbenchTab.allCases {
+            XCTAssertFalse(tab.friendlyTitle.isEmpty)
+            XCTAssertFalse(tab.friendlySummary.isEmpty)
         }
-    }
-
-    func testOpeningAWorkbenchDoesNotMutateChatStoreState() {
-        let fake = FakeChatTransport()
-        let store = PipChatStore(transport: fake, secrets: FakeChatSecrets())
-        let before = PipChatStoreSnapshot(store)
-
-        var opened: [L4WorkbenchTab] = []
-        for card in ChatWorkbenchCatalog.cards {
-            ChatWorkbenchBridge.open(card) { tab in
-                opened.append(tab)
-            }
-        }
-
-        XCTAssertEqual(opened, ChatWorkbenchCatalog.cards.map(\.tab))
-        XCTAssertEqual(PipChatStoreSnapshot(store), before)
     }
 
     // MARK: - Shortcut mapping
 
     func testInspectorTabShortcutNumbers() {
-        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(1), .reasoning)
-        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(2), .tools)
-        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(3), .settings)
-        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(4), .labs)
+        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(1), .context)
+        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(2), .reasoning)
+        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(3), .tools)
+        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(4), .settings)
+        XCTAssertEqual(ChatInspectorTab.allCases.map(\.title), ["Context", "Thinking", "Actions", "Settings"])
         XCTAssertNil(ChatInspectorTab.forShortcutNumber(0))
         XCTAssertNil(ChatInspectorTab.forShortcutNumber(5))
     }
@@ -266,7 +247,7 @@ final class PipChatInspectorTests: XCTestCase {
         XCTAssertNil(store.activeLabsTab)
         XCTAssertTrue(store.isLabsChatRailVisible)
 
-        store.selectInspectorTab(.labs)
+        store.selectInspectorTab(.context)
         XCTAssertTrue(store.isInspectorVisible)
 
         // Opening a lab transitions into inline Labs mode and dismisses the chat inspector.

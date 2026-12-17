@@ -1,8 +1,12 @@
-// Pip v2 · In-window Deep Labs studio surface.
+// Pip · Labs, inside the main window and tied to the selected chat.
 //
-// Hosts the registered L4 research workbenches directly inside the main Pip
-// window in a calm, single-bar editorial layout while chat recedes into a
-// compact companion rail on the right.
+// Hosts the registered L4 research workbenches in a calm single-bar layout:
+// plain lab names with a one-line "what this is for", a "For: <chat>" chip
+// whose popover holds the same live chat controls as Details → Settings (so
+// tuning here changes the chat's next reply), and the runtime / memory
+// telemetry folded behind an info button. Chat stays beside the lab in a
+// compact rail, and `PipChatStore.bindLabsToSelectedChat()` seeds the labs
+// from the conversation (latest reply → Internals, chat → Training).
 
 import SwiftUI
 
@@ -290,12 +294,45 @@ public struct PipLabsStatusBadges: View {
     }
 }
 
+// MARK: - Plain lab names (unit-tested)
+
+public extension L4WorkbenchTab {
+    /// Everyday name shown in the Labs tab bar.
+    var friendlyTitle: String {
+        switch self {
+        case .llm: return "Model"
+        case .reasoning: return "Thinking"
+        case .agent: return "Actions & memory"
+        case .compare: return "Compare"
+        case .rsi: return "Self-improve"
+        }
+    }
+
+    /// One line on what the lab is for, in terms of the chat.
+    var friendlySummary: String {
+        switch self {
+        case .llm:
+            return "Look inside the model on this chat's last message, tune how it picks words, and train it on your chats."
+        case .reasoning:
+            return "Study how the model reasons: edit its scratchpad, budget its search and inspect traces."
+        case .agent:
+            return "See how Pip plans and uses actions, what it remembers, and what it looks up in your documents."
+        case .compare:
+            return "Ask the same thing with different setups side by side, then keep the one that answers best."
+        case .rsi:
+            return "Try improvements safely on copies of the model, with checks and one-click rollback."
+        }
+    }
+}
+
 // MARK: - View
 
 struct PipInlineLabsView: View {
     @Environment(\.pipTheme) private var theme
     @ObservedObject private var store: PipChatStore
     private let registry: L4WorkbenchRegistry?
+    @State private var showsChatControls = false
+    @State private var showsRuntime = false
 
     init(store: PipChatStore, registry: L4WorkbenchRegistry?) {
         self.store = store
@@ -309,6 +346,7 @@ struct PipInlineLabsView: View {
     var body: some View {
         VStack(spacing: 0) {
             studioHeader
+            labSummary
             PipHairline(.horizontal)
             labContent
                 .environment(\.pipLabsTransport, store.labsTransport)
@@ -345,8 +383,131 @@ struct PipInlineLabsView: View {
         .task(id: store.activeLabsTab) {
             await store.refreshLabsTelemetry()
         }
+        .onChange(of: store.selectedThreadId) { _, _ in
+            store.bindLabsToSelectedChat()
+        }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Deep Labs workspace, \(activeTab.title)")
+        .accessibilityLabel("Labs, \(activeTab.friendlyTitle)")
+    }
+
+    private var labSummary: some View {
+        Text(activeTab.friendlySummary)
+            .font(PipTypeRole.caption.font(in: theme))
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, PipSpacing.betweenControls)
+            .padding(.top, 2)
+            .padding(.bottom, 8)
+    }
+
+    private var chatChip: some View {
+        Button {
+            showsChatControls.toggle()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "bubble.left")
+                    .font(.system(size: 10))
+                    .accessibilityHidden(true)
+                Text("For: \(store.selectedThread?.thread.title ?? "no chat yet")")
+                    .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                    .lineLimit(1)
+                    .frame(maxWidth: 180, alignment: .leading)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(theme.palette.ink.swiftUIColor)
+            .padding(.horizontal, 9)
+            .padding(.vertical, 4)
+            .background(Capsule().fill(theme.palette.panel.swiftUIColor))
+            .overlay(Capsule().stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .help("The labs work on this chat. Click to change its settings live.")
+        .accessibilityLabel("Chat controls for \(store.selectedThread?.thread.title ?? "no chat")")
+        .popover(isPresented: $showsChatControls, arrowEdge: .bottom) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: PipSpacing.betweenControls) {
+                    ChatSectionHeader(
+                        title: store.selectedThread?.thread.title ?? "No chat selected",
+                        subtitle: "Changes apply to this chat's next reply."
+                    )
+                    contextLine
+                    ChatLiveSettingsSection(store: store, showsHeader: false)
+                }
+                .padding(PipSpacing.betweenControls)
+            }
+            .frame(width: 340)
+            .frame(maxHeight: 560)
+            .background(theme.palette.panel.swiftUIColor)
+        }
+    }
+
+    private var contextLine: some View {
+        let budget = store.contextBudget
+        return Button {
+            showsChatControls = false
+            store.selectInspectorTab(.context)
+        } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text("What Pip sees")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                        .foregroundStyle(theme.palette.ink.swiftUIColor)
+                    Spacer()
+                    Text(ChatContextComposition.headline(budget))
+                        .font(PipTypeRole.caption.font(in: theme))
+                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                }
+                ChatContextGauge(fraction: budget.fraction, height: 4)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Open the full breakdown in Details → Context")
+    }
+
+    private var runtimeButton: some View {
+        Button {
+            showsRuntime.toggle()
+        } label: {
+            Image(systemName: "info.circle")
+                .font(.system(size: 12))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+        }
+        .buttonStyle(.borderless)
+        .help("What the labs are running on")
+        .accessibilityLabel("Labs runtime details")
+        .popover(isPresented: $showsRuntime, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Running on")
+                    .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
+                    .foregroundStyle(theme.palette.ink.swiftUIColor)
+                PipLabsStatusBadges(
+                    capabilities: store.labsCapabilities,
+                    memory: store.labsMemory,
+                    fallbackProvenance: .sampleFixture
+                ) {
+                    Task { await store.refreshLabsTelemetry() }
+                }
+                Text(
+                    PipLabsHeaderTelemetry.resolve(
+                        capabilities: store.labsCapabilities,
+                        memory: store.labsMemory
+                    ).capabilityDetail
+                )
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
+                Label(L4Isolation.badge, systemImage: "shield.lefthalf.filled")
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(PipSpacing.betweenControls)
+            .frame(width: 320)
+            .background(theme.palette.panel.swiftUIColor)
+        }
     }
 
     // MARK: Unified studio header
@@ -368,7 +529,7 @@ struct PipInlineLabsView: View {
                 .padding(.vertical, 5)
             }
             .buttonStyle(.plain)
-            .help("Return to full Chat workspace (⌘⇧L)")
+            .help("Back to the chat (⌘⇧L)")
             .accessibilityLabel("Back to Chat")
 
             PipHairline(.vertical)
@@ -384,58 +545,29 @@ struct PipInlineLabsView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             HStack(spacing: 10) {
-                PipLabsStatusBadges(
-                    capabilities: store.labsCapabilities,
-                    memory: store.labsMemory,
-                    fallbackProvenance: .sampleFixture
-                ) {
-                    Task {
-                        await store.refreshLabsTelemetry()
-                    }
-                }
-
-                Image(systemName: "shield.lefthalf.filled")
-                    .font(.system(size: 12))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    .help(L4Isolation.badge)
-                    .accessibilityLabel(L4Isolation.badge)
+                chatChip
+                runtimeButton
 
                 Button {
                     store.toggleLabsChatRail()
                 } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: "sidebar.right")
-                            .font(.system(size: 12))
-                            .accessibilityHidden(true)
-                        Text("Companion")
-                            .font(PipTypeRole.caption.font(in: theme, weight: .medium))
-                            .lineLimit(1)
-                    }
-                    .foregroundStyle(
-                        store.isLabsChatRailVisible
-                            ? theme.palette.ink.swiftUIColor
-                            : theme.palette.muted.swiftUIColor
-                    )
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 4)
-                    .background(
-                        RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
-                            .fill(
-                                store.isLabsChatRailVisible
-                                    ? theme.palette.panel.swiftUIColor
-                                    : Color.clear
-                            )
-                    )
+                    Image(systemName: "sidebar.right")
+                        .font(.system(size: 12))
+                        .foregroundStyle(
+                            store.isLabsChatRailVisible
+                                ? theme.palette.ink.swiftUIColor
+                                : theme.palette.muted.swiftUIColor
+                        )
                 }
-                .buttonStyle(.plain)
-                .help(store.isLabsChatRailVisible ? "Hide Chat Companion" : "Show Chat Companion")
+                .buttonStyle(.borderless)
+                .help(store.isLabsChatRailVisible ? "Hide the chat" : "Show the chat")
                 .accessibilityLabel(
                     store.isLabsChatRailVisible ? "Hide Chat Companion" : "Show Chat Companion"
                 )
             }
         }
         .padding(.horizontal, PipSpacing.betweenControls)
-        .padding(.top, 4)
+        .padding(.top, 6)
         .background(theme.palette.canvas.swiftUIColor)
     }
 
@@ -450,7 +582,8 @@ struct PipInlineLabsView: View {
         ) {
             store.openLabs(tab)
         }
-        .accessibilityLabel("\(tab.title) lab\(isSelected ? ", selected" : "")")
+        .help(tab.friendlySummary)
+        .accessibilityLabel("\(tab.friendlyTitle) lab\(isSelected ? ", selected" : "")")
     }
 
     @ViewBuilder
@@ -470,10 +603,10 @@ struct PipInlineLabsView: View {
                     .font(.system(size: 26))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
                     .accessibilityHidden(true)
-                Text("Labs registry is not attached")
+                Text("Labs aren't available here")
                     .font(PipTypeRole.body.font(in: theme, weight: .semibold))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
-                Text("Launch Pip normally to load the registered research workbenches.")
+                Text("Open Pip normally to load the labs.")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
             }
@@ -482,12 +615,6 @@ struct PipInlineLabsView: View {
     }
 
     private func shortTitle(for tab: L4WorkbenchTab) -> String {
-        switch tab {
-        case .llm: return "LLM"
-        case .reasoning: return "Reasoning"
-        case .agent: return "Agent"
-        case .compare: return "Compare"
-        case .rsi: return "RSI"
-        }
+        tab.friendlyTitle
     }
 }

@@ -1,10 +1,26 @@
-// Pip v2 · Chat·3 message composer.
+// Pip · message composer.
 //
-// Unified quiet composer well: multi-line input (Return sends, Shift+Return
-// inserts a newline) with integrated workspace, reasoning-effort metadata and
-// Send/Stop inside one calm frame.
+// One calm well: multi-line input with a placeholder (Return sends,
+// Shift+Return inserts a newline), then a quiet footer — the "Think" menu
+// (remembered per chat), the folder Pip can look at, a live context meter
+// that opens Details → Context, and Send/Stop.
 
 import SwiftUI
+
+/// Grows the editor with its text instead of reserving the maximum height.
+/// Pure and unit-tested in `PipChatContextTests`.
+public enum ChatComposerSizing {
+    public static func editorHeight(for text: String, compact: Bool) -> CGFloat {
+        let charsPerLine = compact ? 38 : 84
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false).reduce(0) { total, line in
+            total + max(1, Int((Double(line.count) / Double(charsPerLine)).rounded(.up)))
+        }
+        let lineHeight: CGFloat = 20
+        let minimum: CGFloat = compact ? 30 : 34
+        let maximum: CGFloat = compact ? 110 : 156
+        return min(maximum, max(minimum, CGFloat(max(1, lines)) * lineHeight + 6))
+    }
+}
 
 struct ChatComposerView: View {
     @Environment(\.pipTheme) private var theme
@@ -20,11 +36,21 @@ struct ChatComposerView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 6) {
+                ZStack(alignment: .topLeading) {
+                    if store.composerDraft.isEmpty {
+                        Text(isCompact ? "Message Pip…" : "Message Pip…  (⇧↵ for a new line)")
+                            .font(PipTypeRole.body.font(in: theme))
+                            .foregroundStyle(theme.palette.muted.swiftUIColor.opacity(0.8))
+                            .padding(.leading, 5)
+                            .padding(.top, 1)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
                 TextEditor(text: $store.composerDraft)
                     .font(PipTypeRole.body.font(in: theme))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
                     .scrollContentBackground(.hidden)
-                    .frame(minHeight: isCompact ? 34 : 40, maxHeight: isCompact ? 110 : 156)
+                    .frame(height: ChatComposerSizing.editorHeight(for: store.composerDraft, compact: isCompact))
                     .focused($isFocused)
                     .onKeyPress(phases: .down) { press in
                         guard press.key == .return else { return .ignored }
@@ -35,24 +61,21 @@ struct ChatComposerView: View {
                         return .handled
                     }
                     .accessibilityLabel("Message Pip")
+                }
 
-                HStack(spacing: 8) {
-                    workspaceMeta
-                    Text("·")
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.muted.swiftUIColor)
-                        .accessibilityHidden(true)
-                    effortMeta
+                HStack(spacing: 10) {
+                    thinkMenu
+                    if !isCompact {
+                        workspaceMeta
+                    }
                     Spacer(minLength: 0)
-                    if !isCompact || store.isStreaming {
-                        Text(
-                            store.isStreaming
-                                ? (isCompact ? "Responding…" : "Pip is responding…")
-                                : "↵ send · ⇧↵ newline"
-                        )
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.muted.swiftUIColor)
-                        .lineLimit(1)
+                    if store.isStreaming {
+                        Text(isCompact ? "Answering…" : "Pip is answering…")
+                            .font(PipTypeRole.caption.font(in: theme))
+                            .foregroundStyle(theme.palette.muted.swiftUIColor)
+                            .lineLimit(1)
+                    } else if store.selectedThreadId != nil {
+                        contextMeter
                     }
                     sendStopButton
                 }
@@ -128,19 +151,91 @@ struct ChatComposerView: View {
         }
         .font(PipTypeRole.caption.font(in: theme))
         .foregroundStyle(theme.palette.muted.swiftUIColor)
-        .help(store.workspacePath.isEmpty ? "No workspace selected" : store.workspacePath)
-        .accessibilityLabel("Workspace: \(workspaceName)")
+        .help(
+            store.workspacePath.isEmpty
+                ? "No folder chosen — pick one in the sidebar"
+                : "Pip can look at files in \(store.workspacePath)"
+        )
+        .accessibilityLabel("Folder: \(workspaceName)")
     }
 
-    private var effortMeta: some View {
-        Text(isCompact ? store.reasoningEffort.title : "Reasoning: \(store.reasoningEffort.title)")
-            .font(PipTypeRole.caption.font(in: theme))
-            .foregroundStyle(theme.palette.muted.swiftUIColor)
-            .lineLimit(1)
+    private var thinkMenu: some View {
+        Menu {
+            Picker(
+                "Think before answering",
+                selection: Binding(
+                    get: { store.reasoningEffort },
+                    set: { effort in Task { await store.setReasoningEffort(effort) } }
+                )
+            ) {
+                ForEach(ChatReasoningEffort.allCases) { effort in
+                    Text("\(ChatPlainLanguage.thinkTitle(effort)) — \(ChatPlainLanguage.thinkExplanation(effort))")
+                        .tag(effort)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: store.reasoningEffort == .off ? "lightbulb" : "lightbulb.fill")
+                    .font(.system(size: 10))
+                    .accessibilityHidden(true)
+                Text(
+                    store.reasoningEffort == .off
+                        ? "Think"
+                        : "Think: \(ChatPlainLanguage.thinkTitle(store.reasoningEffort))"
+                )
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                .lineLimit(1)
+            }
+            .foregroundStyle(
+                store.reasoningEffort == .off
+                    ? theme.palette.muted.swiftUIColor
+                    : theme.palette.accent.swiftUIColor
+            )
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("How hard Pip thinks before answering (remembered for this chat)")
+        .accessibilityLabel("Think before answering: \(ChatPlainLanguage.thinkTitle(store.reasoningEffort))")
+    }
+
+    private var contextMeter: some View {
+        let budget = store.contextBudget
+        return Button {
+            store.selectInspectorTab(.context)
+        } label: {
+            HStack(spacing: 5) {
+                ChatContextGauge(fraction: budget.fraction, height: 4)
+                    .frame(width: 28)
+                Text(budget.shortLabel)
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(
+                        budget.isNearlyFull
+                            ? theme.palette.warning.swiftUIColor
+                            : theme.palette.muted.swiftUIColor
+                    )
+                    .monospacedDigit()
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help(contextHelp(budget))
+        .accessibilityLabel("Context: \(budget.shortLabel). Show what Pip sees.")
+    }
+
+    private func contextHelp(_ budget: ChatContextBudget) -> String {
+        let used = ChatPlainLanguage.approxTokens(budget.estimatedTokens)
+        if let window = budget.windowTokens {
+            return "What Pip sees next: \(used) of \(window.formatted()) tokens. Click for the breakdown."
+        }
+        return "What Pip sees next: \(used) tokens. Click for the breakdown."
     }
 
     private var workspaceName: String {
-        guard !store.workspacePath.isEmpty else { return "No workspace" }
+        guard !store.workspacePath.isEmpty else { return "No folder" }
         return (store.workspacePath as NSString).lastPathComponent
     }
 }

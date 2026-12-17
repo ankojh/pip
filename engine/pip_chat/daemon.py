@@ -37,6 +37,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from pip_chat.agent_loop import ChatAgentLoop
+from pip_chat.context import ContextWindowCache, build_context_preview
 from pip_chat.contracts import (
     DEFAULT_BASE_URLS,
     ENGINE_VERSION,
@@ -46,6 +47,7 @@ from pip_chat.contracts import (
     CancelledEvent,
     ChatMessage,
     ChatRole,
+    ContextWindowInfo,
     ErrorEvent,
     ForkRequest,
     ProviderConfig,
@@ -57,12 +59,14 @@ from pip_chat.contracts import (
     RunStartedEvent,
     RuntimeConfig,
     SendMessageRequest,
+    ThreadContextPreview,
     ThreadCreateRequest,
     ThreadPatchRequest,
     ThreadRagConfig,
     ToolCall,
     ToolCallRecord,
     ToolCallStartedEvent,
+    ToolPolicy,
     ToolPolicyUpdateRequest,
     ToolResultEvent,
     ToolRiskLevel,
@@ -431,6 +435,7 @@ class ChatDaemon:
             resolved_rag_db = storage_path.with_name("rag.db")
         self._rag_store = rag_store if rag_store is not None else RagStore(resolved_rag_db)
         self._rag_retriever = HybridRetriever(self._rag_store)
+        self._context_windows = ContextWindowCache()
         self._rag_embedder = rag_embedder
 
         if datasets_dir is not None:
@@ -2426,6 +2431,49 @@ class ChatDaemon:
             rag_meta=state.rag_meta,
         )
 
+    def context_preview(self, thread_id: str) -> ThreadContextPreview:
+        """What the next message in ``thread_id`` would send to the model.
+
+        Mirrors :meth:`stream_turn`'s model, instruction and tool resolution
+        without starting a run or touching the store.
+        """
+
+        detail = self.store.get_thread_detail(thread_id)
+        thread = detail.thread
+        thread_model = (
+            thread.model_id
+            if thread.provider_preset == self._config.provider_preset.value
+            else ""
+        )
+        model_id = self._config.default_model or thread_model
+        registry = self.registry_for(thread.workspace_path)
+        definitions = [
+            registry.get(name).definition
+            for name in registry.names()
+            if registry.policy(name) is not ToolPolicy.DISABLED
+        ]
+        collection_name: str | None = None
+        if thread.rag_config.is_active and thread.rag_config.collection_id:
+            try:
+                collection_name = self._rag_store.get_collection(
+                    thread.rag_config.collection_id.strip()
+                ).name
+            except (RagError, StoreError):  # a missing collection only loses the label
+                collection_name = None
+        try:
+            window = self._context_windows.get(self.provider_config(model_id=model_id))
+        except (ValueError, ValidationError):
+            window = ContextWindowInfo(note="The provider settings could not be read.")
+        return build_context_preview(
+            thread=thread,
+            turns=detail.turns,
+            model_id=model_id,
+            app_system_prompt=self._config.system_prompt,
+            tool_definitions=definitions,
+            window=window,
+            rag_collection_name=collection_name,
+        )
+
     def _history(self, thread_id: str) -> list[ChatMessage]:
         detail = self.store.get_thread_detail(thread_id)
         messages: list[ChatMessage] = []
@@ -3510,6 +3558,10 @@ class ChatDaemon:
                         daemon.rag_store.get_collection(rag_config.collection_id.strip())
                     thread = daemon.store.update_thread_rag(thread_id, rag_config)
                     self._send_json(200, thread.model_dump(mode="json"))
+                    return
+                if action == "context" and method == "GET":
+                    preview = daemon.context_preview(thread_id)
+                    self._send_json(200, preview.model_dump(mode="json"))
                     return
                 if action == "fork" and method == "POST":
                     fork_request = ForkRequest.model_validate_json(self._read_body())

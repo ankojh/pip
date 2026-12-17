@@ -54,9 +54,8 @@ struct ChatSidebarView: View {
     private var header: some View {
         HStack {
             Text("Chats")
-                .font(PipTypeRole.caption.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .textCase(.uppercase)
+                .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
             Spacer()
             Button {
                 Task { await store.createThread() }
@@ -78,7 +77,7 @@ struct ChatSidebarView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityHidden(true)
-            TextField("Search threads", text: $store.searchQuery)
+            TextField("Search chats", text: $store.searchQuery)
                 .textFieldStyle(.plain)
                 .font(PipTypeRole.metadata.font(in: theme))
         }
@@ -87,7 +86,7 @@ struct ChatSidebarView: View {
         .background(theme.palette.canvas.swiftUIColor)
         .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Search threads")
+        .accessibilityLabel("Search chats")
     }
 
     // MARK: Thread list
@@ -98,8 +97,8 @@ struct ChatSidebarView: View {
                 if store.visibleThreads.isEmpty {
                     Text(
                         store.searchQuery.isEmpty
-                            ? "No conversations yet. Start a new chat."
-                            : "No threads match “\(store.searchQuery)”."
+                            ? "No chats yet. Say hello to get started."
+                            : "No chats match “\(store.searchQuery)”."
                     )
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
@@ -112,7 +111,7 @@ struct ChatSidebarView: View {
             }
         }
         .frame(maxHeight: .infinity)
-        .accessibilityLabel("Threads")
+        .accessibilityLabel("Chats")
     }
 
     private func threadRow(_ thread: ChatThread) -> some View {
@@ -121,41 +120,37 @@ struct ChatSidebarView: View {
         return Button {
             Task { await store.selectThread(thread.id) }
         } label: {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    if isActive {
-                        Circle()
-                            .fill(theme.palette.accent.swiftUIColor)
-                            .frame(width: 6, height: 6)
-                            .accessibilityHidden(true)
-                    }
-                    Text(thread.title.isEmpty ? "Untitled" : thread.title)
-                        .font(PipTypeRole.metadata.font(in: theme, weight: isSelected ? .semibold : .regular))
-                        .foregroundStyle(theme.palette.ink.swiftUIColor)
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                if isActive {
+                    Circle()
+                        .fill(theme.palette.accent.swiftUIColor)
+                        .frame(width: 6, height: 6)
+                        .accessibilityHidden(true)
                 }
-                HStack(spacing: 6) {
-                    if !thread.modelId.isEmpty {
-                        Text(thread.modelId)
-                            .lineLimit(1)
-                    }
-                    Text("·")
-                    Text(
-                        thread.turnCount == 0
-                            ? ChatTimeFormat.relativeLabel(
-                                nowMs: Int(Date().timeIntervalSince1970 * 1_000),
-                                createdAtMs: thread.updatedAtMs
-                            )
-                            : "\(thread.turnCount) turns · \(thread.toolCallCount) tools"
+                Text(thread.title.isEmpty ? "Untitled" : thread.title)
+                    .font(PipTypeRole.metadata.font(in: theme, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(
+                        isSelected ? theme.palette.ink.swiftUIColor : theme.palette.ink.swiftUIColor.opacity(0.85)
                     )
                     .lineLimit(1)
-                }
+                Spacer(minLength: 0)
+                Text(
+                    ChatTimeFormat.relativeLabel(
+                        nowMs: Int(Date().timeIntervalSince1970 * 1_000),
+                        createdAtMs: thread.updatedAtMs
+                    )
+                )
                 .font(PipTypeRole.caption.font(in: theme))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .lineLimit(1)
             }
-            .padding(.horizontal, PipSpacing.withinGroup)
-            .padding(.vertical, PipSpacing.withinGroup - 1)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .help(
+                "\(thread.turnCount) message\(thread.turnCount == 1 ? "" : "s")"
+                    + (thread.toolCallCount > 0 ? " · \(thread.toolCallCount) actions" : "")
+                    + (thread.modelId.isEmpty ? "" : " · \(thread.modelId)")
+            )
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(
                 RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
@@ -191,12 +186,16 @@ struct ChatSidebarView: View {
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityHidden(true)
             Text(workspaceDisplayName)
-                .font(PipTypeRole.monospaced.font(in: theme))
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                 .foregroundStyle(theme.palette.ink.swiftUIColor)
                 .lineLimit(1)
-                .help(store.workspacePath.isEmpty ? "Workspace Scope" : "Workspace Scope: \(store.workspacePath)")
+                .help(
+                    store.workspacePath.isEmpty
+                        ? "Pick a folder Pip may look at"
+                        : "Pip may look at files in \(store.workspacePath)"
+                )
             Spacer(minLength: 0)
-            Button("Choose…") {
+            Button("Change") {
                 chooseWorkspace()
             }
             .buttonStyle(.borderless)
@@ -207,7 +206,7 @@ struct ChatSidebarView: View {
     }
 
     private var workspaceDisplayName: String {
-        if store.workspacePath.isEmpty { return "No folder selected" }
+        if store.workspacePath.isEmpty { return "No folder chosen" }
         return (store.workspacePath as NSString).lastPathComponent
     }
 
@@ -232,16 +231,17 @@ struct ChatSidebarView: View {
                     .fill(connectionColor)
                     .frame(width: 7, height: 7)
                     .accessibilityHidden(true)
-                Text(store.connectionState.label)
+                Text(store.connectionState.friendlyLabel)
                     .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
                     .lineLimit(1)
+                    .help(store.connectionState.label)
                 Text("·")
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
                     .accessibilityHidden(true)
                 providerBadge
                 Spacer(minLength: 0)
-                if let onRestartEngine {
+                if let onRestartEngine, !store.connectionState.isConnected {
                     Button("Restart") {
                         onRestartEngine()
                     }
@@ -260,7 +260,7 @@ struct ChatSidebarView: View {
                         }
                     }
                 } label: {
-                    Text("No model selected — choose…")
+                    Text("No model yet — choose one")
                         .font(PipTypeRole.caption.font(in: theme, weight: .medium))
                         .foregroundStyle(theme.palette.accent.swiftUIColor)
                         .lineLimit(1)
@@ -268,11 +268,6 @@ struct ChatSidebarView: View {
                 .buttonStyle(.plain)
                 .help("Discover local models or open Model & Settings (⌘3)")
                 .accessibilityLabel("Select Model")
-            } else {
-                Text(modelLabel)
-                    .font(PipTypeRole.caption.font(in: theme))
-                    .foregroundStyle(theme.palette.muted.swiftUIColor)
-                    .lineLimit(1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -296,10 +291,15 @@ struct ChatSidebarView: View {
 
     private var providerBadge: some View {
         let remote = store.runtimeConfig?.allowRemote == true
-        let label = remote ? "Remote" : "Local"
+        let label = remote ? "Remote server" : "On this Mac"
         return Text(label)
             .font(PipTypeRole.caption.font(in: theme, weight: .medium))
-            .foregroundStyle(remote ? theme.palette.warning.swiftUIColor : theme.palette.success.swiftUIColor)
+            .foregroundStyle(remote ? theme.palette.warning.swiftUIColor : theme.palette.muted.swiftUIColor)
+            .help(
+                remote
+                    ? "Messages are sent to \(store.runtimeConfig?.resolvedBaseURL ?? "a remote server")"
+                    : "Messages never leave this Mac"
+            )
     }
 
     // MARK: Rename sheet
