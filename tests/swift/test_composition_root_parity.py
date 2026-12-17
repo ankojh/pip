@@ -254,7 +254,7 @@ def test_composition_root_exists_in_main_and_is_wired_from_coordinator() -> None
     assert {"AppKit", "CoreGraphics", "Foundation", "PipSchema", "PipShell", "SwiftUI"} <= imports
 
     assert "public final class PipCompositionRoot" in root
-    assert "public let nativeRuntime: NativeOperatorRuntime" in root
+    assert "public var nativeRuntime: NativeOperatorRuntime" in root
     assert "public let l4TabRegistry: L4WorkbenchRegistry" in root
     assert "public let l4AgentSubviewRegistry: L4AgentSubviewRegistry" in root
 
@@ -263,7 +263,7 @@ def test_composition_root_exists_in_main_and_is_wired_from_coordinator() -> None
     assert "captureExclusionRegistry: panelController.exclusionRegistry" in coordinator
     assert "compositionRoot.start()" in coordinator
     assert "compositionRoot.stop()" in coordinator
-    assert "PipAppMain.run()" in entry
+    assert "PipChatAppMain.run()" in entry
     assert "PipShellCoordinator()" in coordinator
 
 
@@ -271,6 +271,115 @@ def test_unverified_note_is_recorded_honestly() -> None:
     assert "unverified" in UNVERIFIED_NOTE
     assert "linux-x64" in UNVERIFIED_NOTE
     assert "macOS 14+" in UNVERIFIED_NOTE
+
+
+# MARK: - Chat·5 entry-point cutover
+#
+# Source-level evidence only: nothing here opens a window, installs an NSMenu or
+# presses a key equivalent, so a green run never means "the shortcut works" — it
+# means the cutover's wiring is present and has not silently regressed.
+
+
+def test_chat_entrypoint_opens_the_chat_window_without_the_native_runtime() -> None:
+    coordinator = _read(MAIN_ROOT / "PipChatAppCoordinator.swift")
+    entry = _read(MAIN_ENTRY)
+
+    # Standard Dock application lifecycle straight into the chat window.
+    assert "public enum PipChatAppMain" in coordinator
+    assert "setActivationPolicy(.regular)" in coordinator
+    assert "PipChatWindowController(" in coordinator
+    assert "controller.presentChat()" in coordinator
+    assert "engineManager.start()" in coordinator
+    assert "applicationShouldHandleReopen" in coordinator
+
+    # The retired computer-use stack is never built on the chat path: the
+    # coordinator reads neither `nativeRuntime` nor the shell coordinator, and
+    # teardown stops the runtime only if something else built it.
+    stripped = _strip_comments_and_strings(coordinator)
+    assert "nativeRuntime" not in stripped
+    assert "PipShellCoordinator" not in stripped
+    assert "compositionRoot.start()" not in stripped
+    assert "backingNativeRuntime?.stop()" in _strip_comments_and_strings(
+        _read(COMPOSITION_ROOT)
+    )
+
+    # The CLI flags stay window-free and permission-free.
+    for flag in ("--verify-goldens", "--print", "--help"):
+        assert flag in entry, f"main.swift lost the {flag} CLI flag"
+    assert entry.rstrip().endswith("PipChatAppMain.run()")
+
+
+def test_chat_main_menu_declares_every_required_title_and_shortcut() -> None:
+    menu = _read(MAIN_ROOT / "PipAppMenuBuilder.swift")
+
+    for submenu in ("Pip", "File", "Edit", "View", "Model", "Window"):
+        assert f'NSMenu(title: "{submenu}")' in menu, f"missing {submenu} menu"
+
+    # title -> key equivalent, as the Chat·5 ticket specifies them.
+    required: dict[str, str] = {
+        "About Pip": "",
+        "Settings…": ",",
+        "Quit Pip": "q",
+        "New Chat": "n",
+        "Open Workspace Folder…": "o",
+        "Export Current Chat…": "e",
+        "Close Window": "w",
+        "Undo": "z",
+        "Redo": "Z",
+        "Cut": "x",
+        "Copy": "c",
+        "Paste": "v",
+        "Select All": "a",
+        "Toggle Sidebar": "s",
+        "Toggle Inspector Pane": "i",
+        "Reasoning Pane": "1",
+        "Tools Pane": "2",
+        "Settings Pane": "3",
+        "Deep Labs Pane": "4",
+        "Pop Out Inspector": "I",
+        "Toggle Deep Labs": "L",
+        "Minimize": "m",
+        "Zoom": "",
+        "Bring All to Front": "",
+    }
+    for title, key in required.items():
+        assert f'"{title}"' in menu, f"main menu lost the {title!r} item"
+        # The window is bounded so a lazy match cannot borrow the next item's key.
+        pattern = (
+            rf'(title|withTitle):\s*"{re.escape(title)}",[\s\S]{{0,200}}?'
+            rf'(keyEquivalent|key):\s*"{re.escape(key)}"'
+        )
+        assert re.search(pattern, menu), (
+            f"{title!r} must keep key equivalent {key!r}"
+        )
+
+    # ⌘⌥S, ⌘⇧I and ⌘⇧L carry explicit modifier masks.
+    assert menu.count("modifiers: [.command, .option]") == 1
+    assert menu.count("modifiers: [.command, .shift]") == 2
+
+    # Edit routes through the responder chain (no explicit target) so Copy/Paste
+    # work inside the composer and the transcript.
+    edit_menu = menu[menu.index('NSMenu(title: "Edit")') : menu.index('NSMenu(title: "View")')]
+    assert "target: target" not in edit_menu
+    for selector in ("cut(_:)", "copy(_:)", "paste(_:)", "selectAll(_:)"):
+        assert selector in edit_menu
+
+    # Every non-standard item dispatches to a declared delegate action.
+    actions = set(re.findall(r"#selector\(PipChatAppDelegate\.(\w+)\(_:\)\)", menu))
+    declared = set(re.findall(r"@objc public func (\w+)\(_ sender: Any\?\)", menu))
+    assert actions <= declared, f"menu actions without an implementation: {actions - declared}"
+    assert {
+        "newChat",
+        "openWorkspace",
+        "exportChat",
+        "openSettings",
+        "toggleSidebar",
+        "toggleInspector",
+        "popOutInspector",
+        "openDeepWorkbenches",
+        "refreshModels",
+        "restartEngine",
+    } <= actions
 
 
 # MARK: - L4 workbench registration
@@ -622,7 +731,12 @@ def test_swiftpm_target_imports_are_valid_and_l4_isolation_is_preserved() -> Non
             if target_name == "PipApp":
                 assert "import PipShell" in source or path.name == "main.swift"
                 if "import AppKit" in source:
-                    assert path.name in {"PipShellCoordinator.swift", "PipCompositionRoot.swift"}
+                    assert path.name in {
+                        "PipShellCoordinator.swift",
+                        "PipCompositionRoot.swift",
+                        "PipChatAppCoordinator.swift",
+                        "PipAppMenuBuilder.swift",
+                    }
 
     for path in sorted(L4_ROOT.rglob("*.swift")):
         relative = path.relative_to(L4_ROOT).as_posix()

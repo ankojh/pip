@@ -114,20 +114,50 @@ public struct DatasetCurationView: View {
     public let datasets: [TrainingDatasetCurationItem]
     public let qloraDisabledReason: String
     public let onCurate: (TrainingDatasetKind) -> Void
+    /// P2·2: when non-nil the panel drives real `/v1/labs/datasets/*` curation.
+    public let liveStore: PipTrainingStore?
+    /// Pip chat threads offered for SFT export (empty outside the chat window).
+    public let threadOptions: [PipTrainingThreadOption]
 
     public init(
         firewall: TrainingSplitFirewallStatus = TrainingSplitFirewallStatus(),
         datasets: [TrainingDatasetCurationItem] = [],
         qloraDisabledReason: String = "quantized backward runtime/device probe unavailable",
-        onCurate: @escaping (TrainingDatasetKind) -> Void = { _ in }
+        onCurate: @escaping (TrainingDatasetKind) -> Void = { _ in },
+        liveStore: PipTrainingStore? = nil,
+        threadOptions: [PipTrainingThreadOption] = []
     ) {
         self.firewall = firewall
         self.datasets = datasets
         self.qloraDisabledReason = qloraDisabledReason
         self.onCurate = onCurate
+        self.liveStore = liveStore
+        self.threadOptions = threadOptions
     }
 
     public var body: some View {
+        Group {
+            if let liveStore {
+                LiveCurationPanel(store: liveStore, threadOptions: threadOptions)
+            } else {
+                sampleBody
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .focusable(true)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("training.datasets.root")
+        .accessibilityLabel(
+            Text("Dataset curation and split firewall. \(L4Isolation.badge). Isolated predict-only curation; frozen held-out release overlap is rejected automatically.")
+        )
+        .accessibilityHint(
+            Text("Curate SFT, preference pair or verifiable reward datasets after redaction and firewall checks.")
+        )
+    }
+
+    /// Offline M8·1 reference panel (sample fixtures, no daemon attached).
+    private var sampleBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 Text("Dataset curation & split firewall")
@@ -192,16 +222,302 @@ public struct DatasetCurationView: View {
                 )
             }
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .focusable(true)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("training.datasets.root")
-        .accessibilityLabel(
-            Text("Dataset curation and split firewall. \(L4Isolation.badge). Isolated predict-only curation; frozen held-out release overlap is rejected automatically.")
-        )
-        .accessibilityHint(
-            Text("Curate SFT, preference pair or verifiable reward datasets after redaction and firewall checks.")
-        )
+    }
+}
+
+// MARK: - P2·2 live dataset curation (real /v1/labs/datasets/*)
+
+extension DatasetCurationView {
+    struct LiveCurationPanel: View {
+        @ObservedObject var store: PipTrainingStore
+        let threadOptions: [PipTrainingThreadOption]
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 12) {
+                header
+                Text("Exports approved Pip threads (or a local chat/text JSONL) into a content-hashed SFT dataset. Redaction strips secrets, PII and private paths before private local storage (mode 0600 files, 0700 directory), and the zero-leakage firewall rejects any overlap with registered held-out eval suites before training can start.")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("training.datasets.live.note")
+                messages
+                threadExportSection
+                Divider()
+                importSection
+                Divider()
+                datasetList
+                if let dataset = store.selectedDataset {
+                    Divider()
+                    datasetDetail(dataset)
+                }
+            }
+            .task {
+                await store.refresh()
+            }
+        }
+
+        private var header: some View {
+            HStack(spacing: 10) {
+                Text("Dataset curation & split firewall")
+                    .font(.system(size: 14, weight: .semibold))
+                Text(L4Isolation.badge)
+                    .font(.system(size: 10, weight: .semibold))
+                Spacer()
+                Text(store.isConnected ? store.provenance.label : "Sample")
+                    .font(.system(size: 10, weight: .semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(Capsule().fill(Color.accentColor.opacity(store.isConnected ? 0.16 : 0.06)))
+                    .accessibilityIdentifier("training.datasets.live.provenance")
+                    .accessibilityLabel(Text("Runtime provenance \(store.isConnected ? store.provenance.label : "Sample")"))
+                Button {
+                    Task { await store.refresh() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.plain)
+                .help("Refresh datasets")
+                .accessibilityIdentifier("training.datasets.live.refresh")
+                .accessibilityLabel(Text("Refresh curated datasets"))
+            }
+        }
+
+        @ViewBuilder
+        private var messages: some View {
+            if let error = store.errorMessage {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(Color.red)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("training.datasets.live.error")
+            } else if let status = store.statusMessage {
+                Label(status, systemImage: "checkmark.circle")
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("training.datasets.live.status")
+            }
+        }
+
+        private var threadExportSection: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack {
+                    Text("Export Pip threads")
+                        .font(.system(size: 12, weight: .semibold))
+                    Spacer()
+                    Text("\(store.selectedThreadIds.count) selected")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                if threadOptions.isEmpty {
+                    Text("No Pip threads available here. Open Labs from the chat window to pick threads, or import a JSONL file below.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 2) {
+                            ForEach(threadOptions) { option in
+                                Toggle(isOn: Binding(
+                                    get: { store.selectedThreadIds.contains(option.id) },
+                                    set: { _ in store.toggleThreadSelection(option.id) }
+                                )) {
+                                    HStack {
+                                        Text(option.title.isEmpty ? option.id : option.title)
+                                            .font(.system(size: 11))
+                                            .lineLimit(1)
+                                        Spacer()
+                                        Text("\(option.turnCount) turn(s)")
+                                            .font(.system(size: 10, design: .monospaced))
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                                .toggleStyle(.checkbox)
+                                .accessibilityIdentifier("training.datasets.live.thread.\(option.id)")
+                                .accessibilityLabel(Text("Include thread \(option.title) with \(option.turnCount) turns"))
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 140)
+                }
+                HStack(spacing: 8) {
+                    TextField("Dataset name (optional)", text: $store.exportDatasetName)
+                        .textFieldStyle(.roundedBorder)
+                        .frame(maxWidth: 220)
+                        .accessibilityLabel(Text("Dataset name"))
+                    Picker("Granularity", selection: $store.exportGranularity) {
+                        Text("Whole thread").tag("thread")
+                        Text("Turn pairs").tag("turn_pair")
+                    }
+                    .frame(maxWidth: 200)
+                    .accessibilityIdentifier("training.datasets.live.granularity")
+                }
+                HStack(spacing: 8) {
+                    Text("Validation split \(store.formattedValRatioPercent)")
+                        .font(.system(size: 11))
+                    Slider(value: $store.exportValRatio, in: 0.05...0.5, step: 0.05)
+                        .frame(maxWidth: 200)
+                        .accessibilityIdentifier("training.datasets.live.val-ratio")
+                        .accessibilityLabel(Text("Validation split ratio"))
+                    Spacer()
+                    Button("Export \(store.selectedThreadIds.count) thread(s)") {
+                        Task { await store.exportSelectedThreads() }
+                    }
+                    .disabled(store.selectedThreadIds.isEmpty || store.isCurating || !store.isConnected)
+                    .keyboardShortcut("e", modifiers: [.command, .shift])
+                    .accessibilityIdentifier("training.datasets.live.export")
+                    .accessibilityLabel(Text("Export selected Pip threads into a redacted, firewall-checked SFT dataset"))
+                }
+            }
+        }
+
+        private var importSection: some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Import local JSONL")
+                    .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 8) {
+                    TextField("/path/to/train.jsonl", text: $store.importFilePath)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 11, design: .monospaced))
+                        .accessibilityLabel(Text("JSONL file path"))
+                    Button("Browse…") {
+                        store.browseAndImportJSONL()
+                    }
+                    .disabled(store.isCurating || !store.isConnected)
+                    .accessibilityIdentifier("training.datasets.live.browse")
+                    .accessibilityLabel(Text("Choose a local JSONL file and import it"))
+                    Button("Import") {
+                        Task { await store.importLocalJSONL() }
+                    }
+                    .disabled(store.importFilePath.isEmpty || store.isCurating || !store.isConnected)
+                    .accessibilityIdentifier("training.datasets.live.import")
+                    .accessibilityLabel(Text("Import the JSONL file at the entered path"))
+                }
+                Toggle("Scrub secrets and PII on import", isOn: $store.importScrubSecrets)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 11))
+                    .accessibilityIdentifier("training.datasets.live.scrub")
+                if store.isCurating {
+                    ProgressView()
+                        .controlSize(.small)
+                        .accessibilityLabel(Text("Curating dataset"))
+                }
+            }
+        }
+
+        private var datasetList: some View {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Curated SFT datasets (\(store.datasets.count))")
+                    .font(.system(size: 12, weight: .semibold))
+                if store.datasets.isEmpty {
+                    Text("No curated datasets yet.")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(store.datasets) { dataset in
+                    let isSelected = store.selectedDataset?.datasetId == dataset.datasetId
+                    Button {
+                        store.selectedDatasetId = dataset.datasetId
+                    } label: {
+                        HStack(spacing: 8) {
+                            Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                                .font(.system(size: 10))
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("\(dataset.name) · \(dataset.splitSummaryLabel)")
+                                    .font(.system(size: 11, weight: isSelected ? .semibold : .regular))
+                                Text("sha \(dataset.shortHash)… · \(dataset.sourceKind) · redactions \(dataset.redactionCount) · firewall \(dataset.firewallPassed ? "passed" : "blocked")")
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("training.datasets.live.row.\(dataset.datasetId)")
+                    .accessibilityLabel(
+                        Text("Dataset \(dataset.name), \(dataset.splitSummaryLabel), firewall \(dataset.firewallPassed ? "passed" : "blocked")\(isSelected ? ", selected" : "")")
+                    )
+                }
+            }
+        }
+
+        private func datasetDetail(_ dataset: LabSftDataset) -> some View {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Selected: \(dataset.name)")
+                    .font(.system(size: 12, weight: .semibold))
+                HStack(spacing: 14) {
+                    Text("train \(dataset.trainCount)")
+                    Text("val \(dataset.validCount)")
+                    Text("total \(dataset.totalCount)")
+                    Text("val ratio \(TrainingDisplay.decimal(dataset.valRatio, places: 2))")
+                    Text("seed \(dataset.seed)")
+                }
+                .font(.system(size: 10, design: .monospaced))
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("training.datasets.live.split")
+                Text("tokens total \(dataset.tokenStats.totalTokens) · min \(dataset.tokenStats.min) · mean \(TrainingDisplay.oneDecimal(dataset.tokenStats.mean)) · p50 \(dataset.tokenStats.p50) · p95 \(dataset.tokenStats.p95) · max \(dataset.tokenStats.max)")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                histogram
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(dataset.firewallPassed ? "Zero-leakage firewall passed" : "Firewall blocked: held-out overlap detected")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(dataset.firewallPassed ? Color.accentColor : Color.red)
+                    Text("manifest \(dataset.firewallManifestId.isEmpty ? "—" : TrainingDisplay.prefix(dataset.firewallManifestId, length: 16)) · checked suites \(dataset.checkedEvalSuites.isEmpty ? "none registered" : dataset.checkedEvalSuites.joined(separator: ", "))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                    Text("redactions \(dataset.redactionCount)\(redactionBreakdown(dataset))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("training.datasets.live.firewall")
+                if !dataset.samplePreview.isEmpty {
+                    Text("Formatted examples")
+                        .font(.system(size: 11, weight: .semibold))
+                    ForEach(Array(dataset.samplePreview.prefix(3).enumerated()), id: \.offset) { index, record in
+                        Text("\(index + 1). \(String(record.summaryLine.prefix(280)))")
+                            .font(.system(size: 10, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(4)
+                            .accessibilityIdentifier("training.datasets.live.preview.\(index)")
+                    }
+                }
+            }
+        }
+
+        private var histogram: some View {
+            let rows = store.histogramRows
+            let peak = max(rows.map(\.count).max() ?? 1, 1)
+            return VStack(alignment: .leading, spacing: 2) {
+                ForEach(rows, id: \.bucket) { row in
+                    HStack(spacing: 6) {
+                        Text(row.bucket)
+                            .font(.system(size: 9, design: .monospaced))
+                            .frame(width: 70, alignment: .leading)
+                        GeometryReader { geo in
+                            RoundedRectangle(cornerRadius: 2)
+                                .fill(Color.accentColor.opacity(0.55))
+                                .frame(width: max(2, geo.size.width * CGFloat(row.count) / CGFloat(peak)))
+                        }
+                        .frame(height: 8)
+                        Text("\(row.count)")
+                            .font(.system(size: 9, design: .monospaced))
+                            .frame(width: 36, alignment: .trailing)
+                    }
+                }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("training.datasets.live.histogram")
+            .accessibilityLabel(Text("Token length histogram with \(rows.count) buckets"))
+        }
+
+        private func redactionBreakdown(_ dataset: LabSftDataset) -> String {
+            guard !dataset.redactionByKind.isEmpty else { return "" }
+            let parts = dataset.redactionByKind.keys.sorted().map { "\($0)=\(dataset.redactionByKind[$0] ?? 0)" }
+            return " (" + parts.joined(separator: " ") + ")"
+        }
     }
 }

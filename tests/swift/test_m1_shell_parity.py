@@ -163,7 +163,15 @@ def test_required_m1_shell_modules_and_swift_tests_exist() -> None:
     main_source = _read(SHELL_ROOT / "Main" / "main.swift")
     assert "--verify-goldens" in main_source, "the M0·1 golden verification entry point was lost"
     assert "GoldenCatalog.verify" in main_source
-    assert "PipAppMain.run()" in main_source
+    # Chat·5 cut the default launch path over to the Agentic Chat app, so `main.swift`
+    # now dispatches to `PipChatAppMain`. The M1 floating-shell entry point is kept
+    # compiled but dormant (never reached from `main.swift`), which is what the
+    # "keep historical modules dormant" boundary in AGENTS.md promises.
+    assert "PipChatAppMain.run()" in main_source
+    assert "PipAppMain.run()" not in main_source
+    shell_entry = _read(SHELL_ROOT / "Main" / "PipShellCoordinator.swift")
+    assert "public enum PipAppMain" in shell_entry, "the dormant M1 shell entry point was lost"
+    assert "public static func run() -> Never" in shell_entry
 
 
 def test_l0_interactive_budget_is_countable_and_capped() -> None:

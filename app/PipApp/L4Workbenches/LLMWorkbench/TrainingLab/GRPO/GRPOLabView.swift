@@ -22,6 +22,136 @@ public enum GRPOLabRegistration {
     public static let klAbsentAtZeroCoef = "kl_coef=0: frozen-reference KL penalty is absent, so no KL estimator is applied and kl_divergence is reported as 0 nats"
 }
 
+extension GRPOLabView {
+    struct LiveGRPOPanel: View {
+        @ObservedObject var store: PipGRPOStore
+        @Environment(\.pipAvailableMlxModels) private var models
+        @Environment(\.pipOnAdapterChanged) private var onAdapterChanged
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("GRPO Training Lab").font(.headline)
+                Text("Local MLX · adapter-off reference · held-out tasks are excluded from updates")
+                    .font(.system(size: 11)).foregroundStyle(.secondary)
+                if !store.isConnected {
+                    Text("Engine not connected. Connect Pip to run a GRPO job.")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                } else if store.capabilities?.grpoSupported != true {
+                    Text(store.capabilities?.unavailableReasons["grpo"] ?? "Checking MLX availability…")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    TextField("Local MLX model", text: $store.baseModel)
+                    if !models.isEmpty {
+                        Picker("Available models", selection: $store.baseModel) {
+                            Text("Select model").tag("")
+                            ForEach(models, id: \.self) { model in Text(model).tag(model) }
+                        }.labelsHidden()
+                    }
+                }
+                HStack {
+                    TextField("Local GRPO task JSON file", text: $store.taskFile)
+                        .accessibilityIdentifier("training.grpo.task-file")
+                    Button("Choose…") { store.chooseTaskFile() }
+                }
+                Text("Use pip.grpo.tasks.v1 JSON with separate train and held_out tasks.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                DisclosureGroup("Task file format") {
+                    Text("""
+                    {"schema":"pip.grpo.tasks.v1",
+                     "train":[{"task_id":"train-1","prompt":"What is 2+2?","verifier":"math","expected":"4"}],
+                     "held_out":[{"task_id":"holdout-1","prompt":"What is 3+2?","verifier":"math","expected":"5"}]}
+                    """)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textSelection(.enabled)
+                    Text("JSON tasks use a supported schema object as expected. Training and held-out prompts must differ.")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                    Text("Python tasks use expected: {\"cases\":[{\"input\":1,\"expected\":2}]}. Ask the model to define solve(x); Pip compares the observable JSON output to each private expected value.")
+                        .font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+                HStack {
+                    Picker("Verifier", selection: $store.verifier) {
+                        Text("Math").tag("math")
+                        Text("JSON schema").tag("json")
+                        Text("Python cases").tag("python").disabled(!store.pythonAvailable)
+                    }.frame(maxWidth: 200)
+                    Stepper("Group \(store.groupSize)", value: $store.groupSize, in: 4...8)
+                    Stepper("Steps \(store.totalSteps)", value: $store.totalSteps, in: 1...2000)
+                }
+                Text(store.pythonReason).font(.system(size: 10)).foregroundStyle(.secondary)
+                HStack {
+                    Stepper("Max tokens \(store.maxNewTokens)", value: $store.maxNewTokens, in: 1...511)
+                    Button("Reset settings") { store.resetConfiguration() }
+                }
+                Text("Rollout token limit: \(store.rolloutTokenBudget) / 1,000,000")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+                HStack {
+                    Text("β \(GRPODisplay.decimal(store.beta, places: 2))")
+                    Slider(value: $store.beta, in: 0...1).frame(maxWidth: 180)
+                    Text("Temperature \(GRPODisplay.decimal(store.temperature, places: 2))")
+                    Slider(value: $store.temperature, in: 0.1...2).frame(maxWidth: 180)
+                }.font(.system(size: 10))
+                }
+                .disabled(!store.canConfigure)
+                HStack {
+                    Button("Run GRPO") { Task { await store.startTraining() } }
+                        .disabled(!store.canStart)
+                        .accessibilityIdentifier("training.grpo.run")
+                    Button("Pause") { Task { await store.pauseTraining() } }
+                        .disabled(store.jobStatus != .running)
+                    Button("Resume") { Task { await store.resumeTraining() } }
+                        .disabled(store.jobStatus != .paused)
+                    Button("Stop") { Task { await store.cancelTraining() } }
+                        .disabled(store.jobStatus != .running && store.jobStatus != .paused
+                                  && store.jobStatus != .queued)
+                }
+                if let error = store.errorMessage {
+                    Text(error).foregroundStyle(.red).font(.system(size: 10))
+                }
+                if let checkpoint = store.checkpointPath {
+                    Text("Checkpoint: \(checkpoint)").font(.system(size: 10, design: .monospaced))
+                }
+                GRPOObjectiveCardView(
+                    klCoef: store.activeBeta ?? store.beta, liveMode: true,
+                    liveMetric: store.metrics.last
+                )
+                if store.metrics.isEmpty {
+                    Text("No live rollout groups yet.").font(.system(size: 10)).foregroundStyle(.secondary)
+                } else {
+                    Text("Mean reward by step")
+                        .font(.system(size: 11, weight: .semibold))
+                    GeometryReader { geometry in
+                        Path { path in
+                            let values = store.metrics.map(\.meanReward)
+                            for (index, value) in values.enumerated() {
+                                let x = values.count > 1
+                                    ? geometry.size.width * Double(index) / Double(values.count - 1)
+                                    : geometry.size.width / 2
+                                let y = geometry.size.height * (1 - min(1, max(0, value)))
+                                if index == 0 { path.move(to: CGPoint(x: x, y: y)) }
+                                else { path.addLine(to: CGPoint(x: x, y: y)) }
+                            }
+                        }.stroke(Color.accentColor, lineWidth: 1.5)
+                    }
+                    .frame(height: 32)
+                    .accessibilityLabel(Text("Mean verifier reward across \(store.metrics.count) steps"))
+                }
+                ForEach(Array(store.metrics.enumerated()), id: \.offset) { _, metric in
+                    GRPORolloutGroupView(liveMetric: metric)
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("training.grpo.live")
+            .task { await store.refreshVerifiers() }
+            .onChange(of: store.jobStatus) { status in
+                if status == .completed { onAdapterChanged?() }
+            }
+        }
+    }
+}
+
 public struct GRPOLabBudgetSnapshot: Equatable, Sendable {
     public let maxSteps: Int
     public let maxWallSeconds: Double
@@ -57,6 +187,7 @@ public struct GRPOLabBudgetSnapshot: Equatable, Sendable {
 }
 
 public struct GRPOLabView: View {
+    public let liveStore: PipGRPOStore?
     public let objective: GRPOObjectiveCardView
     public let groups: [GRPORolloutGroupSnapshot]
     public let budget: GRPOLabBudgetSnapshot
@@ -78,8 +209,10 @@ public struct GRPOLabView: View {
         onRun: @escaping () -> Void = {},
         onPause: @escaping () -> Void = {},
         onStop: @escaping () -> Void = {},
-        onResume: @escaping () -> Void = {}
+        onResume: @escaping () -> Void = {},
+        liveStore: PipGRPOStore? = nil
     ) {
+        self.liveStore = liveStore
         self.objective = objective
         self.groups = groups
         self.budget = budget
@@ -93,8 +226,18 @@ public struct GRPOLabView: View {
     }
 
     public var body: some View {
+        if let liveStore {
+            LiveGRPOPanel(store: liveStore)
+        } else {
+            sampleBody
+        }
+    }
+
+    private var sampleBody: some View {
         VStack(alignment: .leading, spacing: 12) {
             header
+            Text("Sample preview · no live engine connected")
+                .font(.system(size: 10)).foregroundStyle(.secondary)
             isolationBanner
             HStack(spacing: 10) {
                 Text("base \(GRPODisplay.prefix(baseSHA256))…")

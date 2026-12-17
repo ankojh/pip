@@ -195,6 +195,7 @@ public final class CompareLessonModel: ObservableObject {
 }
 
 public struct LessonRunnerView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @ObservedObject private var model: CompareLessonModel
 
     public init(model: CompareLessonModel = .sample()) {
@@ -204,6 +205,9 @@ public struct LessonRunnerView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let liveStore {
+                    PipCompareLiveLessonPanel(store: liveStore)
+                }
                 header
                 lessonPicker
                 if let lesson = model.selectedLesson {

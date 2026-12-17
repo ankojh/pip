@@ -4,6 +4,11 @@
 // and LM head to inspect layer-by-layer token probabilities and the
 // logit[target] - logit[foil] margin trajectory. Explicitly baseline only:
 // tuned lens and SAE feature probes belong to M7·4 and are not advertised here.
+//
+// P3·2: with a live `PipInternalsStore` the panel runs `/v1/labs/internals/logit-lens`
+// on a local MLX checkpoint: real residual streams h_l captured by transparent
+// block hooks, projected through the model's own final norm + LM head, with a
+// final-layer check against the model's real logits.
 
 import SwiftUI
 
@@ -123,41 +128,52 @@ public final class InternalsLogitLensModel: ObservableObject {
 }
 
 public struct LogitLensView: View {
+    @Environment(\.pipEmbeddedInLabsParent) private var isEmbedded
     public let gauge: InternalsCaptureGaugeModel
     public let crossModelNotice: InternalsCrossModelNotice
     @StateObject private var model: InternalsLogitLensModel
+    private let liveStore: PipInternalsStore?
 
     public init(
         gauge: InternalsCaptureGaugeModel = .sample,
         crossModelNotice: InternalsCrossModelNotice = .sample,
-        model: InternalsLogitLensModel = InternalsLogitLensModel()
+        model: InternalsLogitLensModel = InternalsLogitLensModel(),
+        liveStore: PipInternalsStore? = nil
     ) {
         self.gauge = gauge
         self.crossModelNotice = crossModelNotice
         _model = StateObject(wrappedValue: model)
+        self.liveStore = liveStore
     }
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                header
-            InternalsClosedModelBoundaryBanner(
-                available: true,
-                reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
-            )
-                InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
-                InternalsCaptureBudgetGaugeView(gauge: gauge)
-                Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("internals.lens.unsupported-reasons")
-                targetFoilSection
-                scopeNoteSection
-                layersSection
-                trajectorySection
+            VStack(alignment: .leading, spacing: 14) {
+                if !isEmbedded {
+                    header
+                    InternalsClosedModelBoundaryBanner(
+                        available: true,
+                        reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
+                    )
+                    InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
+                    InternalsCaptureBudgetGaugeView(gauge: gauge)
+                    Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("internals.lens.unsupported-reasons")
+                }
+                if let liveStore {
+                    InternalsLiveLensPanel(store: liveStore)
+                    scopeNoteSection
+                } else {
+                    targetFoilSection
+                    scopeNoteSection
+                    layersSection
+                    trajectorySection
+                }
             }
-            .padding(10)
+            .padding(PipSpacing.betweenControls)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .focusable(true)
@@ -288,6 +304,227 @@ public struct LogitLensView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("internals.lens.margin-trajectory")
         .accessibilityLabel(Text("Target minus foil logit margin trajectory across layers"))
+    }
+}
+
+/// Live baseline logit lens over a local MLX checkpoint (P3·2).
+public struct InternalsLiveLensPanel: View {
+    @ObservedObject private var store: PipInternalsStore
+
+    public init(store: PipInternalsStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            controls
+            InternalsLiveMessageView(
+                error: store.error(for: .logitLens),
+                isRunning: store.isRunning(.logitLens),
+                runningLabel: "Capturing residual streams and projecting every layer…"
+            )
+            if let result = store.lensResult {
+                summary(result)
+                if result.positions.count > 1 {
+                    positionGrid(result)
+                }
+                layerRows(result)
+                InternalsLiveDisclosuresView(header: result.header)
+            } else if !store.isRunning(.logitLens) {
+                Text("Run the lens to see real layer-by-layer next-token predictions for the prompt above.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("internals.lens.live")
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text("Live Logit Lens")
+                    .font(.system(size: 12, weight: .semibold))
+                InternalsProvenancePill(
+                    kind: store.provenance(for: .logitLens),
+                    evidence: store.lensResult?.header.evidence
+                )
+                Spacer()
+                Button("Run live logit lens") {
+                    Task { await store.run(.logitLens) }
+                }
+                .disabled(!store.canRunProbes || store.isRunning(.logitLens))
+                .keyboardShortcut("l", modifiers: [.command, .option])
+                .accessibilityIdentifier("internals.lens.live.run")
+                .accessibilityLabel(Text("Run live logit lens on the local MLX checkpoint"))
+            }
+            HStack(spacing: 10) {
+                Stepper("Top-k \(store.lensTopK)", value: $store.lensTopK, in: 1...20)
+                    .font(.system(size: 10))
+                Stepper("Layer stride \(store.lensLayerStride)", value: $store.lensLayerStride, in: 1...16)
+                    .font(.system(size: 10))
+                Toggle("All positions", isOn: $store.lensAllPositions)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 10))
+                TextField("Track token (empty = final top-1)", text: $store.lensTargetToken)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(maxWidth: 200)
+                    .accessibilityIdentifier("internals.lens.live.target")
+            }
+        }
+    }
+
+    private func summary(_ result: LabInternalsLogitLensResponse) -> some View {
+        let check = result.finalLayerCheck
+        let positions = result.positions.map(String.init).joined(separator: ",")
+        return VStack(alignment: .leading, spacing: 3) {
+            Text("Tracking \(InternalsTokenDisplay.visible(result.target.text)) (id \(result.target.id), \(result.target.source ?? "request")) · \(result.layers.count) rows · positions \(positions)")
+                .font(.system(size: 10, design: .monospaced))
+            Label(
+                "Final layer vs real logits: max |Δ| = \(check.maxAbsDiff) (tolerance \(check.tolerance), \(check.method)) · top-1 match: \(check.top1Match ? "yes" : "no")",
+                systemImage: check.withinTolerance && check.top1Match ? "checkmark.seal" : "exclamationmark.triangle"
+            )
+            .font(.system(size: 10))
+            .foregroundStyle(check.withinTolerance ? Color.secondary : Color.orange)
+            .accessibilityIdentifier("internals.lens.live.final-check")
+            Text(result.convergence.firstLayerTop1MatchesFinal.map { "Top-1 prediction settles from block \($0) onward." } ?? "Top-1 prediction only settles at the final block.")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            InternalsLensSparkline(values: result.layers.compactMap { $0.last?.targetProb })
+                .frame(height: 28)
+                .accessibilityLabel(Text("Target token probability across layers"))
+        }
+        .textSelection(.enabled)
+    }
+
+    private func positionGrid(_ result: LabInternalsLogitLensResponse) -> some View {
+        ScrollView(.horizontal, showsIndicators: true) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 2) {
+                    Text("")
+                        .frame(width: 96, alignment: .leading)
+                    ForEach(result.positionTokens) { token in
+                        Text(InternalsTokenDisplay.visible(token.text))
+                            .font(.system(size: 9, design: .monospaced))
+                            .lineLimit(1)
+                            .frame(width: 64)
+                    }
+                }
+                ForEach(result.layers) { layer in
+                    HStack(spacing: 2) {
+                        Text(layer.name)
+                            .font(.system(size: 9, design: .monospaced))
+                            .lineLimit(1)
+                            .frame(width: 96, alignment: .leading)
+                        ForEach(layer.positions) { cell in
+                            InternalsLensGridCell(cell: cell)
+                        }
+                    }
+                }
+            }
+        }
+        .accessibilityIdentifier("internals.lens.live.grid")
+        .accessibilityLabel(Text("Top-1 lens token per layer and position"))
+    }
+
+    private func layerRows(_ result: LabInternalsLogitLensResponse) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Layer-by-layer next-token predictions (last position)")
+                .font(.system(size: 11, weight: .semibold))
+            ForEach(result.layers) { layer in
+                if let cell = layer.last {
+                    InternalsLensLayerLiveRow(layer: layer, cell: cell)
+                }
+            }
+        }
+        .textSelection(.enabled)
+    }
+}
+
+/// One heat-grid cell: the top-1 lens token, shaded by its probability.
+public struct InternalsLensGridCell: View {
+    public let cell: LabInternalsLensPosition
+
+    public init(cell: LabInternalsLensPosition) {
+        self.cell = cell
+    }
+
+    public var body: some View {
+        let top = cell.top.first
+        Text(InternalsTokenDisplay.visible(top?.text ?? ""))
+            .font(.system(size: 9, design: .monospaced))
+            .lineLimit(1)
+            .frame(width: 64, height: 16)
+            .background(Color.accentColor.opacity(0.08 + 0.8 * (top?.prob ?? 0)))
+            .help("p=\(InternalsTokenDisplay.percent(top?.prob ?? 0)) · H=\(cell.entropyNats) nats")
+    }
+}
+
+/// One lens layer at the last position: kind, entropy, target rank, KL and top-k chips.
+public struct InternalsLensLayerLiveRow: View {
+    public let layer: LabInternalsLensLayer
+    public let cell: LabInternalsLensPosition
+
+    public init(layer: LabInternalsLensLayer, cell: LabInternalsLensPosition) {
+        self.layer = layer
+        self.cell = cell
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 6) {
+                Text(layer.name)
+                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                Text(layer.kind)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                Spacer()
+                Text("H=\(InternalsTokenDisplay.fixed(cell.entropyNats, digits: 2)) · target #\(cell.targetRank) p=\(InternalsTokenDisplay.percent(cell.targetProb)) · KL→final \(InternalsTokenDisplay.fixed(cell.klToFinal, digits: 2))")
+                    .font(.system(size: 9, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 4) {
+                ForEach(cell.top) { token in
+                    Text("\(InternalsTokenDisplay.visible(token.text)) \(InternalsTokenDisplay.percent(token.prob))")
+                        .font(.system(size: 9, design: .monospaced))
+                        .lineLimit(1)
+                        .padding(.horizontal, 4)
+                        .padding(.vertical, 1)
+                        .background(
+                            RoundedRectangle(cornerRadius: 3)
+                                .fill(Color.accentColor.opacity(0.08 + 0.7 * token.prob))
+                        )
+                        .help("id \(token.id) · logit \(token.logit)")
+                }
+            }
+        }
+        .padding(5)
+        .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(cell.top1MatchesFinal ? 0.10 : 0.04)))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("internals.lens.live.layer.\(layer.layer)")
+        .accessibilityLabel(Text("\(layer.name): top token \(cell.top.first?.text ?? ""), entropy \(cell.entropyNats) nats"))
+    }
+}
+
+/// Minimal bar sparkline (values in 0...1).
+public struct InternalsLensSparkline: View {
+    public let values: [Double]
+
+    public init(values: [Double]) {
+        self.values = values
+    }
+
+    public var body: some View {
+        GeometryReader { geometry in
+            HStack(alignment: .bottom, spacing: 1) {
+                ForEach(Array(values.enumerated()), id: \.offset) { _, value in
+                    Rectangle()
+                        .fill(Color.accentColor.opacity(0.75))
+                        .frame(height: max(1, geometry.size.height * min(1, max(0, value))))
+                }
+            }
+        }
     }
 }
 

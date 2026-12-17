@@ -8,6 +8,8 @@
 import SwiftUI
 
 public struct GRPOObjectiveCardView: View {
+    public let liveMetric: GRPOMetricPoint?
+    public let liveMode: Bool
     public let variantID: String
     public let algorithmReference: String
     public let advantageFormula: String
@@ -47,8 +49,12 @@ public struct GRPOObjectiveCardView: View {
         referencePolicyIdentity: String = "frozen reference policy pi_ref: immutable base copy, never updated by the optimizer",
         degeneratePolicy: String = "skip_update",
         degeneratePolicyIsDefault: Bool = true,
-        independentWorldEvaluatorAuthority: String = "pip_eval.independent_evaluator"
+        independentWorldEvaluatorAuthority: String = "pip_eval.independent_evaluator",
+        liveMode: Bool = false,
+        liveMetric: GRPOMetricPoint? = nil
     ) {
+        self.liveMode = liveMode
+        self.liveMetric = liveMetric
         self.variantID = variantID
         self.algorithmReference = algorithmReference
         self.advantageFormula = advantageFormula
@@ -71,6 +77,34 @@ public struct GRPOObjectiveCardView: View {
     }
 
     public var body: some View {
+        if liveMode {
+            liveBody
+        } else {
+            sampleBody
+        }
+    }
+
+    private var liveBody: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("GRPO objective").font(.headline)
+            Text(advantageFormula).font(.system(size: 10, design: .monospaced))
+            Text(surrogateFormula).font(.system(size: 10, design: .monospaced))
+            Text("β \(GRPODisplay.decimal(klCoef)) · frozen reference: base model with adapter off")
+                .font(.system(size: 10))
+            if let metric = liveMetric, let kl = metric.klDivergence {
+                Text("Measured sampled KL: \(GRPODisplay.decimal(kl, places: 6)) \(metric.klUnits ?? "") · \(metric.klEstimator ?? "")")
+                    .font(.system(size: 10, design: .monospaced))
+                Text(metric.klSamplingProvenance ?? "Sampling provenance not reported.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            } else {
+                Text(liveMetric?.klAbsentReason ?? "KL has not been measured yet.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("training.grpo.objective.live")
+    }
+
+    private var sampleBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("Pinned GRPO variant")

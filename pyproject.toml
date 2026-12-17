@@ -19,13 +19,18 @@ dev = [
   "ruff>=0.5",
   "mypy>=1.10",
 ]
+mlx = [
+  "mlx>=0.22; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "mlx-lm>=0.22; sys_platform == 'darwin' and platform_machine == 'arm64'",
+  "safetensors>=0.4",
+]
 
 [tool.setuptools]
 package-dir = {"" = "engine"}
 
 [tool.setuptools.packages.find]
 where = ["engine"]
-include = ["pip_core*", "pip_eval*", "pip_workbenches*"]
+include = ["pip_core*", "pip_chat*", "pip_eval*", "pip_workbenches*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -47,7 +52,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 "tests/**" = ["B011"]
 
 [tool.mypy]
-packages = ["pip_core", "pip_eval", "pip_workbenches"]
+packages = ["pip_core", "pip_chat", "pip_eval", "pip_workbenches"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]

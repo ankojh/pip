@@ -4,6 +4,10 @@
 // per-step telemetry: token position, vocabulary axes, pre/post-mask nat and
 // bit units, Shannon entropy, top-k margin, truncation/EOS failures and the
 // permanent margin-is-not-certainty notice.
+//
+// P3·1: `init(liveStore:)` renders the live ordered/toggleable processor
+// pipeline (`DecoderLiveTracePanel`) backed by `/v1/labs/decoder/trace`; the
+// default init keeps the M7·3 sample telemetry.
 
 import SwiftUI
 
@@ -156,18 +160,32 @@ public struct LogitPipelineTraceModel: Equatable, Sendable {
 
 public struct LogitPipelineTraceView: View {
     public let model: LogitPipelineTraceModel
+    private let liveStore: PipDecoderLabStore?
 
     public init(model: LogitPipelineTraceModel = LogitPipelineTraceModel()) {
         self.model = model
+        self.liveStore = nil
+    }
+
+    /// Live P3·1 pipeline backed by `/v1/labs/decoder/trace`.
+    public init(liveStore: PipDecoderLabStore) {
+        self.model = LogitPipelineTraceModel()
+        self.liveStore = liveStore
     }
 
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                header
-                stageOrder
-                telemetryTable
-                notices
+                if let liveStore {
+                    DecoderLiveTracePanel(store: liveStore)
+                    Divider()
+                    liveNotices
+                } else {
+                    header
+                    stageOrder
+                    telemetryTable
+                    notices
+                }
             }
             .padding(.vertical, 4)
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -265,6 +283,25 @@ public struct LogitPipelineTraceView: View {
                 .accessibilityIdentifier("decoder.pipeline.step.\(row.tokenPosition)")
                 .accessibilityLabel(Text("Token position \(row.tokenPosition) telemetry"))
             }
+        }
+    }
+
+    private var liveNotices: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label(
+                LogitPipelineTraceModel.marginDisclaimer,
+                systemImage: "exclamationmark.triangle"
+            )
+            .font(.system(size: 11))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("decoder.pipeline.live.margin-disclaimer")
+            .accessibilityLabel(Text("Margin is not grounding certainty. \(LogitPipelineTraceModel.marginDisclaimer)"))
+            Text("Live pipeline: processors run in the order shown; the grammar stage masks illegal tokens exactly and the output is re-validated against the schema after decoding. Sampling is Gumbel-max with a per-step noise vector from the fixed seed, so toggling one processor gives an apples-to-apples diff.")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("decoder.pipeline.live.notes")
         }
     }
 

@@ -106,6 +106,15 @@ public struct TrainingLabView: View {
     public let onRollback: () -> Void
     @State private var selectedSection: TrainingLabSection
 
+    // P2·2 live wiring: the shared store comes from `PipChatStore` inside the
+    // chat window; the separate L4 window and previews fall back to their own.
+    @Environment(\.pipLabsTransport) private var labsTransport
+    @Environment(\.pipTrainingStore) private var sharedTrainingStore
+    @Environment(\.pipTrainingThreadOptions) private var threadOptions
+    @Environment(\.pipAvailableMlxModels) private var fallbackModels
+    @Environment(\.pipOnAdapterChanged) private var onAdapterChanged
+    @StateObject private var ownTrainingStore: PipTrainingStore
+
     public init(
         firewall: TrainingSplitFirewallStatus = TrainingSplitFirewallStatus(),
         datasets: [TrainingDatasetCurationItem] = [],
@@ -123,7 +132,8 @@ public struct TrainingLabView: View {
         onStop: @escaping () -> Void = {},
         onResume: @escaping () -> Void = {},
         onPromote: @escaping () -> Void = {},
-        onRollback: @escaping () -> Void = {}
+        onRollback: @escaping () -> Void = {},
+        trainingStore: PipTrainingStore? = nil
     ) {
         self.firewall = firewall
         self.datasets = datasets
@@ -142,6 +152,18 @@ public struct TrainingLabView: View {
         self.onPromote = onPromote
         self.onRollback = onRollback
         _selectedSection = State(initialValue: initialSection)
+        _ownTrainingStore = StateObject(wrappedValue: trainingStore ?? PipTrainingStore())
+    }
+
+    /// The store that drives the live panels, or nil when only sample
+    /// fixtures are available (no daemon transport attached).
+    private var liveStore: PipTrainingStore? {
+        if let sharedTrainingStore { return sharedTrainingStore }
+        return (labsTransport != nil || ownTrainingStore.isConnected) ? ownTrainingStore : nil
+    }
+
+    private var transportIdentity: ObjectIdentifier? {
+        labsTransport.map { ObjectIdentifier($0) }
     }
 
     public var body: some View {
@@ -153,6 +175,14 @@ public struct TrainingLabView: View {
                 Text("L4 Training Lab · base \(TrainingDisplay.prefix(baseSHA256))…")
                     .font(.system(size: 10, design: .monospaced))
                     .foregroundStyle(.secondary)
+                Spacer()
+                Text(liveStore == nil ? "Sample fixtures" : "Live daemon")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("training.lab.provenance")
+                    .accessibilityLabel(
+                        Text(liveStore == nil ? "Showing sample fixtures; no Pip engine attached" : "Connected to the live Pip engine")
+                    )
             }
             TrainingPromotionBoundaryNotice()
             sectionTabs
@@ -170,6 +200,10 @@ public struct TrainingLabView: View {
         .accessibilityHint(
             Text("Curate firewall-checked datasets, inspect live telemetry and lineage, and promote or roll back only through M5·3 AtomicProfilePointerService.")
         )
+        .task(id: transportIdentity) {
+            guard sharedTrainingStore == nil else { return }
+            ownTrainingStore.attachTransport(labsTransport, fallbackModels: fallbackModels)
+        }
     }
 
     private var header: some View {
@@ -230,7 +264,9 @@ public struct TrainingLabView: View {
                 firewall: firewall,
                 datasets: datasets,
                 qloraDisabledReason: qloraDisabledReason,
-                onCurate: onCurate
+                onCurate: onCurate,
+                liveStore: liveStore,
+                threadOptions: threadOptions
             )
         case .telemetry:
             TrainingTelemetryView(
@@ -238,7 +274,10 @@ public struct TrainingLabView: View {
                 budget: budgets,
                 onPause: onPause,
                 onStop: onStop,
-                onResume: onResume
+                onResume: onResume,
+                liveStore: liveStore,
+                fallbackModels: fallbackModels,
+                onTrainingCompleted: onAdapterChanged
             )
         case .checkpoints:
             CheckpointLineageView(

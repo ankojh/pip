@@ -48,15 +48,20 @@ public struct DPOObjectiveCardView: View {
     public let beta: Double
     public let axes: [DPOEquationAxis]
     public let units: [String]
+    /// P4·1: when non-nil the card reports the live per-step objective values
+    /// streamed by `/v1/labs/training/dpo`.
+    public let liveStore: PipDPOStore?
 
     public init(
         beta: Double = 0.1,
         axes: [DPOEquationAxis] = DPOObjectiveCardView.namedAxes,
-        units: [String] = ["DPO loss nats", "sequence log-probability nats", "binary response mask"]
+        units: [String] = ["DPO loss nats", "sequence log-probability nats", "binary response mask"],
+        liveStore: PipDPOStore? = nil
     ) {
         self.beta = beta
         self.axes = axes
         self.units = units
+        self.liveStore = liveStore
     }
 
     public var body: some View {
@@ -115,6 +120,9 @@ public struct DPOObjectiveCardView: View {
                 .foregroundStyle(.secondary)
                 .accessibilityIdentifier("training.dpo.objective.units")
                 .accessibilityLabel(Text("Objective units: \(units.joined(separator: ", "))."))
+            if let liveStore {
+                LiveObjectiveReadout(store: liveStore)
+            }
         }
         .padding(10)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -125,5 +133,47 @@ public struct DPOObjectiveCardView: View {
         .accessibilityLabel(
             Text("DPO objective card. \(L4Isolation.badge). Isolated predict-only research. Beta scales the reference-relative preference objective and is not a measured KL divergence.")
         )
+    }
+}
+
+// MARK: - P4·1 live objective readout (real /v1/labs/training/dpo metrics)
+
+extension DPOObjectiveCardView {
+    /// Per-step objective values exactly as the engine reported them. No value
+    /// here is derived from `beta` or interpolated between steps.
+    struct LiveObjectiveReadout: View {
+        @ObservedObject var store: PipDPOStore
+
+        var body: some View {
+            VStack(alignment: .leading, spacing: 2) {
+                if let latest = store.latestMetric {
+                    Text("step \(latest.step)/\(latest.totalSteps) · dpo_loss=\(TrainingDisplay.decimal(latest.dpoLoss)) · chosen_reward=\(TrainingDisplay.decimal(latest.chosenReward)) · rejected_reward=\(TrainingDisplay.decimal(latest.rejectedReward))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("training.dpo.objective.live-values")
+                        .accessibilityLabel(
+                            Text("Live objective at step \(latest.step) of \(latest.totalSteps). DPO loss \(TrainingDisplay.decimal(latest.dpoLoss)). Chosen implicit reward \(TrainingDisplay.decimal(latest.chosenReward)). Rejected implicit reward \(TrainingDisplay.decimal(latest.rejectedReward)).")
+                        )
+                    Text("reward_margin=\(TrainingDisplay.decimal(latest.rewardMargin)) · win_accuracy=\(TrainingDisplay.decimal(latest.winAccuracy, places: 4)) · grad_norm=\(TrainingDisplay.decimal(latest.gradNorm))")
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("training.dpo.objective.live-margin")
+                        .accessibilityLabel(
+                            Text("Reward margin \(TrainingDisplay.decimal(latest.rewardMargin)) nats, win accuracy \(TrainingDisplay.decimal(latest.winAccuracy, places: 4)), gradient norm \(TrainingDisplay.decimal(latest.gradNorm)).")
+                        )
+                } else {
+                    Text("No DPO step has been streamed yet; the values above describe the objective, not a measurement.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("training.dpo.objective.live-empty")
+                        .accessibilityLabel(
+                            Text("No DPO step has been streamed yet, so no measured objective value is shown.")
+                        )
+                }
+            }
+        }
     }
 }

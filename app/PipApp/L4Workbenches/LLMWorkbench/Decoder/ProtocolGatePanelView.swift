@@ -4,6 +4,11 @@
 // Each protocol has distinct prerequisites; disabled gates show a concrete
 // reason instead of silently ignoring unsupported requirements. Speculative
 // draft/verify is explicitly not an ordinary logit processor.
+//
+// P3·1: `ProtocolGatePanelModel(liveProbe:)` derives every gate from the live
+// backend probe returned by `/v1/labs/decoder/trace`, and the panel lists the
+// probe flags (raw logits, constrained logits, KV Cache Edit, Speculative
+// Draft/Verify) with their concrete unsupported reasons.
 
 import SwiftUI
 
@@ -131,6 +136,9 @@ public struct DecoderProtocolGateStatus: Identifiable, Equatable, Sendable {
 public struct ProtocolGatePanelModel: Equatable, Sendable {
     public let gates: [DecoderProtocolGateStatus]
     public let capabilitiesProven: Bool
+    /// Live backend probe flags (nil = sample fixture, nothing probed).
+    public let liveProbe: LabDecoderProbe?
+    public let provenanceLabel: String
 
     public init(
         gates: [DecoderProtocolGateStatus] = ProtocolGatePanelModel.sampleGates(),
@@ -138,6 +146,62 @@ public struct ProtocolGatePanelModel: Equatable, Sendable {
     ) {
         self.gates = gates
         self.capabilitiesProven = capabilitiesProven
+        self.liveProbe = nil
+        self.provenanceLabel = "Sample Fixture"
+    }
+
+    /// Gates derived honestly from a live backend probe.
+    public init(liveProbe probe: LabDecoderProbe, provenanceLabel: String) {
+        self.liveProbe = probe
+        self.provenanceLabel = provenanceLabel
+        self.capabilitiesProven = probe.rawLogits.demonstrated
+        self.gates = ProtocolGatePanelModel.liveGates(probe)
+    }
+
+    public static func liveGates(_ probe: LabDecoderProbe) -> [DecoderProtocolGateStatus] {
+        let backend = probe.backend
+        let constrained = probe.rawLogits.supported && probe.constrainedLogits.supported
+        let constrainedReason: String
+        if !constrained {
+            constrainedReason = "required capability 'constrained_logits' is not supported on backend '\(backend)': \(probe.constrainedLogits.reason ?? "not reported")"
+        } else if probe.constrainedLogits.demonstrated {
+            constrainedReason = "raw_logits and constrained_logits demonstrated on live backend '\(backend)' (JSON grammar mask ran this trace)"
+        } else {
+            constrainedReason = "raw_logits demonstrated on live backend '\(backend)'; enable the JSON grammar stage to demonstrate constrained_logits"
+        }
+        return [
+            DecoderProtocolGateStatus(
+                protocolID: .cfgConstrained,
+                enabled: constrained,
+                reasons: [constrainedReason],
+                backendID: backend
+            ),
+            DecoderProtocolGateStatus(
+                protocolID: .classifierFreeGuidance,
+                enabled: false,
+                reasons: [
+                    "required capability 'paired conditional + unconditional passes' is not wired on the live decoder path of backend '\(backend)'"
+                ],
+                backendID: backend
+            ),
+            DecoderProtocolGateStatus(
+                protocolID: .contrastiveDecoding,
+                enabled: false,
+                reasons: [
+                    "required capability 'secondary amateur model' is not available: backend '\(backend)' loads one pinned checkpoint"
+                ],
+                backendID: backend
+            ),
+            DecoderProtocolGateStatus(
+                protocolID: .speculativeDraftVerify,
+                enabled: probe.speculativeDraftVerify.supported,
+                reasons: [
+                    probe.speculativeDraftVerify.reason ?? "pinned draft model identity (secondary_identity) is missing",
+                    "speculative_draft_verify is not an ordinary logit processor"
+                ],
+                backendID: backend
+            )
+        ]
     }
 
     public static func sampleGates() -> [DecoderProtocolGateStatus] {
@@ -185,6 +249,7 @@ public struct ProtocolGatePanelView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 header
+                liveProbeSection
                 protocolPicker
                 if let gate = model.gates.first(where: { $0.protocolID == selectedProtocol }) {
                     gateDetail(gate)
@@ -303,6 +368,62 @@ public struct ProtocolGatePanelView: View {
                 .font(.system(size: 10, design: .monospaced))
                 .accessibilityIdentifier("decoder.protocols.properties.\(protocolID.rawValue)")
         }
+    }
+
+    /// Live backend probe flags (KV Cache Edit, Speculative Draft/Verify, ...).
+    private var liveProbeSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: 8) {
+                Text("Live backend probe")
+                    .font(.system(size: 12, weight: .semibold))
+                Text(model.provenanceLabel)
+                    .font(.system(size: 10, weight: .semibold))
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 1)
+                    .background(Capsule().fill(Color.secondary.opacity(0.12)))
+                    .accessibilityIdentifier("decoder.protocols.probe.provenance")
+            }
+            if let probe = model.liveProbe {
+                probeRow("raw_logits", "Raw logits", probe.rawLogits)
+                probeRow("constrained_logits", "Constrained logits (JSON grammar)", probe.constrainedLogits)
+                probeRow("token_logprobs", "Per-token logprobs", probe.tokenLogprobs)
+                probeRow("kv_cache_edit", "KV Cache Edit", probe.kvCacheEdit)
+                probeRow("speculative_draft_verify", "Speculative Draft/Verify", probe.speculativeDraftVerify)
+            } else {
+                Text("Sample fixture: no live backend has been probed. Run a live decoder trace (Logit pipeline tab) to read real capability flags; KV Cache Edit and Speculative Draft/Verify stay marked unverified until then.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("decoder.protocols.probe.sample")
+            }
+        }
+        .padding(8)
+        .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.06)))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("decoder.protocols.probe")
+    }
+
+    private func probeRow(_ key: String, _ title: String, _ flag: LabDecoderCapabilityFlag) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            HStack(spacing: 6) {
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                Text(flag.supported ? (flag.demonstrated ? "Supported · demonstrated" : "Supported") : "Unsupported")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(flag.supported ? Color.green : Color.orange)
+            }
+            if let reason = flag.reason ?? flag.detail {
+                Text(reason)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("decoder.protocols.probe.\(key)")
+        .accessibilityLabel(
+            Text("\(title): \(flag.supported ? "supported" : "unsupported"). \(flag.reason ?? flag.detail ?? "")")
+        )
     }
 
     private var nonLogitProcessorNotice: some View {

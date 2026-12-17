@@ -5,6 +5,11 @@
 // speculative draft/verify) and the KV cache inspection/editing lab. Every
 // surface is predict-only and isolated from the live desktop; raw tensors never
 // cross into the view layer.
+//
+// P3·1: when a Labs transport is attached (chat window Labs pane or the L4
+// window), the pipeline tab runs live `/v1/labs/decoder/trace` traces through
+// `PipDecoderLabStore` and the protocol gates read the live backend probe.
+// Without a transport the M7·3 sample fixtures are shown, labeled as samples.
 
 import SwiftUI
 
@@ -52,9 +57,24 @@ public enum DecoderLabRegistration {
 /// Root L4 Decoder & KV Lab surface.
 public struct DecoderLabView: View {
     @State private var selectedSection: DecoderLabSection
+    @Environment(\.pipLabsTransport) private var labsTransport
+    @StateObject private var decoderStore: PipDecoderLabStore
 
-    public init(initialSection: DecoderLabSection = .pipeline) {
+    public init(
+        initialSection: DecoderLabSection = .pipeline,
+        store: PipDecoderLabStore? = nil
+    ) {
         _selectedSection = State(initialValue: initialSection)
+        _decoderStore = StateObject(wrappedValue: store ?? PipDecoderLabStore())
+    }
+
+    /// Live wiring is available when the daemon transport is attached.
+    private var isLive: Bool {
+        labsTransport != nil || decoderStore.isConnected
+    }
+
+    private var transportIdentity: ObjectIdentifier? {
+        labsTransport.map { ObjectIdentifier($0) }
     }
 
     public var body: some View {
@@ -76,6 +96,11 @@ public struct DecoderLabView: View {
         .accessibilityHint(
             Text("Choose ordered logit pipeline, protocol gates, speculative draft verify or KV cache lab.")
         )
+        .task(id: transportIdentity) {
+            if let labsTransport {
+                decoderStore.attachTransport(labsTransport)
+            }
+        }
     }
 
     private var header: some View {
@@ -142,9 +167,22 @@ public struct DecoderLabView: View {
     private var sectionContent: some View {
         switch selectedSection {
         case .pipeline:
-            LogitPipelineTraceView()
+            if isLive {
+                LogitPipelineTraceView(liveStore: decoderStore)
+            } else {
+                LogitPipelineTraceView()
+            }
         case .protocols:
-            ProtocolGatePanelView()
+            if isLive, let probe = decoderStore.probe {
+                ProtocolGatePanelView(
+                    model: ProtocolGatePanelModel(
+                        liveProbe: probe,
+                        provenanceLabel: decoderStore.provenanceLabel
+                    )
+                )
+            } else {
+                ProtocolGatePanelView()
+            }
         case .speculative:
             SpeculativeDraftVerifyView()
         case .kv:

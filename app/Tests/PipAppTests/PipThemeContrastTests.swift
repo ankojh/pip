@@ -97,4 +97,33 @@ final class PipThemeContrastTests: XCTestCase {
         XCTAssertEqual(PipSpacing.betweenControls, 16)
         XCTAssertEqual(PipSpacing.betweenSections, 24)
     }
+
+    func testAllColorSchemePresetsMeetBodyContrastFloor() {
+        for preset in PipColorSchemePreset.allCases {
+            for appearance in PipAppearance.allCases {
+                let tokens = PipPaletteTokens.resolve(appearance, preset: preset)
+                XCTAssertTrue(
+                    tokens.contrastAudit().isEmpty,
+                    "\(preset.rawValue)/\(appearance) palette has failures: \(tokens.contrastAudit())"
+                )
+                for pair in tokens.bodyContrastPairs {
+                    XCTAssertGreaterThanOrEqual(
+                        pair.measuredRatio,
+                        PipPaletteTokens.minimumBodyContrast,
+                        "\(preset.rawValue)/\(appearance) / \(pair.usage) is \(pair.measuredRatio):1"
+                    )
+                }
+            }
+        }
+    }
+
+    func testDefaultColorSchemePresetIsLinearAndAppearancePreferenceResolves() {
+        XCTAssertEqual(PipColorSchemePreset.defaultPreset, .linear)
+        let darkTheme = PipResolvedTheme(appearance: .dark)
+        XCTAssertEqual(darkTheme.preset, .linear)
+        XCTAssertEqual(darkTheme.palette, PipPaletteTokens.linearDark)
+        XCTAssertEqual(PipAppearancePreference.system.resolvedAppearance(system: .dark), .dark)
+        XCTAssertEqual(PipAppearancePreference.dark.resolvedAppearance(system: .light), .dark)
+        XCTAssertEqual(PipAppearancePreference.light.resolvedAppearance(system: .dark), .light)
+    }
 }

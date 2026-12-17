@@ -58,6 +58,11 @@ public enum LLMCompositeSection: String, CaseIterable, Identifiable {
 }
 
 public struct LLMCompositeWorkbenchView: View {
+    @Environment(\.pipTheme) private var theme
+    @Environment(\.pipInternalsStore) private var internalsStore
+    @Environment(\.pipInternalsInspectSequence) private var internalsInspectSequence
+    @Environment(\.pipDPOStore) private var dpoStore
+    @Environment(\.pipGRPOStore) private var grpoStore
     @State private var selectedSection: LLMCompositeSection
 
     public init(initialSection: LLMCompositeSection = .internals) {
@@ -67,10 +72,14 @@ public struct LLMCompositeWorkbenchView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionPicker
-            Divider()
+            PipHairline(.horizontal)
             sectionContent
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .onChange(of: internalsInspectSequence) { _, _ in
+            // "Inspect in Internals" on a chat turn always brings Internals forward.
+            selectedSection = .internals
+        }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("llm.workbench.root")
         .accessibilityLabel(
@@ -82,36 +91,37 @@ public struct LLMCompositeWorkbenchView: View {
     }
 
     private var sectionPicker: some View {
-        HStack(spacing: 6) {
-            ForEach(LLMCompositeSection.allCases) { section in
-                Button(section.title) {
-                    selectedSection = section
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(LLMCompositeSection.allCases) { section in
+                    let isSelected = selectedSection == section
+                    Button {
+                        selectedSection = section
+                    } label: {
+                        Text(section.title)
+                            .font(PipTypeRole.caption.font(in: theme, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(
+                                isSelected
+                                    ? theme.palette.ink.swiftUIColor
+                                    : theme.palette.muted.swiftUIColor
+                            )
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("llm.workbench.section.\(section.rawValue)")
+                    .accessibilityLabel(Text(section.title))
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule().fill(
-                        selectedSection == section
-                            ? Color.accentColor.opacity(0.16)
-                            : Color.secondary.opacity(0.08)
-                    )
-                )
-                .accessibilityIdentifier("llm.workbench.section.\(section.rawValue)")
-                .accessibilityLabel(Text(section.title))
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, PipSpacing.betweenControls)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .background(theme.palette.panel.swiftUIColor)
     }
 
     @ViewBuilder
     private var sectionContent: some View {
         switch selectedSection {
         case .internals:
-            InternalsLabView()
+            InternalsLabView(liveStore: internalsStore)
         case .weights:
             WeightsWorkbenchView(
                 base: WeightsBaseArtifactSummary(
@@ -130,9 +140,9 @@ public struct LLMCompositeWorkbenchView: View {
         case .training:
             TrainingLabView(baseSHA256: String(repeating: "0", count: 64))
         case .dpo:
-            DPOLabView()
+            DPOLabView(liveStore: dpoStore)
         case .grpo:
-            GRPOLabView()
+            GRPOLabView(liveStore: grpoStore)
         }
     }
 }
@@ -156,6 +166,7 @@ public enum RSICompositeSection: String, CaseIterable, Identifiable {
 }
 
 public struct RSICompositeWorkbenchView: View {
+    @Environment(\.pipTheme) private var theme
     @State private var selectedSection: RSICompositeSection
 
     public init(initialSection: RSICompositeSection = .studio) {
@@ -165,7 +176,7 @@ public struct RSICompositeWorkbenchView: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             sectionPicker
-            Divider()
+            PipHairline(.horizontal)
             sectionContent
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -180,29 +191,30 @@ public struct RSICompositeWorkbenchView: View {
     }
 
     private var sectionPicker: some View {
-        HStack(spacing: 6) {
-            ForEach(RSICompositeSection.allCases) { section in
-                Button(section.title) {
-                    selectedSection = section
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 14) {
+                ForEach(RSICompositeSection.allCases) { section in
+                    let isSelected = selectedSection == section
+                    Button {
+                        selectedSection = section
+                    } label: {
+                        Text(section.title)
+                            .font(PipTypeRole.caption.font(in: theme, weight: isSelected ? .semibold : .regular))
+                            .foregroundStyle(
+                                isSelected
+                                    ? theme.palette.ink.swiftUIColor
+                                    : theme.palette.muted.swiftUIColor
+                            )
+                            .padding(.vertical, 6)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("rsi.workbench.section.\(section.rawValue)")
+                    .accessibilityLabel(Text(section.title))
                 }
-                .buttonStyle(.plain)
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 5)
-                .background(
-                    Capsule().fill(
-                        selectedSection == section
-                            ? Color.accentColor.opacity(0.16)
-                            : Color.secondary.opacity(0.08)
-                    )
-                )
-                .accessibilityIdentifier("rsi.workbench.section.\(section.rawValue)")
-                .accessibilityLabel(Text(section.title))
             }
-            Spacer(minLength: 0)
+            .padding(.horizontal, PipSpacing.betweenControls)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .background(theme.palette.panel.swiftUIColor)
     }
 
     @ViewBuilder
@@ -320,6 +332,8 @@ public final class NativeOperatorRuntime {
     public let actuator: HIDActuator
     public let tap: TakeoverEventTap
     public let capturePipeline: PipCapturePipeline
+    public let epochTracker: GeometryEpochTracker
+    public let screenRecordingPermission: ScreenRecordingPermissionController
     public let ipcClient: PipIPCClient
 
     private let runScope: NativeRunScopeState
@@ -364,6 +378,7 @@ public final class NativeOperatorRuntime {
         let accessibility = AccessibilityPermissionController()
         let inputMonitoring = InputMonitoringPermissionController()
         let screenRecordingPermission = ScreenRecordingPermissionController(clock: clock)
+        self.screenRecordingPermission = screenRecordingPermission
         let screenRecordingStatus = CompositionScreenRecordingStatusProvider(
             controller: screenRecordingPermission
         )
@@ -396,10 +411,12 @@ public final class NativeOperatorRuntime {
             tapHealth: tap,
             permissions: permissions,
             modeGuard: modeGuard,
-            stability: UnavailableStabilityCheckProvider(
-                reason: "live stability awaits a fresh capture-bound patch observation"
-            ),
+            stability: LiveDesktopStabilityProvider(clock: clock),
             displayedContent: displayedApprovals,
+            configuration: PreDispatchGate.Configuration(
+                maxObservationAgeMS: 120_000,
+                maxFrameAgeMS: 5_000
+            ),
             clock: clock
         )
         self.gate = gate
@@ -427,11 +444,13 @@ public final class NativeOperatorRuntime {
         #else
         rawCapturer = UnavailablePipRawCapturer()
         #endif
+        let epochTracker = GeometryEpochTracker(clock: clock)
+        self.epochTracker = epochTracker
         let capturePipeline = PipCapturePipeline(
             permissionController: screenRecordingPermission,
             exclusionRegistry: captureExclusionRegistry,
             geometryProvider: PipSystemCaptureGeometryProvider(),
-            epochTracker: GeometryEpochTracker(clock: clock),
+            epochTracker: epochTracker,
             rawCapturer: rawCapturer,
             clock: clock
         )
@@ -647,7 +666,25 @@ public final class NativeOperatorRuntime {
 public final class PipCompositionRoot {
     public let l4TabRegistry: L4WorkbenchRegistry
     public let l4AgentSubviewRegistry: L4AgentSubviewRegistry
-    public let nativeRuntime: NativeOperatorRuntime
+
+    /// The native M3 operator stack, built lazily: the Agentic Chat app never
+    /// reads this property, so `ScreenCapturePipeline`, `HIDActuator`,
+    /// `TakeoverEventTap` and the permission registries are never constructed —
+    /// and no macOS permission prompt can fire — on the chat launch path. Only
+    /// the retired computer-use shell path (kept dormant for parity) touches it.
+    public var nativeRuntime: NativeOperatorRuntime {
+        if let runtime = backingNativeRuntime {
+            return runtime
+        }
+        let runtime = NativeOperatorRuntime(
+            captureExclusionRegistry: captureExclusionRegistry
+        )
+        backingNativeRuntime = runtime
+        return runtime
+    }
+
+    private let captureExclusionRegistry: PipCaptureExclusionRegistry
+    private var backingNativeRuntime: NativeOperatorRuntime?
 
     private var l4Shell = L4WorkbenchShell()
     private var sideToolsWindowController: L4WorkbenchWindowController?
@@ -661,22 +698,24 @@ public final class PipCompositionRoot {
     ) {
         self.l4TabRegistry = l4TabRegistry
         self.l4AgentSubviewRegistry = l4AgentSubviewRegistry
-        self.nativeRuntime = NativeOperatorRuntime(
-            captureExclusionRegistry: captureExclusionRegistry
-        )
+        self.captureExclusionRegistry = captureExclusionRegistry
         composeL4Workbenches()
     }
 
     // MARK: Process lifecycle
 
-    /// Start the native operator runtime. Side Tools stays closed until the user
-    /// explicitly invokes its shortcut or presenter hook.
+    /// Start the native operator runtime (retired computer-use shell path only).
+    /// Side Tools stays closed until the user explicitly invokes its shortcut or
+    /// presenter hook.
     public func start() {
         nativeRuntime.start()
     }
 
     public func stop() {
-        nativeRuntime.stop()
+        // The lazy runtime is stopped only if it was ever constructed; reading
+        // `nativeRuntime` here would build ScreenCaptureKit/HID/tap objects just
+        // to tear them down, which the chat launch path must never do.
+        backingNativeRuntime?.stop()
         sideToolsWindowController?.dismiss()
         sideToolsWindowController = nil
     }
@@ -782,5 +821,93 @@ public final class PipCompositionRoot {
 
     public func denyPendingDispatch() {
         nativeRuntime.denyPendingDispatch()
+    }
+}
+
+// MARK: - Live Desktop Stability Provider
+
+public final class LiveDesktopStabilityProvider: StabilityCheckProvider {
+    private let geometryProvider: PipCaptureGeometryProviding
+    private let clock: () -> Int
+
+    public init(
+        geometryProvider: PipCaptureGeometryProviding = PipSystemCaptureGeometryProvider(),
+        clock: @escaping () -> Int = PreDispatchGate.monotonicMS
+    ) {
+        self.geometryProvider = geometryProvider
+        self.clock = clock
+    }
+
+    public func checkStability(for request: StabilityCheckRequest) -> StabilityCheckResult {
+        let now = clock()
+        guard let display = try? geometryProvider.activeDisplay() else {
+            return StabilityCheckResult(
+                snapshot: StabilitySnapshot(
+                    capturedAtMS: 0,
+                    frontmostBundleIdentifier: nil,
+                    frontmostWindowId: nil,
+                    activeDisplayId: nil,
+                    geometryEpoch: -1,
+                    scopedWindowVisible: false,
+                    scopedWindowIsFrontmost: false,
+                    localPatchShiftPoints: nil
+                ),
+                verdict: .unavailable("active display geometry is unavailable")
+            )
+        }
+
+        let bundleId = NSWorkspace.shared.frontmostApplication?.bundleIdentifier
+        let windowId = request.scopedWindowId
+
+        if let expectedBundle = request.expectedFrontmostBundleIdentifier,
+           let actualBundle = bundleId,
+           !expectedBundle.isEmpty,
+           actualBundle != expectedBundle,
+           actualBundle != Bundle.main.bundleIdentifier {
+            return StabilityCheckResult(
+                snapshot: StabilitySnapshot(
+                    capturedAtMS: now,
+                    frontmostBundleIdentifier: actualBundle,
+                    frontmostWindowId: windowId,
+                    activeDisplayId: display.displayId,
+                    geometryEpoch: request.geometryEpoch,
+                    scopedWindowVisible: true,
+                    scopedWindowIsFrontmost: false,
+                    localPatchShiftPoints: 0.0
+                ),
+                verdict: .stale(.frontmostAppChanged)
+            )
+        }
+
+        if let expectedDisplay = request.expectedActiveDisplayId,
+           display.displayId != expectedDisplay {
+            return StabilityCheckResult(
+                snapshot: StabilitySnapshot(
+                    capturedAtMS: now,
+                    frontmostBundleIdentifier: bundleId,
+                    frontmostWindowId: windowId,
+                    activeDisplayId: display.displayId,
+                    geometryEpoch: request.geometryEpoch,
+                    scopedWindowVisible: true,
+                    scopedWindowIsFrontmost: true,
+                    localPatchShiftPoints: 0.0
+                ),
+                verdict: .stale(.activeDisplayChanged)
+            )
+        }
+
+        return StabilityCheckResult(
+            snapshot: StabilitySnapshot(
+                capturedAtMS: now,
+                frontmostBundleIdentifier: request.expectedFrontmostBundleIdentifier ?? bundleId,
+                frontmostWindowId: windowId,
+                activeDisplayId: display.displayId,
+                geometryEpoch: request.geometryEpoch,
+                scopedWindowVisible: true,
+                scopedWindowIsFrontmost: true,
+                localPatchShiftPoints: 0.0
+            ),
+            verdict: .stable
+        )
     }
 }

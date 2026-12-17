@@ -94,23 +94,45 @@ public struct ReasoningWorkbenchView: View {
     public static let displayName = "Reasoning Workbench"
     public static let disclosureLevel = "L4"
 
+    @Environment(\.pipTheme) private var theme
     @State private var selectedSection: ReasoningSection
+    @State private var detailsExpanded = false
 
     public init(initialSection: ReasoningSection = .inspector) {
         _selectedSection = State(initialValue: initialSection)
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            isolationBanner
-            provenanceLegend
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                statusStrip
+                if detailsExpanded {
+                    VStack(alignment: .leading, spacing: 8) {
+                        isolationBanner
+                        provenanceLegend
+                    }
+                    .padding(10)
+                    .background(theme.palette.panel.swiftUIColor)
+                    .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
+                            .stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1)
+                    )
+                }
+            }
+            .padding(.horizontal, PipSpacing.betweenControls)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+
             sectionTabs
-            Divider()
+                .padding(.horizontal, PipSpacing.betweenControls)
+            PipHairline(.horizontal)
             sectionContent
+                .padding(PipSpacing.betweenControls)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.palette.canvas.swiftUIColor)
         .focusable(true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("reasoning.tab.root")
@@ -119,21 +141,49 @@ public struct ReasoningWorkbenchView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
             Text("Reasoning Workbench")
-                .font(.system(size: 17, weight: .semibold))
-            Text(L4Isolation.badge)
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                .accessibilityLabel(Text(L4Isolation.badge))
-            Spacer()
+                .font(PipTypeRole.body.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+            Spacer(minLength: 0)
             Text("L4 · \(ReasoningTabRegistration.owningTicket)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityLabel(Text("Disclosure level L4, owned by M6·1"))
         }
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text(L4Isolation.badge)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .accessibilityLabel(Text(L4Isolation.badge))
+
+            Spacer(minLength: 0)
+
+            Button {
+                detailsExpanded.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Text(detailsExpanded ? "Hide legend & scope" : "Legend & scope")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                        .font(.system(size: 9, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(detailsExpanded ? "Hide provenance legend and isolation details" : "Show provenance legend and isolation details"))
+        }
+        .font(PipTypeRole.caption.font(in: theme))
     }
 
     private var isolationBanner: some View {
@@ -164,29 +214,21 @@ public struct ReasoningWorkbenchView: View {
     }
 
     private var sectionTabs: some View {
-        HStack(spacing: 8) {
-            ForEach(ReasoningSection.allCases) { section in
-                Button {
-                    selectedSection = section
-                } label: {
-                    Label(section.title, systemImage: section.symbolName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(
-                                selectedSection == section
-                                    ? Color.accentColor.opacity(0.16)
-                                    : Color.secondary.opacity(0.08)
-                            )
-                        )
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(ReasoningSection.allCases) { section in
+                    PipUnderlineTab(
+                        section.title,
+                        isSelected: selectedSection == section,
+                        role: .metadata
+                    ) {
+                        selectedSection = section
+                    }
+                    .accessibilityIdentifier(section.accessibilityIdentifier)
+                    .accessibilityLabel(Text(section.title))
+                    .accessibilityAddTraits(selectedSection == section ? [.isSelected] : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(section.accessibilityIdentifier)
-                .accessibilityLabel(Text(section.title))
-                .accessibilityAddTraits(selectedSection == section ? [.isSelected] : [])
             }
-            Spacer(minLength: 0)
         }
     }
 

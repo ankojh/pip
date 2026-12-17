@@ -1,18 +1,47 @@
 # Working on Pip
 
-**Read [PLAN.md](./PLAN.md) before changing this repository.** It is the product specification and delivery plan for Pip: a minimalist, highly customizable macOS computer-use tool built to work reliably across any desktop task, paired with opt-in side tools for deep manipulation of LLM, agent, reasoning, and RSI flows. Follow the user's current request first. The plan describes intended behavior; verify the actual state of the checkout before assuming anything exists.
+Pip is a native macOS **Agentic Chat app**: a local-first LLM conversation window with
+honest reasoning traces, structured tool calling behind approval gates, durable threads,
+and expandable detail panes that reach deep LLM / agent / reasoning / RSI research
+workbenches on demand. Follow the user's current request first.
+
+**Read [PLAN.md](./PLAN.md) before changing the engine under `engine/pip_core/` or the L4
+workbenches.** It is the specification for Pip's earlier macOS computer-use operator
+(milestones M0·1–M9·2) and still governs the contracts that survived the pivot: frozen
+Schema v1, the [customization contract](./PLAN.md#06-customization), the
+[evidence rules](./PLAN.md#05-evidence), the [side tools](./PLAN.md#07-side-tools)
+workbenches, the [boundaries](./PLAN.md#10-boundaries) and the
+[verification checks](./PLAN.md#12-verification). Its *delivery phases* describe the
+retired default experience: ScreenCaptureKit capture, HID actuation, the floating
+operator bar and the macOS privacy prompts are no longer on any launch path. The plan
+describes intended behavior; verify the actual state of the checkout before assuming
+anything exists.
+
+## Layout
+
+| Path | Role |
+| --- | --- |
+| `engine/pip_chat/` | The chat engine: providers, reasoning extraction, tool registry + workspace sandbox, agent loop, SQLite store, loopback HTTP+SSE daemon. |
+| `app/PipApp/Chat/` | The SwiftUI chat app: models, streaming client + SSE parser, engine process manager, store, window/sidebar/transcript/composer views, Inspector panes. |
+| `app/PipApp/Main/` | The executable entry point: `main.swift` CLI flags, `PipChatAppCoordinator`, `PipAppMenuBuilder`, `PipCompositionRoot`. |
+| `engine/pip_core/`, `app/PipApp/{Capture,Actuator,Safety,Permissions,IPCClient,L0Bar,L1Popover,L2Drawer,L3Inspector}` | The retired computer-use engine and floating shell. Kept compiled and under test; never started from the launch path. |
+| `engine/pip_workbenches/`, `app/PipApp/L4Workbenches/` | Deep research workbenches, reachable from the Inspector's Labs pane. |
 
 ## Start a change
 
 1. Check the working tree, applicable instructions, and existing tests. Preserve unrelated edits. For planning-only requests, edit documentation only.
-2. Identify the requested capability and the smallest relevant item in [delivery](./PLAN.md#11-delivery). With no more specific direction, start at the earliest unmet milestone (Phase 1 builds flawless computer use before Phase 2 adds L4 side-tool workbenches). Do not scaffold future subsystems early.
-3. State the user outcome (main computer-use capability vs. secondary side tool), the progressive-disclosure level it lives at (L0–L4), the trace/evidence it produces, and how success will be tested. Define an independent evaluation condition before tuning.
-4. Read [experience](./PLAN.md#02-experience), [boundaries](./PLAN.md#10-boundaries), and the relevant technical sections. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence).
+2. Identify the requested capability and the smallest surface that delivers it. Work on the chat app (engine, window, panes) unless the request is explicitly about the dormant computer-use engine or a workbench. Do not scaffold future subsystems early, and do not revive a retired computer-use path into the launch loop without being asked.
+3. State the user outcome (main chat capability vs. secondary workbench), where it sits on the disclosure ladder (`Chat Window → Sidebar → Inspector Panes → L4 Deep Workbenches`), the evidence it produces (stored turn, tool call row, reasoning trace, SSE event), and how success will be tested. Define an independent evaluation condition before tuning.
+4. For any customizable control or preset, follow the [customization contract](./PLAN.md#06-customization). For LLM, agent, reasoning, or RSI workbenches, read [side tools](./PLAN.md#07-side-tools). For schema or trace changes, review [evidence](./PLAN.md#05-evidence). Chat wire contracts live in `engine/pip_chat/contracts.py` and are mirrored by `app/PipApp/Chat/Models/ChatModels.swift`; change both together.
 5. Use the project's actual build and test tools in [Runnable commands](#runnable-commands). Keep those commands accurate when setup, lint, type-check, test, or launch behavior changes, and verify them from a clean checkout.
 
 ## Runnable commands
 
-Verified on linux-x64 and on macOS 27.2 arm64 with Python 3.12 through `uv` across the implemented engine milestones M0·1 through M9·2 (synthetic fixtures and deterministic local checks only). The SwiftPM app is macOS 14+ only; see the Swift section below.
+Verified on macOS 27.2 arm64 with Python 3.12 through `uv` (synthetic fixtures and
+deterministic local checks only). The pre-pivot engine milestones (M0·1–M9·2) were also
+verified on linux-x64; the chat engine under `engine/pip_chat/` and `tests/chat/` has
+**not** been run on linux-x64 and is unverified there. The SwiftPM app is macOS 14+
+only; see the Swift section below.
 
 ```bash
 # 1. Create the environment and install the editable engine + dev tools.
@@ -24,19 +53,25 @@ uv pip install --python .venv/bin/python -e ".[dev]"
 .venv/bin/mypy engine
 .venv/bin/pytest -v
 
-# 3. Launch the permission-free IPC handshake (no screen capture, no desktop effect).
+# 3. Run the chat engine by hand on loopback (prints one PIP_CHAT_READY line).
+.venv/bin/python -m pip_chat.daemon
+
+# 4. Launch the permission-free IPC handshake of the retired computer-use
+#    transport (no screen capture, no desktop effect).
 .venv/bin/python -m pip_core.ipc.handshake
 
-# 4. Regenerate the committed Schema v1 goldens after a contract change.
+# 5. Regenerate the committed Schema v1 goldens after a contract change.
 .venv/bin/python -m pip_core.schemas.generate_goldens
 ```
 
-Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`, `make handshake`, `make check`.
+Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test`,
+`make chat-daemon`, `make handshake`, `make check`.
 
-Expected result across the M0·1–M9·2 engine: `ruff` and `mypy` report no issues,
-and `pytest` passes the full suite with only the real-model weight-dependent paths
-skipped (macOS 27.2 arm64: **1963 passed, 8 skipped, 0 failed**). The suite covers
-schema goldens/validation/hooks, catalog/perception/models,
+Expected result: `ruff` and `mypy` report no issues (268 source files), and `pytest`
+passes the full suite with only the real-model weight-dependent paths skipped
+(macOS 27.2 arm64: **2215 passed, 8 skipped, 0 failed** in ~199s). The suite covers the
+chat engine (providers/reasoning/tools/agent loop, store, daemon — 245 tests under
+`tests/chat/`), schema goldens/validation/hooks, catalog/perception/models,
 IPC framing/envelope/session/queues/ledger/control-plane/live socket/subprocess
 handshake, operator state machine/context/ledger/policy,
 contracts, store, the M2 decision stack and closed-loop benchmark,
@@ -59,44 +94,83 @@ within the declared float64 parity tolerance elsewhere, because numpy routes the
 reference forward through the host BLAS; and the M1/M4 suites report a
 host-specific honest gate status (`unverified_excluded_on_linux` /
 `blocked_unverified_on_linux_x64` on linux, `unverified_manual_required` /
-`blocked_missing_real_model_and_native_evidence` on macOS).
+`blocked_missing_real_model_and_native_evidence` on macOS). Those two gates belong to
+the retired computer-use operator and are not claims about the chat app.
 
 Evidence boundaries are explicit: every automated check above is
-`synthetic_automated` fixture evidence on both hosts. They do not establish
-real-model VLM accuracy, native macOS capture/input-dispatch reliability, or
-native Stop/Take Over behaviour under load. The skips are the real-model paths
-that need local weights no host here has.
+`synthetic_automated` fixture evidence. The chat tests drive a fake
+in-process OpenAI-compatible SSE server and scripted providers, so they establish
+protocol, store, policy and approval behavior — **not** real-model answer quality,
+tool-use competence on a live model, or any third-party endpoint's behavior. They also
+do not establish native macOS capture/input-dispatch reliability or native
+Stop/Take Over behaviour; the skips are the real-model paths that need local weights
+no host here has.
 
 Swift: `cd app && swift build && swift test` (also `make swift-test`) requires
 macOS 14+ with a Swift 5.9+ toolchain, so it stays **unverified on linux-x64**,
 where no Swift toolchain exists. It is **verified on macOS 27.2 arm64 with Swift
-6.4.2**: `swift build` is clean and `swift test` passes 263 tests with 0 failures
-across all five bundles (`PipSchemaTests` 13, `PipAppTests` 116,
+6.4.2**: `swift build` is clean and `swift test` passes 357 tests with 0 failures
+across all five bundles (`PipSchemaTests` 13, `PipAppTests` 210,
 `NativeIntegrationTests` 6, `CaptureTests` 49, `ActuatorTests` 79). Those bundles
 are harness/fake-driven: they contain no capture, actuation, AX or permission call,
-so a green `swift test` is still **synthetic fixture** evidence and never native
-actuation evidence. The app lives in `app/` and shares the committed goldens under
-`schemas/v1/goldens/`; `app/.build/out/Products/Debug/PipApp --verify-goldens
-schemas/v1/goldens` decodes all 40 of them from the compiled binary, and `--print`
-and `--help` exit 0 without opening a window or touching a permission.
-Cross-language contract parity (wire keys, enum raw values, shared constants,
-manifest coverage) is checked automatically on Linux too by
-`tests/swift/test_swift_parity.py`. Labels used in reports: synthetic fixture /
-unverified platform — never claim native actuation evidence from this suite.
+no window is opened and no daemon process is spawned, so a green `swift test` is still
+**synthetic fixture** evidence and never native actuation or live-GUI evidence. The app
+lives in `app/` and shares the committed goldens under `schemas/v1/goldens/`;
+`app/.build/out/Products/Debug/PipApp --verify-goldens schemas/v1/goldens` decodes all
+40 of them from the compiled binary, and `--print` and `--help` exit 0 without opening a
+window or touching a permission. Cross-language contract parity (wire keys, enum raw
+values, shared constants, manifest coverage, `Main/` import isolation and the
+entry-point cutover) is checked by `tests/swift/test_swift_parity.py`,
+`tests/swift/test_composition_root_parity.py` and `tests/swift/test_m1_shell_parity.py`,
+which read the Swift sources as text and therefore run on any host, Linux included.
+Labels used in reports: synthetic fixture / unverified platform — never claim native
+actuation evidence from this suite.
 
-Launching the shell itself (`PipApp` with no arguments) starts the floating window
-and the composition root; that path is **unverified** here and is the only one that
-can reach a macOS permission prompt.
+```bash
+# 6. Assemble the macOS app bundle (macOS only).
+make app-bundle
+app/build/Pip.app/Contents/MacOS/PipApp --help
+app/build/Pip.app/Contents/MacOS/PipApp --print
+app/build/Pip.app/Contents/MacOS/PipApp --verify-goldens schemas/v1/goldens
+```
+
+`make app-bundle` builds `app/build/Pip.app` at `CFBundleShortVersionString 0.3.0` with
+an `Info.plist` that declares **no** `NSScreenCaptureUsageDescription` and **no**
+`NSAppleEventsUsageDescription`, because the chat app never captures the screen, posts
+synthetic input or sends Apple Events. `Contents/Resources/pip-config.json` carries
+`repo_root`, `python_path` and `chat_base_url`; `chat_base_url` seeds the provider
+endpoint on a **first** launch only (after that the value persisted by the Settings pane
+wins, so a user's endpoint survives restarts). All three CLI flags above exit 0 from the
+bundled binary without opening a window or reaching a permission.
+
+A live loopback smoke check of the engine (`.venv/bin/python -m pip_chat.daemon --db
+<throwaway>`) confirms the one-line `PIP_CHAT_READY` payload, a 64-hex per-launch token,
+`401` for an unauthenticated request, `200` for authenticated `GET /health` and
+`GET /tools` (nine built-in tools, with `write_file`/`edit_file`/`run_shell` at `ask` and
+`http_fetch` at `disabled`), a `0o600` database file, and exit code 0 on `SIGTERM`. Run
+it against a temporary database — never the user's `~/Library/Application Support/Pip/`
+one — and no model needs to be reachable: discovery fails soft to an empty model list.
+
+Launching the app itself (`PipApp` with no arguments, or opening `Pip.app`) starts the
+Dock app, the chat window and the loopback chat daemon. That path is **unverified**
+here: no automated check in this repository opens a window, clicks a control, or
+observes a macOS permission prompt, so "zero permission prompts on launch" rests on
+source-level facts (no privacy keys in `Info.plist`; `PipCompositionRoot.nativeRuntime`
+is lazy and unread on the chat path; parity tests assert the entry point dispatches to
+`PipChatAppMain`) plus manual review — never on a test result. Real-model answers need a
+local OpenAI-compatible server (Ollama / LM Studio) that no test starts.
 
 ## Core engineering principles
 
-- **Computer use first.** The main product is a rock-solid, general macOS computer-use operator—accurate perception and Retina/multi-display grounding, reliable input dispatch, multi-signal verification, recovery, and instant Stop/Take Over. Side tools for LLM, agent, reasoning, and RSI manipulation are secondary workbenches built on the same typed runtime contracts; never let them slow down, destabilize, or clutter the main operator.
-- **Minimal by default, deep on demand.** Keep the default L0 floating bar whisper-quiet and uncluttered. Reveal deeper controls strictly through progressive disclosure (`L0 Minimal Bar → L1 Quick Controls → L2 Step Drawer → L3 Stage Tuning → L4 Side-Tool Workbenches`). Never push advanced knobs, telemetry panels, or side-tool chrome onto everyday surfaces.
-- **Keep Pip general.** Build an operator that can observe, ground, reason, act, verify, and recover across unfamiliar apps and workflows. No privileged app, hardcoded target, lookup table of answers, or scripted success path. Keep evaluator ground truth strictly outside the operator's inputs.
-- **Screen-first baseline, honest capabilities.** Pixels plus mouse/keyboard are the universal default; optional channels (macOS AX, OCR, window metadata, DOM) must be explicitly labeled and composable. Use startup capability detection. Never fabricate model internals, logprobs, scores, or verification outcomes.
-- **Real, reversible customization.** Every user-facing knob, hook, or override must reach real runtime behavior, show up in recorded traces/diffs, persist cleanly in profiles, and support reset. Disable unsupported controls with a clear reason instead of silently ignoring them. Support keyboard access and safe predict-only previews without requiring source edits.
-- **Strict execution and RSI boundaries.** Separate prediction/reasoning from actuation. Route every real desktop effect through the permission, consequence, and pre-dispatch stability boundary. Keep replays, interventions, weight surgery/merges, standalone training jobs, and RSI cycles isolated on cloned checkpoints with live input disabled and base weights immutable. An RSI flow must never weaken permission gates, consequence approvals, Stop/Take Over, privacy redaction, or evaluator isolation; any promoted self-improvement must pass held-out regression checks and remain versioned with one-click rollback.
-- **Safe test environments and privacy.** Develop against synthetic, resettable worlds or disposable local surfaces. Never exercise live personal accounts, grant system permissions, publish private artifacts, or send external communications as part of tests. Keep personal captures, traces, prompts, model weights, API keys, and local databases outside the repository. Use invented fixtures and keep test examples from becoming production assumptions.
+- **Agentic chat first.** The main product is a rock-solid local-first chat app—streaming conversation, honest reasoning traces, structured multi-step tool calling with approval gates, durable forkable threads, and instant cancel. Deep research workbenches for LLM, agent, reasoning, and RSI manipulation are secondary surfaces built on the same typed runtime contracts, reachable from the Labs pane; never let them slow down, destabilize, or clutter the chat.
+- **Minimal by default, deep on demand.** The default window is sidebar + transcript + composer, with thinking blocks collapsed and the Inspector hidden. Reveal deeper controls strictly through progressive disclosure (`Chat Window → Sidebar → Inspector Panes (Reasoning / Tools / Settings / Labs) → L4 Deep Workbenches`). Never push advanced knobs, telemetry panels, or workbench chrome onto everyday surfaces.
+- **Keep Pip general.** Any OpenAI-compatible endpoint and any model the endpoint serves. No privileged provider, hardcoded model list, lookup table of answers, or scripted success path. Tools are general-purpose and workspace-scoped, and the agent loop must cope with models that stream tool calls natively, emit them as fenced blocks, or emit none at all.
+- **Local-first baseline, honest capabilities.** A loopback provider (Ollama / LM Studio) is the universal default; a remote endpoint requires an explicit `allow_remote` opt-in plus a Keychain-stored key, and must be visibly labeled. Never fabricate reasoning traces, token counts, model internals, logprobs, scores, or tool results. Reasoning provenance is reported as `native`, `tag_parsed` or `unavailable`, never inferred.
+- **Real, reversible customization.** Every user-facing knob, hook, or override—model, endpoint, reasoning effort, system prompt, temperature, step budget, per-tool policy, workspace root—must reach real runtime behavior, show up in the stored thread/turn record, persist cleanly, and support reset. Disable unsupported controls with a clear reason instead of silently ignoring them. Support keyboard access and safe previews without requiring source edits.
+- **Strict execution boundaries.** Separate generation from side effects. Every filesystem-write, edit, or shell tool call passes the per-tool policy (`auto` / `ask` / `disabled`) and a verbatim approval banner before it runs; a denial is returned to the model as a tool error, never silently skipped. The workspace sandbox canonicalizes paths and rejects `..` and symlink escapes; `http_fetch` stays disabled by default and refuses loopback, private, link-local and cloud-metadata addresses. The daemon binds loopback only with a per-launch `X-Pip-Token`, and API keys live in the macOS Keychain—never in SQLite, arguments, or logs.
+- **Retired paths stay retired.** ScreenCaptureKit capture, HID actuation, event taps, the floating operator bar and their permission prompts are out of the default experience. Their modules stay compiled and under test for contract parity, but nothing on the launch path constructs or starts them, and the bundle declares no screen-capture or Apple Events privacy key. Reviving any of it is a product decision, not a refactor.
+- **Strict RSI boundaries.** Keep replays, interventions, weight surgery/merges, standalone training jobs, and RSI cycles isolated on cloned checkpoints with live input disabled and base weights immutable. An RSI flow must never weaken tool-approval gates, permission gates, cancellation, privacy redaction, or evaluator isolation; any promoted self-improvement must pass held-out regression checks and remain versioned with one-click rollback.
+- **Safe test environments and privacy.** Develop against synthetic, resettable worlds, fake loopback servers, and disposable temporary directories. Never exercise live personal accounts, call paid external APIs, grant system permissions, publish private artifacts, or send external communications as part of tests. Keep personal transcripts, chat databases, prompts, model weights, API keys, and local traces outside the repository. Use invented fixtures and keep test examples from becoming production assumptions.
 
 ## Shared contracts and handoff
 
@@ -104,6 +178,6 @@ Name one producer/consumer contract owner, its golden fixture and exact integrat
 
 ## Finish a change
 
-Apply the relevant [verification checks](./PLAN.md#12-verification). Report the milestone, changed files, progressive-disclosure level touched, commands actually run, results, remaining gaps, and next dependency. Distinguish automated checks, manual review, and untested claims. Never mark a milestone complete on the strength of a mock alone.
+Apply the relevant [verification checks](./PLAN.md#12-verification). Report the surface changed, the changed files, the disclosure level touched, commands actually run, results, remaining gaps, and next dependency. Distinguish automated checks, manual review, and untested claims. Never mark a milestone complete on the strength of a mock alone, and never report a GUI behavior as verified when no automated check opened a window.
 
 Keep the plan and these links current whenever an interface, constraint, or decision changes. Record important tradeoffs where the affected requirement lives. Do not duplicate the whole plan in this file or create a second roadmap. Commit or publish only within the scope of the current request.

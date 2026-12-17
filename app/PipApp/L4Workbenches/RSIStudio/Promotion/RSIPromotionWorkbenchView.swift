@@ -101,6 +101,7 @@ public struct RSIPromotionWorkbenchView: View {
     public static let owningTicket = RSIPromotionRegistration.owningTicket
     public static let disclosureLevel = RSIPromotionRegistration.disclosureLevel
 
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @State private var selectedSection: RSIPromotionSection
     public let signOff: RSISignOffReviewSnapshot
     public let rollback: RSIAncestorRollbackSnapshot
@@ -128,7 +129,14 @@ public struct RSIPromotionWorkbenchView: View {
             RSIPromotionBoundaryNotice()
             sectionTabs
             Divider()
-            sectionContent
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let liveStore {
+                        PipLivePromotionGatePanel(store: liveStore)
+                    }
+                    sectionContent
+                }
+            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

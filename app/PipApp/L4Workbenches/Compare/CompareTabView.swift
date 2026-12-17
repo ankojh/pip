@@ -71,22 +71,44 @@ public struct CompareTabView: View {
     public static let displayName = "Compare & Lessons"
     public static let disclosureLevel = "L4"
 
+    @Environment(\.pipTheme) private var theme
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @State private var selectedSection: CompareSection
+    @State private var detailsExpanded = false
 
     public init(initialSection: CompareSection = .setup) {
         _selectedSection = State(initialValue: initialSection)
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            isolationBanner
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                statusStrip
+                if detailsExpanded {
+                    isolationBanner
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(theme.palette.panel.swiftUIColor)
+                        .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
+                                .stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1)
+                        )
+                }
+            }
+            .padding(.horizontal, PipSpacing.betweenControls)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+
             sectionTabs
-            Divider()
+                .padding(.horizontal, PipSpacing.betweenControls)
+            PipHairline(.horizontal)
             sectionContent
+                .padding(PipSpacing.betweenControls)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.palette.canvas.swiftUIColor)
         .focusable(true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("compare.tab.root")
@@ -96,24 +118,56 @@ public struct CompareTabView: View {
         .accessibilityHint(
             Text("Choose setup, trajectory diff, sweep monitor, lessons or conclusions.")
         )
+        .task {
+            if let liveStore, liveStore.isConnected {
+                await liveStore.refreshAll()
+            }
+        }
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
             Text("Compare & Lessons")
-                .font(.system(size: 17, weight: .semibold))
-            Text(L4Isolation.badge)
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                .accessibilityLabel(Text(L4Isolation.badge))
-            Spacer()
+                .font(PipTypeRole.body.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+            Spacer(minLength: 0)
             Text("L4 · \(CompareTabRegistration.owningTicket)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityLabel(Text("Disclosure level L4, owned by M5·4"))
         }
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text(L4Isolation.badge)
+            }
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .accessibilityLabel(Text(L4Isolation.badge))
+
+            Spacer(minLength: 0)
+
+            Button {
+                detailsExpanded.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Text(detailsExpanded ? "Hide scope" : "Scope")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                        .font(.system(size: 9, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(detailsExpanded ? "Hide isolation scope" : "Show isolation scope"))
+        }
+        .font(PipTypeRole.caption.font(in: theme))
     }
 
     private var isolationBanner: some View {
@@ -131,29 +185,21 @@ public struct CompareTabView: View {
     }
 
     private var sectionTabs: some View {
-        HStack(spacing: 8) {
-            ForEach(CompareSection.allCases) { section in
-                Button {
-                    selectedSection = section
-                } label: {
-                    Label(section.title, systemImage: section.symbolName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(
-                                selectedSection == section
-                                    ? Color.accentColor.opacity(0.16)
-                                    : Color.secondary.opacity(0.08)
-                            )
-                        )
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(CompareSection.allCases) { section in
+                    PipUnderlineTab(
+                        section.title,
+                        isSelected: selectedSection == section,
+                        role: .metadata
+                    ) {
+                        selectedSection = section
+                    }
+                    .accessibilityIdentifier(section.accessibilityIdentifier)
+                    .accessibilityLabel(Text(section.title))
+                    .accessibilityAddTraits(selectedSection == section ? [.isSelected] : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier(section.accessibilityIdentifier)
-                .accessibilityLabel(Text(section.title))
-                .accessibilityAddTraits(selectedSection == section ? [.isSelected] : [])
             }
-            Spacer(minLength: 0)
         }
     }
 

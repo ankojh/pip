@@ -68,7 +68,10 @@ public struct RSIStudioView: View {
     public static let owningTicket = RSIStudioRegistration.owningTicket
     public static let disclosureLevel = RSIStudioRegistration.disclosureLevel
 
+    @Environment(\.pipTheme) private var theme
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @State private var selectedSection: RSIStudioSection
+    @State private var detailsExpanded = false
     public let pipeline: RSICyclePipelineSnapshot
     public let gateDecision: RSIGateDecisionSnapshot
     public let lineage: RSILineageDAGSnapshot
@@ -89,16 +92,44 @@ public struct RSIStudioView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            header
-            isolationBanner
-            boundaryNotice
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                statusStrip
+                if detailsExpanded {
+                    VStack(alignment: .leading, spacing: 8) {
+                        isolationBanner
+                        boundaryNotice
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(theme.palette.panel.swiftUIColor)
+                    .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
+                            .stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1)
+                    )
+                }
+            }
+            .padding(.horizontal, PipSpacing.betweenControls)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+
             sectionTabs
-            Divider()
-            sectionContent
+                .padding(.horizontal, PipSpacing.betweenControls)
+            PipHairline(.horizontal)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let liveStore {
+                        PipLivePromotionGatePanel(store: liveStore)
+                    }
+                    sectionContent
+                }
+                .padding(PipSpacing.betweenControls)
+            }
         }
-        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.palette.canvas.swiftUIColor)
         .focusable(true)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("rsi.studio.root")
@@ -111,21 +142,57 @@ public struct RSIStudioView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
             Text("RSI Studio")
-                .font(.system(size: 17, weight: .semibold))
-            Text(L4Isolation.badge)
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                .accessibilityLabel(Text(L4Isolation.badge))
-            Spacer()
+                .font(PipTypeRole.body.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+            Spacer(minLength: 0)
             Text("L4 · \(RSIStudioRegistration.owningTicket)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityLabel(Text("Disclosure level L4, owned by M9·1"))
         }
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text(L4Isolation.badge)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .accessibilityLabel(Text(L4Isolation.badge))
+
+            Text("·")
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .accessibilityHidden(true)
+
+            Text("Tier A active")
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+
+            Button {
+                detailsExpanded.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Text(detailsExpanded ? "Hide details" : "Details")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                        .font(.system(size: 9, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(detailsExpanded ? "Hide RSI boundary details" : "Show RSI boundary details"))
+        }
+        .font(PipTypeRole.caption.font(in: theme))
     }
 
     private var isolationBanner: some View {
@@ -161,42 +228,26 @@ public struct RSIStudioView: View {
     }
 
     private var sectionTabs: some View {
-        HStack(spacing: 8) {
-            ForEach(RSIStudioSection.allCases) { section in
-                Button {
-                    selectedSection = section
-                } label: {
-                    Label(section.title, systemImage: section.symbolName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(
-                                selectedSection == section
-                                    ? Color.accentColor.opacity(0.16)
-                                    : Color.secondary.opacity(0.08)
-                            )
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(RSIStudioSection.allCases) { section in
+                    PipUnderlineTab(
+                        section.title,
+                        isSelected: selectedSection == section,
+                        role: .metadata
+                    ) {
+                        selectedSection = section
+                    }
+                    .keyboardShortcut(
+                        KeyboardShortcut(
+                            KeyEquivalent(Character(String(RSIStudioSection.allCases.firstIndex(of: section).map { $0 + 1 } ?? 1))),
+                            modifiers: .command
                         )
-                        .overlay(
-                            Capsule().stroke(
-                                selectedSection == section
-                                    ? Color.accentColor
-                                    : Color.secondary.opacity(0.25),
-                                lineWidth: 1
-                            )
-                        )
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(
-                    KeyboardShortcut(
-                        KeyEquivalent(Character(String(RSIStudioSection.allCases.firstIndex(of: section).map { $0 + 1 } ?? 1))),
-                        modifiers: .command
                     )
-                )
-                .accessibilityIdentifier(section.accessibilityIdentifier)
-                .accessibilityLabel(Text(section.title))
+                    .accessibilityIdentifier(section.accessibilityIdentifier)
+                    .accessibilityLabel(Text(section.title))
+                }
             }
-            Spacer()
         }
     }
 

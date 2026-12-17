@@ -6,6 +6,10 @@
 // (add/scale/replace) with explicit cleanup/reset parity. Self-contained
 // SwiftUI, no native capture or actuator module.
 
+// P3·2: with a live `PipInternalsStore` the panel tokenizes with the local MLX
+// checkpoint's own tokenizer (`/v1/labs/internals/tokenize`): exact token ids,
+// byte pieces, character spans and dequantized embedding-row norms.
+
 import SwiftUI
 
 public struct InternalsRawMessageRow: Identifiable, Equatable, Sendable {
@@ -226,46 +230,56 @@ public final class InternalsTokenizerEmbeddingModel: ObservableObject {
 }
 
 public struct TokenizerEmbeddingView: View {
+    @Environment(\.pipEmbeddedInLabsParent) private var isEmbedded
     public let gauge: InternalsCaptureGaugeModel
     public let crossModelNotice: InternalsCrossModelNotice
     @StateObject private var model: InternalsTokenizerEmbeddingModel
+    private let liveStore: PipInternalsStore?
 
     public init(
         gauge: InternalsCaptureGaugeModel = .sample,
         crossModelNotice: InternalsCrossModelNotice = .sample,
-        model: InternalsTokenizerEmbeddingModel = InternalsTokenizerEmbeddingModel()
+        model: InternalsTokenizerEmbeddingModel = InternalsTokenizerEmbeddingModel(),
+        liveStore: PipInternalsStore? = nil
     ) {
         self.gauge = gauge
         self.crossModelNotice = crossModelNotice
         _model = StateObject(wrappedValue: model)
+        self.liveStore = liveStore
     }
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                header
-            InternalsClosedModelBoundaryBanner(
-                available: true,
-                reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
-            )
-                InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
-                InternalsCaptureBudgetGaugeView(gauge: gauge)
-                Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("internals.tokenizer.unsupported-reasons")
-                rawMessagesSection
-                templateSection
-                specialTokensSection
-                imagePatchesSection
-                tokenIDsSection
-                compareSection
-                softPromptSection
-                embeddingPerturbationSection
-                resetSection
+            VStack(alignment: .leading, spacing: 14) {
+                if !isEmbedded {
+                    header
+                    InternalsClosedModelBoundaryBanner(
+                        available: true,
+                        reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
+                    )
+                    InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
+                    InternalsCaptureBudgetGaugeView(gauge: gauge)
+                    Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("internals.tokenizer.unsupported-reasons")
+                }
+                if let liveStore {
+                    InternalsLiveTokenizerPanel(store: liveStore)
+                } else {
+                    rawMessagesSection
+                    templateSection
+                    specialTokensSection
+                    imagePatchesSection
+                    tokenIDsSection
+                    compareSection
+                    softPromptSection
+                    embeddingPerturbationSection
+                    resetSection
+                }
             }
-            .padding(10)
+            .padding(PipSpacing.betweenControls)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .focusable(true)
@@ -486,6 +500,134 @@ public struct TokenizerEmbeddingView: View {
                     .accessibilityIdentifier("internals.tokenizer.last-intervention")
             }
         }
+    }
+}
+
+/// Live tokenizer & embedding inspection on a local MLX checkpoint (P3·2).
+public struct InternalsLiveTokenizerPanel: View {
+    @ObservedObject private var store: PipInternalsStore
+
+    public init(store: PipInternalsStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Live Tokenizer & Embeddings")
+                    .font(.system(size: 12, weight: .semibold))
+                InternalsProvenancePill(
+                    kind: store.provenance(for: .tokenize),
+                    evidence: store.tokenizeResult?.header.evidence
+                )
+                Spacer()
+                Button("Tokenize live") {
+                    Task { await store.run(.tokenize) }
+                }
+                .disabled(!store.canRunProbes || store.isRunning(.tokenize))
+                .keyboardShortcut("t", modifiers: [.command, .option])
+                .accessibilityIdentifier("internals.tokenizer.live.run")
+                .accessibilityLabel(Text("Tokenize the prompt with the local MLX tokenizer"))
+            }
+            InternalsLiveMessageView(
+                error: store.error(for: .tokenize),
+                isRunning: store.isRunning(.tokenize),
+                runningLabel: "Tokenizing with the checkpoint's own tokenizer…"
+            )
+            if let result = store.tokenizeResult {
+                summary(result)
+                if result.header.prompt.chatTemplateApplied {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Chat template rendering (exact text the model sees)")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text(result.header.prompt.text)
+                            .font(.system(size: 10, design: .monospaced))
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(6)
+                            .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.06)))
+                    }
+                    .accessibilityIdentifier("internals.tokenizer.live.template")
+                }
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 4)], alignment: .leading, spacing: 4) {
+                    ForEach(result.tokens) { token in
+                        InternalsLiveTokenChip(token: token, maxNorm: result.embeddingNormStats?.max ?? 1)
+                    }
+                }
+                .accessibilityIdentifier("internals.tokenizer.live.tokens")
+                InternalsLiveDisclosuresView(header: result.header)
+            } else if !store.isRunning(.tokenize) {
+                Text("Tokenize to see exact token ids, byte pieces, character spans and embedding norms.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("internals.tokenizer.live")
+    }
+
+    private func summary(_ result: LabInternalsTokenizeResponse) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("\(result.tokenCount) tokens · \(result.charCount) chars · \(result.byteCount) bytes · add_special_tokens=\(result.addSpecialTokens ? "true" : "false")")
+                .font(.system(size: 10, design: .monospaced))
+            Label(
+                "Byte-exact concatenation: \(result.bytesConcatExact ? "yes" : "no") · decode round-trip: \(result.roundtripExact ? "yes" : "no") · spans: \(result.spanMethod)",
+                systemImage: result.bytesConcatExact && result.roundtripExact ? "checkmark.seal" : "exclamationmark.triangle"
+            )
+            .font(.system(size: 10))
+            .foregroundStyle(.secondary)
+            .accessibilityIdentifier("internals.tokenizer.live.exactness")
+            Text("Tokenizer \(result.tokenizer.className) · \(result.tokenizer.detokenizer ?? "—") · vocab \(result.tokenizer.vocabSize) · EOS \(result.tokenizer.eosTokenIds.map(String.init).joined(separator: ","))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+            if let stats = result.embeddingNormStats {
+                Text("Embedding ‖e‖₂ min \(InternalsTokenDisplay.fixed(stats.min)) · mean \(InternalsTokenDisplay.fixed(stats.mean)) · max \(InternalsTokenDisplay.fixed(stats.max))")
+                    .font(.system(size: 10, design: .monospaced))
+                    .foregroundStyle(.secondary)
+            }
+            Text("Token ids: \(result.tokens.map { String($0.tokenId) }.joined(separator: " "))")
+                .font(.system(size: 10, design: .monospaced))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("internals.tokenizer.live.ids")
+        }
+        .textSelection(.enabled)
+    }
+}
+
+/// One live token: visible text, id, character span and embedding-norm bar.
+public struct InternalsLiveTokenChip: View {
+    public let token: LabInternalsToken
+    public let maxNorm: Double
+
+    public init(token: LabInternalsToken, maxNorm: Double) {
+        self.token = token
+        self.maxNorm = maxNorm
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(InternalsTokenDisplay.visible(token.text))
+                .font(.system(size: 10, weight: token.special ? .semibold : .regular, design: .monospaced))
+                .lineLimit(1)
+            Text("#\(token.tokenId)\(token.charStart.map { " @\($0)–\(token.charEnd ?? $0)" } ?? "")")
+                .font(.system(size: 8, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            if let norm = token.embeddingL2Norm {
+                ProgressView(value: min(1, maxNorm > 0 ? norm / maxNorm : 0))
+                    .controlSize(.mini)
+            }
+        }
+        .padding(4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: 4)
+                .fill(token.special ? Color.purple.opacity(0.12) : Color.secondary.opacity(0.07))
+        )
+        .help("piece \(token.piece) · bytes \(token.bytesHex ?? "—")\(token.partialChar ? " · splits a multi-byte character" : "")\(token.added ? " · added (not in text)" : "")\(token.embeddingL2Norm.map { " · ‖e‖₂ \($0)" } ?? "")")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(Text("Token \(token.index): \(token.text), id \(token.tokenId)"))
     }
 }
 

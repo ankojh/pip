@@ -22,14 +22,19 @@ public struct AgentWorkbenchView: View {
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: PipSpacing.betweenControls) {
+        VStack(alignment: .leading, spacing: 0) {
             header
+                .padding(.horizontal, PipSpacing.betweenControls)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
             subviewTabs
-            Divider()
-                .overlay(theme.palette.hairline.swiftUIColor)
+                .padding(.horizontal, PipSpacing.betweenControls)
+            PipHairline(.horizontal)
             content
+                .padding(PipSpacing.betweenControls)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.palette.canvas.swiftUIColor)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(
             Text("Agent Workbench. \(L4Isolation.badge). Isolated predict-only fork.")
@@ -37,65 +42,47 @@ public struct AgentWorkbenchView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
-            Text("Agent Workbench")
-                .font(PipTypeRole.title.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.ink.swiftUIColor)
-            Text(L4Isolation.badge)
-                .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
-                .foregroundStyle(theme.palette.accentInk.swiftUIColor)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(theme.palette.accent.swiftUIColor))
-            Spacer(minLength: 0)
-            Text("Fork-local · live desktop untouched")
-                .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
+                Text("Agent Workbench")
+                    .font(PipTypeRole.body.font(in: theme, weight: .semibold))
+                    .foregroundStyle(theme.palette.ink.swiftUIColor)
+                Spacer(minLength: 0)
+                Text("Fork-local · live desktop untouched")
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+            }
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text(L4Isolation.badge)
+            }
+            .font(PipTypeRole.caption.font(in: theme))
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
         }
     }
 
     private var subviewTabs: some View {
-        HStack(spacing: PipSpacing.withinGroup) {
-            ForEach(L4AgentSubview.allCases) { subview in
-                subviewButton(subview)
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(L4AgentSubview.allCases) { subview in
+                    subviewButton(subview)
+                }
             }
-            Spacer(minLength: 0)
         }
     }
 
     private func subviewButton(_ subview: L4AgentSubview) -> some View {
         let registered = subviews.isRegistered(subview)
-        return Button {
+        return PipUnderlineTab(
+            subview.title,
+            isSelected: selectedSubview == subview,
+            role: .metadata,
+            trailingSymbol: registered ? nil : "lock.slash"
+        ) {
             selectedSubview = subview
-        } label: {
-            HStack(spacing: 4) {
-                Text(subview.title)
-                if !registered {
-                    Image(systemName: "lock.slash")
-                        .accessibilityHidden(true)
-                }
-            }
-            .font(PipTypeRole.metadata.font(in: theme, weight: .medium))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 5)
-            .background(
-                Capsule().fill(
-                    selectedSubview == subview
-                        ? theme.palette.accent.swiftUIColor.opacity(0.16)
-                        : theme.palette.panel.swiftUIColor
-                )
-            )
-            .overlay(
-                Capsule().stroke(
-                    selectedSubview == subview
-                        ? theme.palette.accent.swiftUIColor
-                        : theme.palette.hairline.swiftUIColor,
-                    lineWidth: 1
-                )
-            )
         }
-        .buttonStyle(.plain)
-        .foregroundStyle(theme.palette.ink.swiftUIColor)
         .accessibilityLabel(
             Text(registered ? subview.title : "\(subview.title), unavailable")
         )

@@ -285,12 +285,24 @@ public struct L4WorkbenchRootView: View {
     @State private var selectedTab: L4WorkbenchTab
 
     public let registry: L4WorkbenchRegistry
+    public let capabilities: LabCapabilities?
+    public let memory: LabMemoryStatus?
+    public let fallbackProvenance: LabProvenanceKind
+    public let labsTransport: PipLabsTransport?
 
     public init(
         registry: L4WorkbenchRegistry = .shared,
-        initialTab: L4WorkbenchTab = .agent
+        initialTab: L4WorkbenchTab = .agent,
+        capabilities: LabCapabilities? = nil,
+        memory: LabMemoryStatus? = nil,
+        fallbackProvenance: LabProvenanceKind = .sampleFixture,
+        labsTransport: PipLabsTransport? = nil
     ) {
         self.registry = registry
+        self.capabilities = capabilities
+        self.memory = memory
+        self.fallbackProvenance = fallbackProvenance
+        self.labsTransport = labsTransport
         _selectedTab = State(initialValue: initialTab)
     }
 
@@ -301,6 +313,7 @@ public struct L4WorkbenchRootView: View {
             Divider()
                 .overlay(theme.palette.hairline.swiftUIColor)
             content
+                .environment(\.pipLabsTransport, labsTransport)
         }
         .padding(PipSpacing.betweenSections)
         .frame(minWidth: 820, minHeight: 560, alignment: .topLeading)
@@ -316,7 +329,7 @@ public struct L4WorkbenchRootView: View {
 
     private var header: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
+            HStack(alignment: .center, spacing: PipSpacing.withinGroup) {
                 Text("Side Tools")
                     .font(PipTypeRole.title.font(in: theme, weight: .semibold))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
@@ -328,16 +341,24 @@ public struct L4WorkbenchRootView: View {
                     .background(Capsule().fill(theme.palette.accent.swiftUIColor))
                     .accessibilityLabel(Text(L4Isolation.badge))
                 Spacer(minLength: 0)
+                PipLabsStatusBadges(
+                    capabilities: capabilities,
+                    memory: memory,
+                    fallbackProvenance: fallbackProvenance
+                )
+            }
+            HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
+                Text(
+                    "Every mutating hook, patch and branch runs on an isolated predict-only "
+                        + "fork. The live L0–L2 operator is never touched."
+                )
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                Spacer(minLength: 0)
                 Text("Opened only on demand · \(L4WorkbenchShell.shortcutDescription)")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
             }
-            Text(
-                "Every mutating hook, patch and branch runs on an isolated predict-only "
-                    + "fork. The live L0–L2 operator is never touched."
-            )
-            .font(PipTypeRole.caption.font(in: theme))
-            .foregroundStyle(theme.palette.muted.swiftUIColor)
         }
     }
 

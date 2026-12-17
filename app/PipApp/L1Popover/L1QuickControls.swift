@@ -357,14 +357,27 @@ public struct L1QuickControlsView: View {
         Menu {
             switch row {
             case .profile:
-                Button("Default") { store.send(.setProfile(name: "Default", model: "unloaded")) }
+                if store.state.availableModels.isEmpty {
+                    Button("Default") {
+                        store.send(.setProfile(name: "Default", model: store.state.activeModelName))
+                    }
+                } else {
+                    ForEach(store.state.availableModels, id: \.self) { modelName in
+                        Button(modelName == store.state.activeModelName ? "✓ \(modelName)" : modelName) {
+                            store.send(.setProfile(name: "Local VLM", model: modelName))
+                        }
+                    }
+                }
             case .mode:
                 ForEach(PipExecutionMode.allCases, id: \.self) { mode in
-                    if let reason = mode.unavailableReason {
+                    if !store.state.availableExecutionModes.contains(mode),
+                       let reason = mode.unavailableReason {
                         Button("\(mode.displayName) — \(reason)") {}
                             .disabled(true)
                     } else {
-                        Button(mode.displayName) { store.send(.setMode(mode)) }
+                        Button(mode == store.state.mode ? "✓ \(mode.displayName)" : mode.displayName) {
+                            store.send(.setMode(mode))
+                        }
                     }
                 }
             case .perception:
@@ -406,6 +419,10 @@ public struct L1QuickControlsView: View {
         HStack(spacing: PipSpacing.betweenControls) {
             ForEach(L1QuickControlsModel.quietLinks, id: \.rawValue) { link in
                 Button(link.label) {
+                    if link == .sideToolsL4, store.state.sideToolsEnabled {
+                        store.onOpenSideTools?()
+                        return
+                    }
                     switch model.open(link) {
                     case .open(let depth):
                         store.send(.open(depth))

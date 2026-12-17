@@ -6,6 +6,11 @@
 // site) with isolated reset restoration parity. Explicitly lists operations
 // owned by M7·2/M7·3/M7·4 that are NOT implemented or advertised here.
 
+// P3·2: with a live `PipInternalsStore` the steering-vector mode runs
+// `/v1/labs/internals/steer` on a local MLX checkpoint: a contrastive residual
+// direction is injected as h_l += α·v through transparent block hooks, with
+// side-by-side baseline vs steered logits/continuations and α = 0 bit-exact parity.
+
 import SwiftUI
 
 public enum InternalsSurgeryMode: String, CaseIterable, Identifiable, Sendable {
@@ -153,42 +158,53 @@ public final class InternalsActivationSurgeryModel: ObservableObject {
 }
 
 public struct ActivationSurgeryView: View {
+    @Environment(\.pipEmbeddedInLabsParent) private var isEmbedded
     public let gauge: InternalsCaptureGaugeModel
     public let crossModelNotice: InternalsCrossModelNotice
     @StateObject private var model: InternalsActivationSurgeryModel
+    private let liveStore: PipInternalsStore?
 
     public init(
         gauge: InternalsCaptureGaugeModel = .sample,
         crossModelNotice: InternalsCrossModelNotice = .sample,
-        model: InternalsActivationSurgeryModel = InternalsActivationSurgeryModel()
+        model: InternalsActivationSurgeryModel = InternalsActivationSurgeryModel(),
+        liveStore: PipInternalsStore? = nil
     ) {
         self.gauge = gauge
         self.crossModelNotice = crossModelNotice
         _model = StateObject(wrappedValue: model)
+        self.liveStore = liveStore
     }
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                header
-            InternalsClosedModelBoundaryBanner(
-                available: true,
-                reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
-            )
-                InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
-                InternalsCaptureBudgetGaugeView(gauge: gauge)
-                Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("internals.surgery.unsupported-reasons")
-                modePicker
-                modeControls
-                actionRow
-                outcomeSection
-                unsupportedSection
+            VStack(alignment: .leading, spacing: 14) {
+                if !isEmbedded {
+                    header
+                    InternalsClosedModelBoundaryBanner(
+                        available: true,
+                        reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
+                    )
+                    InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
+                    InternalsCaptureBudgetGaugeView(gauge: gauge)
+                    Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("internals.surgery.unsupported-reasons")
+                }
+                if let liveStore {
+                    InternalsLiveSteeringPanel(store: liveStore)
+                    unsupportedSection
+                } else {
+                    modePicker
+                    modeControls
+                    actionRow
+                    outcomeSection
+                    unsupportedSection
+                }
             }
-            .padding(10)
+            .padding(PipSpacing.betweenControls)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .focusable(true)
@@ -399,6 +415,193 @@ public struct ActivationSurgeryView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("internals.surgery.unsupported")
         .accessibilityLabel(Text("Operations owned by M7·2, M7·3 and M7·4 and not implemented in this M7·1 view"))
+    }
+}
+
+/// Live residual-stream steering (`h_l += α·v`) on a local MLX checkpoint (P3·2).
+public struct InternalsLiveSteeringPanel: View {
+    @ObservedObject private var store: PipInternalsStore
+
+    public init(store: PipInternalsStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Live Activation Steering")
+                    .font(.system(size: 12, weight: .semibold))
+                InternalsProvenancePill(
+                    kind: store.provenance(for: .steer),
+                    evidence: store.steerResult?.header.evidence
+                )
+                Spacer()
+                Button("Run live steering") {
+                    Task { await store.run(.steer) }
+                }
+                .disabled(!store.canRunProbes || store.isRunning(.steer))
+                .keyboardShortcut("s", modifiers: [.command, .option])
+                .accessibilityIdentifier("internals.surgery.live.run")
+                .accessibilityLabel(Text("Run contrastive steering vector injection on the local MLX checkpoint"))
+            }
+            controls
+            InternalsLiveMessageView(
+                error: store.error(for: .steer),
+                isRunning: store.isRunning(.steer),
+                runningLabel: "Building v from contrast prompts, then baseline vs steered passes and greedy continuations…"
+            )
+            if let result = store.steerResult {
+                InternalsLiveSteerResultView(result: result)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("internals.surgery.live")
+    }
+
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                TextField(
+                    store.numLayersHint.map { "Blocks, e.g. \($0 / 2) (0…\($0 - 1))" } ?? "Blocks, e.g. 12",
+                    text: $store.steerLayersText
+                )
+                .font(.system(size: 10, design: .monospaced))
+                .textFieldStyle(.roundedBorder)
+                .frame(maxWidth: 180)
+                .accessibilityIdentifier("internals.surgery.live.layers")
+                Text("α")
+                    .font(.system(size: 11, weight: .semibold))
+                Slider(value: $store.steerAlpha, in: -16...16, step: 0.5)
+                    .frame(maxWidth: 200)
+                    .accessibilityIdentifier("internals.surgery.live.alpha")
+                    .accessibilityLabel(Text("Steering strength alpha"))
+                TextField("α", value: $store.steerAlpha, format: .number)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .frame(width: 60)
+            }
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Positive prompts (one per line)")
+                        .font(.system(size: 9, weight: .semibold))
+                    TextEditor(text: $store.steerPositiveText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .frame(minHeight: 44, maxHeight: 70)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
+                        .accessibilityIdentifier("internals.surgery.live.positive")
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Negative prompts (one per line)")
+                        .font(.system(size: 9, weight: .semibold))
+                    TextEditor(text: $store.steerNegativeText)
+                        .font(.system(size: 10, design: .monospaced))
+                        .frame(minHeight: 44, maxHeight: 70)
+                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.3)))
+                        .accessibilityIdentifier("internals.surgery.live.negative")
+                }
+            }
+            HStack(spacing: 10) {
+                Toggle("Normalize v", isOn: $store.steerNormalize)
+                    .toggleStyle(.checkbox)
+                Toggle("Last position only", isOn: $store.steerInjectLastOnly)
+                    .toggleStyle(.checkbox)
+                Stepper("New tokens \(store.steerMaxNewTokens)", value: $store.steerMaxNewTokens, in: 0...64, step: 4)
+                TextField("Track tokens, comma-separated (e.g. \" great, terrible\")", text: $store.steerTargetTokensText)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("internals.surgery.live.targets")
+            }
+            .font(.system(size: 10))
+            Text("v = mean(h_l(positive)) − mean(h_l(negative)) at the last token; α = 0 must reproduce the unhooked baseline bit for bit. Base weights are never modified.")
+                .font(.system(size: 9))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+}
+
+/// Side-by-side baseline vs steered logits and continuations, with α = 0 parity.
+public struct InternalsLiveSteerResultView: View {
+    public let result: LabInternalsSteerResponse
+
+    public init(result: LabInternalsSteerResponse) {
+        self.result = result
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let parity = result.alphaZeroParity
+            Label(
+                parity.bitExact
+                    ? "α = 0 parity: bit-exact with the unhooked baseline"
+                    : "α = 0 parity FAILED: max |Δ| = \(parity.maxAbsDiff)",
+                systemImage: parity.bitExact ? "checkmark.seal" : "exclamationmark.octagon"
+            )
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(parity.bitExact ? Color.green : Color.red)
+            .accessibilityIdentifier("internals.surgery.live.parity")
+            let norms = result.layers.map { layer -> String in
+                let key = String(layer)
+                let raw = result.vector.rawNorms[key].map { InternalsTokenDisplay.fixed($0, digits: 2) } ?? "—"
+                let ref = result.vector.residualNormReference[key].map { InternalsTokenDisplay.fixed($0, digits: 2) } ?? "—"
+                return "block \(layer): ‖v‖ \(raw) vs mean ‖h‖ \(ref)"
+            }.joined(separator: " · ")
+            Text("α = \(result.alpha) · \(result.vector.mode)\(result.vector.normalized ? " (unit v)" : "") · inject \(result.injectPositions) · \(norms)")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text("Next-token shift: max |Δlogit| \(result.logitShift.maxAbsDelta) · KL(base‖steered) \(InternalsTokenDisplay.fixed(result.logitShift.klBaselineToSteered)) · top-1 changed: \(result.logitShift.top1Changed ? "yes" : "no")")
+                .font(.system(size: 10, design: .monospaced))
+                .accessibilityIdentifier("internals.surgery.live.shift")
+            if !result.logitShift.targets.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(result.logitShift.targets) { target in
+                        Text("\(InternalsTokenDisplay.visible(target.text)) (id \(target.tokenId)): logit \(target.baselineLogit) → \(target.steeredLogit) (Δ \(target.delta)) · p \(InternalsTokenDisplay.percent(target.baselineProb)) → \(InternalsTokenDisplay.percent(target.steeredProb))")
+                            .font(.system(size: 10, design: .monospaced))
+                    }
+                }
+                .accessibilityIdentifier("internals.surgery.live.targets-table")
+            }
+            HStack(alignment: .top, spacing: 10) {
+                column(title: "Baseline", run: result.baseline)
+                column(title: "Steered", run: result.steered)
+            }
+            let diff = result.continuationDiff
+            Text(diff.identical
+                 ? "Greedy continuations are identical."
+                 : "Greedy continuations diverge at generated token \(diff.firstDivergenceIndex ?? 0).")
+                .font(.system(size: 10))
+                .foregroundStyle(.secondary)
+            InternalsLiveDisclosuresView(header: result.header)
+        }
+        .textSelection(.enabled)
+    }
+
+    private func column(title: String, run: LabInternalsSteerRun) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title)
+                .font(.system(size: 10, weight: .semibold))
+            ForEach(run.top.prefix(5)) { token in
+                HStack(spacing: 4) {
+                    Text(InternalsTokenDisplay.visible(token.text))
+                        .font(.system(size: 9, design: .monospaced))
+                        .lineLimit(1)
+                    Spacer(minLength: 2)
+                    Text(InternalsTokenDisplay.percent(token.prob))
+                        .font(.system(size: 9, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            }
+            Text(run.text.isEmpty ? "∅" : run.text)
+                .font(.system(size: 10, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(5)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 5).fill(Color.secondary.opacity(0.07)))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("internals.surgery.live.\(title.lowercased())")
     }
 }
 

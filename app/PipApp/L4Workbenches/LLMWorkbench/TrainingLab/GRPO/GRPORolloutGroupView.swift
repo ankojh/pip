@@ -152,12 +152,46 @@ public struct GRPORolloutGroupSnapshot: Identifiable, Equatable, Sendable {
 
 public struct GRPORolloutGroupView: View {
     public let group: GRPORolloutGroupSnapshot
+    public let liveMetric: GRPOMetricPoint?
 
-    public init(group: GRPORolloutGroupSnapshot = GRPORolloutGroupSnapshot()) {
+    public init(
+        group: GRPORolloutGroupSnapshot = GRPORolloutGroupSnapshot(),
+        liveMetric: GRPOMetricPoint? = nil
+    ) {
         self.group = group
+        self.liveMetric = liveMetric
     }
 
     public var body: some View {
+        if let liveMetric {
+            liveBody(liveMetric)
+        } else {
+            sampleBody
+        }
+    }
+
+    private func liveBody(_ metric: GRPOMetricPoint) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Step \(metric.step) · reward \(GRPODisplay.decimal(metric.meanReward)) · pass \(GRPODisplay.decimal(metric.passRate))")
+                .font(.system(size: 11, weight: .semibold))
+            if metric.updateSkipped {
+                Text("Update skipped: no usable advantage.")
+                    .font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            ForEach(Array(metric.rollouts.enumerated()), id: \.offset) { index, row in
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Attempt \(index + 1) · \(row.status ?? "status not reported") · reward \(GRPODisplay.decimal(row.reward)) · advantage \(GRPODisplay.decimal(row.advantage)) · \(row.verifierPassed ? "passed" : "not passed")")
+                        .font(.system(size: 10, weight: .medium))
+                    Text(row.text.isEmpty ? "Empty completion" : row.text)
+                        .font(.system(size: 10, design: .monospaced)).textSelection(.enabled)
+                    Text(row.verifierReason).font(.system(size: 10)).foregroundStyle(.secondary)
+                }
+            }
+        }
+        .accessibilityIdentifier("training.grpo.group.live")
+    }
+
+    private var sampleBody: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Text("Rollout group \(group.id)")

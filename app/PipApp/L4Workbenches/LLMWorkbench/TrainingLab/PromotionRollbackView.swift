@@ -103,6 +103,7 @@ public struct TrainingPromotionBoundaryNotice: View {
 }
 
 public struct PromotionRollbackView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     public let validation: TrainingHeldOutValidationReport
     public let currentPointer: TrainingProfilePointerSnapshot?
     public let pointerHistory: [TrainingProfilePointerSnapshot]
@@ -125,6 +126,9 @@ public struct PromotionRollbackView: View {
 
     public var body: some View {
         VStack(alignment: .leading, spacing: 10) {
+            if let liveStore {
+                PipLivePromotionGatePanel(store: liveStore)
+            }
             HStack(spacing: 10) {
                 Text("Held-out validation & promotion rollback")
                     .font(.system(size: 14, weight: .semibold))

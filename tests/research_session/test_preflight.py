@@ -232,7 +232,14 @@ def test_preflight_rejects_insufficient_headroom_stop_reserve_and_disk() -> None
     assert any("consume the total envelope" in warning for warning in fixed_plan.warnings)
 
 
-def test_measure_peak_memory_records_actual_and_limitations() -> None:
+@pytest.mark.parametrize("real_runtime_present", [False, True])
+def test_measure_peak_memory_records_actual_and_limitations(
+    monkeypatch: pytest.MonkeyPatch, real_runtime_present: bool
+) -> None:
+    monkeypatch.setattr(
+        "pip_workbenches.session.preflight._apple_silicon_real_model_runtime_present",
+        lambda: real_runtime_present,
+    )
     def allocate() -> int:
         buffer = bytearray(4 * 1024 * 1024)
         buffer[0] = 1
@@ -254,7 +261,9 @@ def test_measure_peak_memory_records_actual_and_limitations() -> None:
     assert "linux" in measurement.hardware or "darwin" in measurement.hardware
     assert measurement.limitations
     assert any("tracemalloc" in limitation for limitation in measurement.limitations)
-    assert any("unverified" in limitation for limitation in measurement.limitations)
+    assert any(
+        "unverified" in limitation for limitation in measurement.limitations
+    ) is (not real_runtime_present)
     descriptor = measurement.descriptor()
     assert descriptor["actual_peak_bytes"] == measurement.actual_peak_bytes
     assert "result" not in descriptor

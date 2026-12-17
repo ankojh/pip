@@ -5,6 +5,13 @@
 // panel declares the closed-model boundary, standing CrossModelDisclosure
 // notice, hard capture byte-cap gauge and honest unavailable reasons. No native
 // capture, actuator, permission or inter-process module is imported or referenced.
+//
+// P3·2: with a live `PipInternalsStore` (shared by the chat window, or built
+// here from an attached Labs transport) every panel runs real white-box probes
+// on a local MLX checkpoint through `/v1/labs/internals/*`; a shared prompt &
+// model header carries the Ollama black-box disclosure and the one-click
+// "Run Probe on Local MLX" action. Without a transport the M7·1 sample fixtures
+// are shown, labelled as samples.
 
 import SwiftUI
 
@@ -15,6 +22,16 @@ public enum InternalsPanelID: String, CaseIterable, Identifiable, Sendable {
     case gradientSaliency = "gradients"
 
     public var id: String { rawValue }
+
+    /// Panel that renders one live white-box probe.
+    public static func forOperation(_ operation: LabInternalsOperation) -> InternalsPanelID {
+        switch operation {
+        case .tokenize: return .tokenizerEmbedding
+        case .logitLens: return .logitLens
+        case .steer: return .activationSurgery
+        case .saliency: return .gradientSaliency
+        }
+    }
 
     public var title: String {
         switch self {
@@ -410,30 +427,67 @@ public struct InternalsLabView: View {
     public static let disclosureLevel = "L4"
     public static let owningTicket = "M7·1"
 
+    @Environment(\.pipTheme) private var theme
+    @Environment(\.pipLabsTransport) private var labsTransport
+    @Environment(\.pipInternalsInspectSequence) private var inspectSequence
     @StateObject private var model: InternalsLabModel
+    @StateObject private var ownStore: PipInternalsStore
+    @State private var detailsExpanded = false
+    private let liveStore: PipInternalsStore?
 
-    public init(model: InternalsLabModel = InternalsLabModel()) {
+    public init(model: InternalsLabModel = InternalsLabModel(), liveStore: PipInternalsStore? = nil) {
         _model = StateObject(wrappedValue: model)
+        _ownStore = StateObject(wrappedValue: PipInternalsStore())
+        self.liveStore = liveStore
+    }
+
+    /// The live store driving real probes: the shared chat store, else one bound
+    /// to the Labs transport (separate L4 window); nil = sample fixtures only.
+    private var activeStore: PipInternalsStore? {
+        if let liveStore { return liveStore }
+        return labsTransport != nil ? ownStore : nil
+    }
+
+    private var transportIdentity: ObjectIdentifier? {
+        labsTransport.map { ObjectIdentifier($0) }
+    }
+
+    private func isPanelAvailable(_ panel: InternalsPanelID) -> Bool {
+        activeStore != nil || model.isAvailable(panel)
+    }
+
+    private func applyRequestedPanel() {
+        guard let store = activeStore, let requested = store.requestedPanel else { return }
+        model.selectedPanel = InternalsPanelID.forOperation(requested)
+        store.requestedPanel = nil
     }
 
     public var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            header
-            isolationBanner
-            InternalsClosedModelBoundaryBanner(
-                available: model.parityGateEnabled,
-                reason: model.closedModelBoundaryReason
-            )
-            InternalsCrossModelDisclosureBanner(notice: model.crossModelNotice)
-            InternalsCaptureBudgetGaugeView(gauge: model.captureGauge)
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 8) {
+                header
+                statusStrip
+                if detailsExpanded || (!model.parityGateEnabled && activeStore == nil) {
+                    detailsDrawer
+                }
+                if let store = activeStore {
+                    InternalsLiveProbeHeader(store: store)
+                }
+            }
+            .padding(.horizontal, PipSpacing.betweenControls)
+            .padding(.top, 14)
+            .padding(.bottom, 6)
+
             panelTabs
-            Divider()
-            InternalsDisabledPanelReasonsView(panels: model.panels)
-            Divider()
+                .padding(.horizontal, PipSpacing.betweenControls)
+            PipHairline(.horizontal)
+
             panelContent
+                .environment(\.pipEmbeddedInLabsParent, true)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(theme.palette.canvas.swiftUIColor)
         .focusable(true)
         .textSelection(.enabled)
         .accessibilityElement(children: .contain)
@@ -444,24 +498,88 @@ public struct InternalsLabView: View {
         .accessibilityHint(
             Text("Choose tokenizer and embeddings, activation surgery, baseline logit lens or gradient and saliency.")
         )
+        .task(id: transportIdentity) {
+            guard liveStore == nil, let labsTransport else { return }
+            ownStore.attachTransport(labsTransport)
+            await ownStore.refreshCapabilities()
+        }
+        .onAppear { applyRequestedPanel() }
+        .onChange(of: inspectSequence) { _, _ in applyRequestedPanel() }
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .firstTextBaseline, spacing: PipSpacing.withinGroup) {
             Text("LLM Internals Lab")
-                .font(.system(size: 17, weight: .semibold))
-            Text(L4Isolation.badge)
-                .font(.system(size: 10, weight: .semibold))
-                .padding(.horizontal, 8)
-                .padding(.vertical, 2)
-                .background(Capsule().fill(Color.accentColor.opacity(0.16)))
-                .accessibilityLabel(Text(L4Isolation.badge))
-            Spacer()
+                .font(PipTypeRole.body.font(in: theme, weight: .semibold))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
+            Spacer(minLength: 0)
             Text("L4 · \(InternalsTabRegistration.owningTicket)")
-                .font(.system(size: 10))
-                .foregroundStyle(.secondary)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
                 .accessibilityLabel(Text("Disclosure level L4, owned by M7·1"))
         }
+    }
+
+    private var statusStrip: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                Image(systemName: "lock.shield")
+                    .font(.system(size: 11))
+                    .accessibilityHidden(true)
+                Text(L4Isolation.badge)
+                    .lineLimit(1)
+            }
+            .foregroundStyle(theme.palette.muted.swiftUIColor)
+            .accessibilityLabel(Text(L4Isolation.badge))
+
+            Text("·")
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .accessibilityHidden(true)
+
+            Text("Capture \(model.captureGauge.percentLabel) · \(model.captureGauge.usedBytes / 1024) KB / \(model.captureGauge.maxBytes / 1_048_576) MB")
+                .font(PipTypeRole.monospaced.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .lineLimit(1)
+
+            Spacer(minLength: 0)
+
+            Button {
+                detailsExpanded.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Text(detailsExpanded ? "Hide details" : "Details")
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .rotationEffect(.degrees(detailsExpanded ? 90 : 0))
+                        .font(.system(size: 9, weight: .semibold))
+                        .accessibilityHidden(true)
+                }
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(detailsExpanded ? "Hide lab notices and details" : "Show lab notices and details"))
+        }
+        .font(PipTypeRole.caption.font(in: theme))
+    }
+
+    private var detailsDrawer: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            isolationBanner
+            InternalsClosedModelBoundaryBanner(
+                available: model.parityGateEnabled,
+                reason: model.closedModelBoundaryReason
+            )
+            InternalsCrossModelDisclosureBanner(notice: model.crossModelNotice)
+            InternalsCaptureBudgetGaugeView(gauge: model.captureGauge)
+            InternalsDisabledPanelReasonsView(panels: model.panels)
+        }
+        .padding(12)
+        .background(theme.palette.panel.swiftUIColor)
+        .clipShape(RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: PipRadius.small, style: .continuous)
+                .stroke(theme.palette.hairline.swiftUIColor, lineWidth: 1)
+        )
     }
 
     private var isolationBanner: some View {
@@ -477,52 +595,45 @@ public struct InternalsLabView: View {
     }
 
     private var panelTabs: some View {
-        HStack(spacing: 8) {
-            ForEach(InternalsPanelID.allCases) { panel in
-                Button {
-                    model.selectedPanel = panel
-                } label: {
-                    Label(panel.title, systemImage: panel.symbolName)
-                        .font(.system(size: 11, weight: .medium))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(
-                            Capsule().fill(
-                                model.selectedPanel == panel
-                                    ? Color.accentColor.opacity(0.16)
-                                    : Color.secondary.opacity(0.08)
-                            )
-                        )
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 16) {
+                ForEach(InternalsPanelID.allCases) { panel in
+                    PipUnderlineTab(
+                        panel.title,
+                        isSelected: model.selectedPanel == panel,
+                        role: .metadata,
+                        trailingSymbol: isPanelAvailable(panel) ? nil : "lock.slash"
+                    ) {
+                        model.selectedPanel = panel
+                    }
+                    .disabled(!isPanelAvailable(panel))
+                    .accessibilityIdentifier(panel.accessibilityIdentifier)
+                    .accessibilityLabel(
+                        Text(isPanelAvailable(panel) ? panel.title : "\(panel.title), unavailable")
+                    )
+                    .accessibilityHint(
+                        Text(isPanelAvailable(panel) ? "" : (model.availability(for: panel)?.reason ?? "panel disabled"))
+                    )
                 }
-                .buttonStyle(.plain)
-                .disabled(!model.isAvailable(panel))
-                .accessibilityIdentifier(panel.accessibilityIdentifier)
-                .accessibilityLabel(
-                    Text(model.isAvailable(panel) ? panel.title : "\(panel.title), unavailable")
-                )
-                .accessibilityHint(
-                    Text(model.isAvailable(panel) ? "" : (model.availability(for: panel)?.reason ?? "panel disabled"))
-                )
             }
-            Spacer(minLength: 0)
         }
     }
 
     @ViewBuilder
     private var panelContent: some View {
         if let availability = model.availability(for: model.selectedPanel),
-           !model.isAvailable(model.selectedPanel) {
+           !isPanelAvailable(model.selectedPanel) {
             InternalsUnavailablePanelNoticeView(availability: availability)
         } else {
             switch model.selectedPanel {
             case .tokenizerEmbedding:
-                TokenizerEmbeddingView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice)
+                TokenizerEmbeddingView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice, liveStore: activeStore)
             case .activationSurgery:
-                ActivationSurgeryView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice)
+                ActivationSurgeryView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice, liveStore: activeStore)
             case .logitLens:
-                LogitLensView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice)
+                LogitLensView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice, liveStore: activeStore)
             case .gradientSaliency:
-                GradientSaliencyView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice)
+                GradientSaliencyView(gauge: model.captureGauge, crossModelNotice: model.crossModelNotice, liveStore: activeStore)
             }
         }
     }
@@ -555,6 +666,216 @@ public struct InternalsDisabledPanelReasonsView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("internals.unsupported-panels")
         .accessibilityLabel(Text("Unsupported panel reasons and availability per pause-gate capability report."))
+    }
+}
+
+// MARK: - P3·2 live white-box components (shared by the four panels)
+
+/// Honest provenance pill for a live probe result (or the sample fixture).
+public struct InternalsProvenancePill: View {
+    public let kind: LabProvenanceKind
+    public let evidence: String?
+
+    public init(kind: LabProvenanceKind, evidence: String? = nil) {
+        self.kind = kind
+        self.evidence = evidence
+    }
+
+    public var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: kind.symbolName)
+                .font(.system(size: 9, weight: .semibold))
+                .accessibilityHidden(true)
+            Text(evidence.map { "\(kind.label) · \($0)" } ?? kind.label)
+                .font(.system(size: 10, weight: .semibold))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2)
+        .background(
+            Capsule().fill(kind == .liveMLX ? Color.green.opacity(0.18) : Color.secondary.opacity(0.14))
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("internals.live.provenance")
+        .accessibilityLabel(Text("Provenance: \(kind.label)\(evidence.map { ", \($0)" } ?? "")"))
+    }
+}
+
+/// Error / status line shared by the live panels.
+public struct InternalsLiveMessageView: View {
+    public let error: String?
+    public let isRunning: Bool
+    public let runningLabel: String
+
+    public init(error: String?, isRunning: Bool, runningLabel: String) {
+        self.error = error
+        self.isRunning = isRunning
+        self.runningLabel = runningLabel
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if isRunning {
+                HStack(spacing: 6) {
+                    ProgressView().controlSize(.small)
+                    Text(runningLabel)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+                .accessibilityIdentifier("internals.live.running")
+            }
+            if let error {
+                Label(error, systemImage: "exclamationmark.triangle")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.orange)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("internals.live.error")
+            }
+        }
+    }
+}
+
+/// Disclosure list returned by the daemon with every probe.
+public struct InternalsLiveDisclosuresView: View {
+    public let header: LabInternalsHeader
+
+    public init(header: LabInternalsHeader) {
+        self.header = header
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text("\(header.architecture.summary) · \(header.timing.totalMs) ms\(header.memory.map { " · peak \($0.peakBytes / 1_048_576) MB" } ?? "")")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ForEach(Array((header.architecture.notes + header.disclosures).enumerated()), id: \.offset) { _, line in
+                Text("• \(line)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .textSelection(.enabled)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("internals.live.disclosures")
+        .accessibilityLabel(Text("Probe disclosures: measurements describe only the local checkpoint and do not reveal hidden internals of other models."))
+    }
+}
+
+/// Shared prompt & model header: one prompt drives all four live probes, the
+/// probe checkpoint is explicit, and a black-box provider (Ollama) is disclosed
+/// with a one-click switch to a local MLX checkpoint.
+public struct InternalsLiveProbeHeader: View {
+    @ObservedObject private var store: PipInternalsStore
+
+    public init(store: PipInternalsStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let inspected = store.lastInspect {
+                Label("Prompt copied from the user message before chat turn \(inspected.turnId.prefix(8))", systemImage: "scope")
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .accessibilityIdentifier("internals.live.inspected-turn")
+                Text("Probes use the text below with the selected template setting. Earlier messages and tool activity are omitted.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+            }
+            TextField("Prompt for all four probes", text: $store.prompt, axis: .vertical)
+                .lineLimit(1...4)
+                .font(.system(size: 11, design: .monospaced))
+                .textFieldStyle(.roundedBorder)
+                .accessibilityIdentifier("internals.live.prompt")
+                .accessibilityLabel(Text("Prompt for tokenizer, logit lens, steering and saliency probes"))
+            HStack(spacing: 8) {
+                Toggle("Chat template", isOn: $store.useChatTemplate)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 10))
+                    .accessibilityIdentifier("internals.live.chat-template")
+                TextField("Local MLX checkpoint (empty = active Local MLX model)", text: $store.probeModelId)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("internals.live.model")
+                if !store.localMlxModelIds.isEmpty {
+                    Menu("Local MLX") {
+                        ForEach(store.localMlxModelIds, id: \.self) { modelId in
+                            Button(modelId) { store.probeModelId = modelId }
+                        }
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .font(.system(size: 10))
+                    .accessibilityIdentifier("internals.live.model-menu")
+                }
+                Button("Tokenize + Lens") {
+                    Task { await store.runInspectProbes() }
+                }
+                .disabled(!store.canRunProbes || store.isRunning(.logitLens) || store.isRunning(.tokenize))
+                .keyboardShortcut(.return, modifiers: [.command, .option])
+                .font(.system(size: 10))
+                .accessibilityIdentifier("internals.live.run-inspect")
+                .accessibilityLabel(Text("Run tokenizer and logit lens probes on the prompt"))
+            }
+            if let disclosure = store.blackBoxDisclosure {
+                VStack(alignment: .leading, spacing: 4) {
+                    Label(disclosure, systemImage: "shippingbox")
+                        .font(.system(size: 10))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("internals.live.blackbox-disclosure")
+                    Button {
+                        Task { await store.runProbeOnLocalMLX() }
+                    } label: {
+                        Label(
+                            store.suggestedLocalModelId.map { "Run Probe on Local MLX (\($0))" } ?? "Run Probe on Local MLX",
+                            systemImage: "cpu"
+                        )
+                        .font(.system(size: 10, weight: .semibold))
+                    }
+                    .disabled(store.suggestedLocalModelId == nil || !store.isConnected)
+                    .keyboardShortcut("m", modifiers: [.command, .option])
+                    .accessibilityIdentifier("internals.live.run-local-mlx")
+                    .accessibilityLabel(Text("Run probe on local MLX checkpoint instead of the black-box provider"))
+                }
+                .padding(6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.orange.opacity(0.10)))
+            }
+            if let status = store.statusMessage {
+                Text(status)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("internals.live.status")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("internals.live.header")
+    }
+}
+
+/// Monospace-friendly display of a token string (spaces and newlines visible).
+public enum InternalsTokenDisplay {
+    public static func visible(_ text: String) -> String {
+        if text.isEmpty { return "∅" }
+        return text
+            .replacingOccurrences(of: "\n", with: "↵")
+            .replacingOccurrences(of: "\t", with: "⇥")
+            .replacingOccurrences(of: " ", with: "·")
+    }
+
+    public static func percent(_ value: Double) -> String {
+        let tenths = (value * 1000).rounded() / 10
+        return "\(tenths)%"
+    }
+
+    public static func fixed(_ value: Double, digits: Int = 3) -> String {
+        let scale = pow(10.0, Double(digits))
+        return "\((value * scale).rounded() / scale)"
     }
 }
 

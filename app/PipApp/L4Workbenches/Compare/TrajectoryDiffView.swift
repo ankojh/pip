@@ -288,6 +288,7 @@ public final class CompareTrajectoryModel: ObservableObject {
 }
 
 public struct TrajectoryDiffView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @ObservedObject private var model: CompareTrajectoryModel
     @State private var alignmentMode: CompareAlignmentMode = .subgoal
 
@@ -298,6 +299,9 @@ public struct TrajectoryDiffView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let liveStore {
+                    PipCompareLiveDiffPanel(store: liveStore)
+                }
                 header
                 alignmentPicker
                 outcomeTable

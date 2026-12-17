@@ -57,6 +57,9 @@ public struct PipShellState: Equatable {
     public var lastVerdict: OutcomeVerdict?
     public var statusVerb: String
     public var currentStepIndex: Int?
+    public var availableExecutionModes: Set<PipExecutionMode>
+    public var availableModels: [String]
+    public var sideToolsEnabled: Bool
 
     public init(
         phase: PipRunPhase = .idle,
@@ -83,7 +86,10 @@ public struct PipShellState: Equatable {
         runEndedAtMS: Int? = nil,
         lastVerdict: OutcomeVerdict? = nil,
         statusVerb: String = "Ready",
-        currentStepIndex: Int? = nil
+        currentStepIndex: Int? = nil,
+        availableExecutionModes: Set<PipExecutionMode> = [.observe],
+        availableModels: [String] = [],
+        sideToolsEnabled: Bool = false
     ) {
         self.phase = phase
         self.goal = goal
@@ -110,6 +116,9 @@ public struct PipShellState: Equatable {
         self.lastVerdict = lastVerdict
         self.statusVerb = statusVerb
         self.currentStepIndex = currentStepIndex
+        self.availableExecutionModes = availableExecutionModes
+        self.availableModels = availableModels
+        self.sideToolsEnabled = sideToolsEnabled
     }
 
     public var selectedStepPresentation: L2StepPresentation? {
@@ -171,6 +180,10 @@ public enum PipShellAction: Equatable {
     case notice(String)
     case dismissNotice
     case clearGoal
+    case recordStep(L2StepPresentation)
+    case updateStatusVerb(String)
+    case setAvailableModels([String])
+    case configureLiveCapabilities(executionModes: Set<PipExecutionMode>, sideToolsEnabled: Bool)
 }
 
 public enum PipShellEffect: Equatable {
@@ -363,7 +376,10 @@ public enum PipShellReducer {
                 state.mode,
                 state.perception,
                 state.reasoningEffort,
-                state.actionBudget
+                state.actionBudget,
+                state.availableExecutionModes,
+                state.availableModels,
+                state.sideToolsEnabled
             )
             state = PipShellState(
                 activeProfileName: retainedProfile.0,
@@ -371,7 +387,10 @@ public enum PipShellReducer {
                 mode: retainedProfile.2,
                 perception: retainedProfile.3,
                 reasoningEffort: retainedProfile.4,
-                actionBudget: retainedProfile.5
+                actionBudget: retainedProfile.5,
+                availableExecutionModes: retainedProfile.6,
+                availableModels: retainedProfile.7,
+                sideToolsEnabled: retainedProfile.8
             )
             return [.returnToIdle, .resizePanel(.l0)]
 
@@ -456,10 +475,13 @@ public enum PipShellReducer {
 
         case .setMode(let mode):
             guard canEditSettings(state) else { return settingsLocked(&state) }
-            if let reason = mode.unavailableReason {
-                return notice(&state, reason, unavailable: true)
+            if !state.availableExecutionModes.contains(mode) {
+                if let reason = mode.unavailableReason {
+                    return notice(&state, reason, unavailable: true)
+                }
             }
             state.mode = mode
+            state.notice = nil
             return []
 
         case .setPerception(let perception):
@@ -539,6 +561,29 @@ public enum PipShellReducer {
 
         case .dismissNotice:
             state.notice = nil
+            return []
+
+        case .recordStep(let step):
+            if let existingIndex = state.steps.firstIndex(where: { $0.stepId == step.stepId }) {
+                state.steps[existingIndex] = step
+            } else {
+                state.steps.append(step)
+            }
+            state.selectedStepId = step.stepId
+            state.currentStepIndex = step.index
+            return []
+
+        case .updateStatusVerb(let verb):
+            state.statusVerb = verb
+            return []
+
+        case .setAvailableModels(let models):
+            state.availableModels = models
+            return []
+
+        case .configureLiveCapabilities(let executionModes, let sideToolsEnabled):
+            state.availableExecutionModes = executionModes
+            state.sideToolsEnabled = sideToolsEnabled
             return []
         }
     }
@@ -664,6 +709,10 @@ public final class PipShellStore: ObservableObject {
     /// Optional host hook invoked after every transition. SwiftUI buttons call
     /// `send` directly, so this is how AppKit focus and panel sizing still happen.
     public var effectHandler: (([PipShellEffect]) -> Void)?
+    /// Optional host hook invoked after every transition with `(action, previousState, newState)`.
+    public var onAction: ((PipShellAction, PipShellState, PipShellState) -> Void)?
+    /// Optional host hook for opening L4 Side Tools from L1 when enabled.
+    public var onOpenSideTools: (() -> Void)?
     private let clock: () -> Int
 
     public init(
@@ -676,10 +725,12 @@ public final class PipShellStore: ObservableObject {
 
     @discardableResult
     public func send(_ action: PipShellAction) -> [PipShellEffect] {
+        let previous = state
         var next = state
         let effects = PipShellReducer.reduce(&next, action, nowMS: clock())
         state = next
         effectHandler?(effects)
+        onAction?(action, previous, next)
         return effects
     }
 

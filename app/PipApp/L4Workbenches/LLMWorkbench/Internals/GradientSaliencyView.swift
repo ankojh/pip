@@ -5,6 +5,11 @@
 // saliency, activation-site gradient attribution and central finite-difference
 // verification. States explicit causal and closed-model limits.
 
+// P3·2: with a live `PipInternalsStore` the panel runs `/v1/labs/internals/saliency`
+// on a local MLX checkpoint: mx.grad of a target logit (or log-prob, optionally
+// minus a foil) w.r.t. the input embeddings, under a hard sequence-length cap
+// inside the unified-memory lease, with the exact gradient path disclosed.
+
 import SwiftUI
 
 public struct InternalsGradientCheckRow: Identifiable, Equatable, Sendable {
@@ -148,43 +153,54 @@ public final class InternalsGradientSaliencyModel: ObservableObject {
 }
 
 public struct GradientSaliencyView: View {
+    @Environment(\.pipEmbeddedInLabsParent) private var isEmbedded
     public let gauge: InternalsCaptureGaugeModel
     public let crossModelNotice: InternalsCrossModelNotice
     @StateObject private var model: InternalsGradientSaliencyModel
+    private let liveStore: PipInternalsStore?
 
     public init(
         gauge: InternalsCaptureGaugeModel = .sample,
         crossModelNotice: InternalsCrossModelNotice = .sample,
-        model: InternalsGradientSaliencyModel = InternalsGradientSaliencyModel()
+        model: InternalsGradientSaliencyModel = InternalsGradientSaliencyModel(),
+        liveStore: PipInternalsStore? = nil
     ) {
         self.gauge = gauge
         self.crossModelNotice = crossModelNotice
         _model = StateObject(wrappedValue: model)
+        self.liveStore = liveStore
     }
 
     public var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 10) {
-                header
-            InternalsClosedModelBoundaryBanner(
-                available: true,
-                reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
-            )
-                InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
-                InternalsCaptureBudgetGaugeView(gauge: gauge)
-                Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("internals.gradient.unsupported-reasons")
-                objectiveSection
-                saliencySection
-                dimensionsSection
-                activationSitesSection
-                finiteDifferenceSection
-                limitsSection
+            VStack(alignment: .leading, spacing: 14) {
+                if !isEmbedded {
+                    header
+                    InternalsClosedModelBoundaryBanner(
+                        available: true,
+                        reason: "Closed or remote API models expose no local weights, activations, gradients or bounded tensor handles; local-only panels stay disabled with an explicit reason, and an optional comparison runs only on a compatible local reference model."
+                    )
+                    InternalsCrossModelDisclosureBanner(notice: crossModelNotice)
+                    InternalsCaptureBudgetGaugeView(gauge: gauge)
+                    Text("Unsupported-panel reasons stay explicit; local inspection does not reveal hidden internals. Cross-model comparison names both models.")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("internals.gradient.unsupported-reasons")
+                }
+                if let liveStore {
+                    InternalsLiveSaliencyPanel(store: liveStore)
+                    limitsSection
+                } else {
+                    objectiveSection
+                    saliencySection
+                    dimensionsSection
+                    activationSitesSection
+                    finiteDifferenceSection
+                    limitsSection
+                }
             }
-            .padding(10)
+            .padding(PipSpacing.betweenControls)
             .frame(maxWidth: .infinity, alignment: .topLeading)
         }
         .focusable(true)
@@ -323,6 +339,128 @@ public struct GradientSaliencyView: View {
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("internals.gradient.limits")
         .accessibilityLabel(Text("Gradient attribution interpretation limits: local reference model only, not causal proof, does not reveal closed-model hidden internals"))
+    }
+}
+
+/// Live input-embedding gradient saliency on a local MLX checkpoint (P3·2).
+public struct InternalsLiveSaliencyPanel: View {
+    @ObservedObject private var store: PipInternalsStore
+
+    public init(store: PipInternalsStore) {
+        self.store = store
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Text("Live Gradient Saliency")
+                    .font(.system(size: 12, weight: .semibold))
+                InternalsProvenancePill(
+                    kind: store.provenance(for: .saliency),
+                    evidence: store.saliencyResult?.header.evidence
+                )
+                Spacer()
+                Button("Run live saliency") {
+                    Task { await store.run(.saliency) }
+                }
+                .disabled(!store.canRunProbes || store.isRunning(.saliency))
+                .keyboardShortcut("g", modifiers: [.command, .option])
+                .accessibilityIdentifier("internals.gradient.live.run")
+                .accessibilityLabel(Text("Run input-embedding gradient saliency on the local MLX checkpoint"))
+            }
+            HStack(spacing: 10) {
+                TextField("Target token (empty = model's argmax)", text: $store.saliencyTargetToken)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("internals.gradient.live.target")
+                TextField("Foil token (optional)", text: $store.saliencyFoilToken)
+                    .font(.system(size: 10, design: .monospaced))
+                    .textFieldStyle(.roundedBorder)
+                    .accessibilityIdentifier("internals.gradient.live.foil")
+                Toggle("Log-prob objective", isOn: $store.saliencyUseLogprob)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 10))
+                Stepper("Max tokens \(store.saliencyMaxSeqLen)", value: $store.saliencyMaxSeqLen, in: 16...512, step: 16)
+                    .font(.system(size: 10))
+                    .accessibilityIdentifier("internals.gradient.live.cap")
+            }
+            InternalsLiveMessageView(
+                error: store.error(for: .saliency),
+                isRunning: store.isRunning(.saliency),
+                runningLabel: "Backpropagating the objective to the input embeddings (mx.grad)…"
+            )
+            if let result = store.saliencyResult {
+                InternalsLiveSaliencyResultView(result: result)
+            } else if !store.isRunning(.saliency) {
+                Text("Saliency = ‖∂objective/∂e_i‖₂ and grad·input per input token, under a hard sequence cap inside the 48 GB memory lease.")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("internals.gradient.live")
+    }
+}
+
+/// Per-token gradient heat strip plus the exact objective and gradient path.
+public struct InternalsLiveSaliencyResultView: View {
+    public let result: LabInternalsSaliencyResponse
+
+    public init(result: LabInternalsSaliencyResponse) {
+        self.result = result
+    }
+
+    public var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Objective \(result.objective) for target \(InternalsTokenDisplay.visible(result.target.text)) (id \(result.target.id), \(result.target.source ?? "request"))\(result.foil.map { " vs foil \(InternalsTokenDisplay.visible($0.text))" } ?? "")")
+                .font(.system(size: 10, design: .monospaced))
+            Text("Value on the gradient path \(result.objectiveValue) · on the native forward \(result.modelObjectiveValue) · gap \(result.objectiveGap) · \(result.sequenceLength)/\(result.maxSeqLen) tokens (hard cap \(result.hardCap))")
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("internals.gradient.live.objective")
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 4)], alignment: .leading, spacing: 4) {
+                ForEach(result.tokens) { token in
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(InternalsTokenDisplay.visible(token.text))
+                            .font(.system(size: 10, design: .monospaced))
+                            .lineLimit(1)
+                        Text("‖g‖ \(InternalsTokenDisplay.fixed(token.gradL2, digits: 2)) · g·x \(InternalsTokenDisplay.fixed(token.gradXInput, digits: 3))")
+                            .font(.system(size: 8, design: .monospaced))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    .padding(4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 4).fill(Color.orange.opacity(0.06 + 0.7 * token.normalized)))
+                    .accessibilityElement(children: .combine)
+                    .accessibilityLabel(Text("Token \(token.text): gradient norm \(token.gradL2)"))
+                }
+            }
+            .accessibilityIdentifier("internals.gradient.live.tokens")
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Gradient w.r.t. \(result.gradient.wrt) · \(result.gradient.dtype) · input path: \(result.gradient.inputPath)")
+                Text("Attention path: \(result.gradient.attentionPath)")
+                Text("Linear-attention path: \(result.gradient.linearAttentionPath)")
+                if let quantization = result.gradient.quantizationDisclosure {
+                    Text(quantization)
+                }
+                if result.gradient.nonfinite {
+                    Text("Non-finite gradient values were produced; treat this run as invalid.")
+                        .foregroundStyle(.red)
+                }
+            }
+            .font(.system(size: 9))
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("internals.gradient.live.path")
+            Text("Top next-token predictions: \(result.topPredictions.map { "\(InternalsTokenDisplay.visible($0.text)) \(InternalsTokenDisplay.percent($0.prob))" }.joined(separator: " · "))")
+                .font(.system(size: 10, design: .monospaced))
+                .fixedSize(horizontal: false, vertical: true)
+            InternalsLiveDisclosuresView(header: result.header)
+        }
+        .textSelection(.enabled)
     }
 }
 

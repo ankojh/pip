@@ -88,6 +88,7 @@ public struct CompareConclusionRecord: Equatable, Sendable {
 }
 
 public struct ConclusionCardView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     public let record: CompareConclusionRecord
 
     public init(record: CompareConclusionRecord = .sample()) {
@@ -97,6 +98,9 @@ public struct ConclusionCardView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
+                if let liveStore {
+                    PipCompareLiveConclusionPanel(store: liveStore)
+                }
                 header
                 badges
                 fieldBlock("Prediction", record.prediction, identifier: "compare.conclusion.prediction")

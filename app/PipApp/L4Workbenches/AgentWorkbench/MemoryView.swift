@@ -92,6 +92,7 @@ public enum MemoryLayerSection: String, CaseIterable, Identifiable, Sendable {
     case episodes
     case procedures
     case benchmark
+    case retrieval
 
     public var id: String { rawValue }
 
@@ -101,6 +102,7 @@ public enum MemoryLayerSection: String, CaseIterable, Identifiable, Sendable {
         case .episodes: return "Redacted Episodes"
         case .procedures: return "Procedures"
         case .benchmark: return "Cold / Warm / Stale"
+        case .retrieval: return "Retrieval / RAG"
         }
     }
 
@@ -110,6 +112,7 @@ public enum MemoryLayerSection: String, CaseIterable, Identifiable, Sendable {
         case .episodes: return "clock.arrow.circlepath"
         case .procedures: return "list.bullet.rectangle.portrait"
         case .benchmark: return "chart.bar.xaxis"
+        case .retrieval: return "doc.text.magnifyingglass"
         }
     }
 }
@@ -692,10 +695,19 @@ public struct MemoryView: View {
     public static let displayName = "Memory"
     public static let disclosureLevel = "L4"
 
+    @Environment(\.pipLabsTransport) private var labsTransport
     @StateObject private var model: MemoryEditorModel
+    @StateObject private var retrievalStore: RetrievalInspectorStore
+    @State private var manualPathInput: String = ""
 
     public init(model: MemoryEditorModel = .sample()) {
         _model = StateObject(wrappedValue: model)
+        _retrievalStore = StateObject(wrappedValue: RetrievalInspectorStore())
+    }
+
+    public init(model: MemoryEditorModel = .sample(), retrievalStore: RetrievalInspectorStore) {
+        _model = StateObject(wrappedValue: model)
+        _retrievalStore = StateObject(wrappedValue: retrievalStore)
     }
 
     public var body: some View {
@@ -720,6 +732,9 @@ public struct MemoryView: View {
         .accessibilityHint(
             Text("Inspect and edit layered memory. Memory is data and never grants approval.")
         )
+        .task(id: labsTransport != nil) {
+            await retrievalStore.bind(transport: labsTransport)
+        }
     }
 
     // MARK: Header
@@ -798,6 +813,8 @@ public struct MemoryView: View {
             proceduresSection
         case .benchmark:
             benchmarkSection
+        case .retrieval:
+            retrievalSection
         }
     }
 
@@ -1264,6 +1281,394 @@ public struct MemoryView: View {
         .background(Color.orange.opacity(0.08))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Text("Deletion impact preview"))
+    }
+
+    // MARK: Live Retrieval Inspector (RAG)
+
+    private var retrievalSection: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 8) {
+                sectionTitle(
+                    "Local Retrieval Inspector",
+                    detail: "Manage local document collections, run incremental indexing with secret redaction, and inspect live hybrid BM25 + vector RRF ranking."
+                )
+                Spacer()
+                Text(retrievalStore.modeBadgeLabel)
+                    .font(.system(size: 10, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(retrievalStore.isLiveConnected ? Color.green : Color.secondary)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    .background(
+                        Capsule().fill(
+                            retrievalStore.isLiveConnected
+                                ? Color.green.opacity(0.12)
+                                : Color.secondary.opacity(0.12)
+                        )
+                    )
+                Button {
+                    Task { await retrievalStore.loadCollections() }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                }
+                .buttonStyle(.borderless)
+                .help("Reload collections from /v1/rag/collections")
+                .accessibilityLabel(Text("Reload RAG collections"))
+            }
+
+            if let errorMessage = retrievalStore.lastError {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .foregroundStyle(.orange)
+                    Text(errorMessage)
+                        .font(.system(size: 11))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button("Dismiss") { retrievalStore.dismissError() }
+                        .buttonStyle(.borderless)
+                        .font(.system(size: 10))
+                }
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 8).fill(Color.orange.opacity(0.1)))
+            }
+
+            retrievalCollectionsCard
+            retrievalCreateCollectionCard
+            retrievalSandboxCard
+        }
+    }
+
+    private var retrievalCollectionsCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Collections (\(retrievalStore.collections.count))")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if retrievalStore.isIndexing {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            }
+
+            if retrievalStore.collections.isEmpty {
+                emptyState("No local RAG collections yet. Create one below and attach local folders to index.")
+            } else {
+                ForEach(retrievalStore.collections) { collection in
+                    let isSelected = retrievalStore.selectedCollection?.id == collection.id
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 8) {
+                            Button {
+                                retrievalStore.selectedCollectionId = collection.id
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                                    Text(collection.name)
+                                        .font(.system(size: 12, weight: .semibold))
+                                }
+                            }
+                            .buttonStyle(.plain)
+
+                            Text(collection.summaryBadge)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            Text(collection.chunkStrategy)
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            Text(collection.embedModel)
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                            Spacer()
+                            Button("Re-index") {
+                                retrievalStore.selectedCollectionId = collection.id
+                                Task { await retrievalStore.indexCollection(id: collection.id) }
+                            }
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                            .disabled(retrievalStore.isIndexing)
+                            .accessibilityLabel(Text("Re-index \(collection.name)"))
+
+                            Button(role: .destructive) {
+                                Task { await retrievalStore.deleteCollection(id: collection.id) }
+                            } label: {
+                                Image(systemName: "trash")
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(Text("Delete \(collection.name)"))
+                        }
+
+                        if !collection.rootPaths.isEmpty {
+                            Text(collection.rootPaths.joined(separator: " · "))
+                                .font(.system(size: 10, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(2)
+                                .textSelection(.enabled)
+                        }
+                    }
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 8)
+                            .fill(isSelected ? Color.accentColor.opacity(0.06) : Color.secondary.opacity(0.05))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 8)
+                            .stroke(isSelected ? Color.accentColor.opacity(0.45) : Color.secondary.opacity(0.15), lineWidth: 1)
+                    )
+                }
+            }
+
+            if let summary = retrievalStore.lastIndexSummary {
+                HStack(spacing: 6) {
+                    Image(systemName: "checkmark.circle")
+                        .foregroundStyle(.green)
+                    Text(summary.compactStatusLine)
+                        .font(.system(size: 10, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                        .textSelection(.enabled)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.05)))
+    }
+
+    private var retrievalCreateCollectionCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Create Collection")
+                .font(.system(size: 12, weight: .semibold))
+
+            HStack(spacing: 8) {
+                TextField("Collection name (e.g. Project Docs)", text: $retrievalStore.newCollectionName)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                Picker("Chunking", selection: $retrievalStore.newCollectionChunkStrategy) {
+                    ForEach(RetrievalInspectorStore.chunkStrategyOptions) { option in
+                        Text(option.label).tag(option.id)
+                    }
+                }
+                .pickerStyle(.menu)
+                .frame(maxWidth: 170)
+            }
+
+            HStack(spacing: 8) {
+                TextField("Embed model (e.g. nomic-embed-text)", text: $retrievalStore.newCollectionEmbedModel)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11, design: .monospaced))
+                Button("Choose Folders…") {
+                    retrievalStore.pickFolders()
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .accessibilityLabel(Text("Choose local folders to index"))
+            }
+
+            HStack(spacing: 8) {
+                TextField("Or paste local folder/file path…", text: $manualPathInput)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11, design: .monospaced))
+                Button("Add Path") {
+                    retrievalStore.addManualPath(manualPathInput)
+                    manualPathInput = ""
+                }
+                .buttonStyle(.bordered)
+                .controlSize(.small)
+                .disabled(manualPathInput.isEmpty)
+            }
+
+            if !retrievalStore.newCollectionRootPaths.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(retrievalStore.newCollectionRootPaths, id: \.self) { item in
+                        HStack(spacing: 6) {
+                            Image(systemName: "folder")
+                                .font(.system(size: 10))
+                                .foregroundStyle(.secondary)
+                            Text(item)
+                                .font(.system(size: 10, design: .monospaced))
+                                .lineLimit(1)
+                            Spacer()
+                            Button {
+                                retrievalStore.removeNewPath(item)
+                            } label: {
+                                Image(systemName: "xmark.circle")
+                                    .font(.system(size: 10))
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                }
+            }
+
+            HStack {
+                Toggle("Allow lexical-only fallback if embedder is offline", isOn: $retrievalStore.allowLexicalOnly)
+                    .toggleStyle(.checkbox)
+                    .font(.system(size: 10))
+                Spacer()
+                Button("Create & Select") {
+                    Task { await retrievalStore.createCollection() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(retrievalStore.newCollectionName.isEmpty)
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.05)))
+    }
+
+    private var retrievalSandboxCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text("Retrieval Sandbox")
+                    .font(.system(size: 12, weight: .semibold))
+                Spacer()
+                if let selected = retrievalStore.selectedCollection {
+                    Text("Target: \(selected.name)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                }
+            }
+
+            HStack(spacing: 8) {
+                TextField("Type a query to inspect BM25, vector similarity, and fused RRF scores…", text: $retrievalStore.queryText)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 11))
+                    .onSubmit {
+                        Task { await retrievalStore.runQuery() }
+                    }
+                Button(retrievalStore.isQuerying ? "Querying…" : "Run Query") {
+                    Task { await retrievalStore.runQuery() }
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.small)
+                .disabled(retrievalStore.isQuerying || retrievalStore.selectedCollection == nil)
+            }
+
+            HStack(spacing: 14) {
+                Stepper(value: $retrievalStore.topK, in: 1...25) {
+                    Text("Top-K: \(retrievalStore.topK)")
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                .controlSize(.small)
+
+                Stepper(value: $retrievalStore.maxContextTokens, in: 250...8_000, step: 250) {
+                    Text("Budget: \(retrievalStore.tokenBudgetLabel)")
+                        .font(.system(size: 10, design: .monospaced))
+                }
+                .controlSize(.small)
+            }
+
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("Lexical ↔ Semantic (α)")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(retrievalStore.alphaBalanceLabel)
+                            .font(.system(size: 10, design: .monospaced))
+                    }
+                    Slider(value: $retrievalStore.rrfAlpha, in: 0.0...1.0, step: 0.05)
+                        .controlSize(.small)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack {
+                        Text("Min Score")
+                            .font(.system(size: 10))
+                            .foregroundStyle(.secondary)
+                        Spacer()
+                        Text(retrievalStore.minScoreLabel)
+                            .font(.system(size: 10, design: .monospaced))
+                    }
+                    Slider(value: $retrievalStore.minScore, in: 0.0...0.05, step: 0.002)
+                        .controlSize(.small)
+                }
+            }
+
+            if let response = retrievalStore.lastQueryResponse {
+                HStack(spacing: 10) {
+                    Text("Budget: \(response.budgetSummaryLabel)")
+                    Text("Latency: \(response.totalLatencyLabel)")
+                    Text("BM25: \(response.lexicalCandidates) cand")
+                    Text("Vector: \(response.vectorCandidates) cand")
+                    if response.lexicalOnly {
+                        Text("lexical-only")
+                            .foregroundStyle(.orange)
+                    }
+                    Spacer()
+                }
+                .font(.system(size: 10, design: .monospaced))
+                .foregroundStyle(.secondary)
+
+                if response.hits.isEmpty {
+                    emptyState("No chunks matched this query with the current threshold.")
+                } else {
+                    ForEach(Array(response.hits.enumerated()), id: \.element.id) { index, hit in
+                        retrievalHitRow(rank: index + 1, hit: hit)
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color.secondary.opacity(0.05)))
+    }
+
+    private func retrievalHitRow(rank: Int, hit: RagRetrievalHit) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("#\(rank)")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .foregroundStyle(.secondary)
+                Text("\(hit.sourceBasename) \(hit.lineRangeLabel)")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                if !hit.headingPath.isEmpty {
+                    Text("· \(hit.headingPath)")
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+                Spacer()
+                Text(hit.budgetBadgeLabel)
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(hit.includedInBudget ? Color.green : Color.orange)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
+                    .background(
+                        Capsule().fill(
+                            hit.includedInBudget
+                                ? Color.green.opacity(0.12)
+                                : Color.orange.opacity(0.12)
+                        )
+                    )
+            }
+
+            HStack(spacing: 12) {
+                Text("Fused: \(hit.fusedScoreLabel)")
+                Text("BM25: \(hit.bm25RankLabel) (\(hit.bm25ScoreLabel))")
+                Text("Vector: \(hit.vectorRankLabel) (\(hit.vectorScoreLabel))")
+                Text("~\(hit.tokenEstimate) tok")
+                Spacer()
+            }
+            .font(.system(size: 10, design: .monospaced))
+            .foregroundStyle(.secondary)
+
+            Text(hit.text)
+                .font(.system(size: 11, design: .monospaced))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).fill(Color.secondary.opacity(0.06)))
+        }
+        .padding(10)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.secondary.opacity(0.04)))
+        .overlay(
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(
+                    hit.includedInBudget ? Color.secondary.opacity(0.18) : Color.orange.opacity(0.35),
+                    lineWidth: 1
+                )
+        )
     }
 
     // MARK: Small views

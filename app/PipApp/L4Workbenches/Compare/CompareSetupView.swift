@@ -216,6 +216,7 @@ public final class CompareSetupModel: ObservableObject {
 }
 
 public struct CompareSetupView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @ObservedObject private var model: CompareSetupModel
 
     public init(model: CompareSetupModel = .sample()) {
@@ -225,6 +226,9 @@ public struct CompareSetupView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let liveStore {
+                    PipCompareLiveSetupPanel(store: liveStore)
+                }
                 header
                 frozenInputsSection
                 armsSection

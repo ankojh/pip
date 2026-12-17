@@ -102,6 +102,7 @@ public final class CompareSweepModel: ObservableObject {
 }
 
 public struct SweepMonitorView: View {
+    @Environment(\.pipComparePromotionStore) private var liveStore
     @ObservedObject private var model: CompareSweepModel
 
     public init(model: CompareSweepModel = .sample()) {
@@ -111,6 +112,9 @@ public struct SweepMonitorView: View {
     public var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
+                if let liveStore {
+                    PipCompareLiveProgressPanel(store: liveStore)
+                }
                 header
                 capsSection
                 preflightSection

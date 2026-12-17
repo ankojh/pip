@@ -69,6 +69,71 @@ public enum PipAppearance: String, Codable, CaseIterable {
     case dark
 }
 
+/// Curated, WCAG-verified color schemes selectable live in Settings.
+/// `linear` is the default minimalist slate/indigo theme; `warmPaper` preserves
+/// the original warm-paper / terracotta tokens.
+public enum PipColorSchemePreset: String, Codable, CaseIterable, Identifiable {
+    case linear
+    case graphite
+    case midnight
+    case warmPaper
+
+    public static let defaultPreset: PipColorSchemePreset = .linear
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .linear: return "Linear"
+        case .graphite: return "Graphite"
+        case .midnight: return "Midnight"
+        case .warmPaper: return "Warm Paper"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .linear: return "Cool slate & indigo"
+        case .graphite: return "Monochrome zinc"
+        case .midnight: return "Deep navy & sky"
+        case .warmPaper: return "Sand & terracotta"
+        }
+    }
+}
+
+/// User override for light/dark appearance (`system` follows macOS).
+public enum PipAppearancePreference: String, Codable, CaseIterable, Identifiable {
+    case system
+    case dark
+    case light
+
+    public static let defaultPreference: PipAppearancePreference = .system
+
+    public var id: String { rawValue }
+
+    public var title: String {
+        switch self {
+        case .system: return "System"
+        case .dark: return "Dark"
+        case .light: return "Light"
+        }
+    }
+
+    public func resolvedAppearance(system: PipAppearance) -> PipAppearance {
+        switch self {
+        case .system: return system
+        case .dark: return .dark
+        case .light: return .light
+        }
+    }
+}
+
+/// UserDefaults / AppStorage keys for live theme preferences.
+public enum PipThemeStorageKeys {
+    public static let colorSchemePreset = "pip.theme.colorSchemePreset"
+    public static let appearancePreference = "pip.theme.appearancePreference"
+}
+
 /// One documented foreground/background pair that carries body text or a control
 /// label. `measuredRatio` is recomputed, never hardcoded.
 public struct PipContrastPair: Equatable {
@@ -187,8 +252,120 @@ public struct PipPaletteTokens: Equatable {
         danger: PipColor(hex: "#FF8A7A")
     )
 
+    /// Linear-inspired cool alabaster light palette with crisp indigo accent.
+    public static let linearLight = PipPaletteTokens(
+        appearance: .light,
+        canvas: PipColor(hex: "#F6F7F9"),
+        panel: PipColor(hex: "#FFFFFF"),
+        ink: PipColor(hex: "#111318"),
+        muted: PipColor(hex: "#5B6270"),
+        accent: PipColor(hex: "#4E56D2"),
+        accentInk: PipColor(hex: "#FFFFFF"),
+        hairline: PipColor(hex: "#111318", alpha: 0.09),
+        recording: PipColor(hex: "#C83745"),
+        success: PipColor(hex: "#1E7A4C"),
+        warning: PipColor(hex: "#995A00"),
+        danger: PipColor(hex: "#C83745")
+    )
+
+    /// Linear-inspired deep obsidian dark palette with luminous periwinkle-indigo accent.
+    public static let linearDark = PipPaletteTokens(
+        appearance: .dark,
+        canvas: PipColor(hex: "#0B0C0E"),
+        panel: PipColor(hex: "#13151A"),
+        ink: PipColor(hex: "#EEF0F6"),
+        muted: PipColor(hex: "#8E96A8"),
+        accent: PipColor(hex: "#8B96FF"),
+        accentInk: PipColor(hex: "#0B0C0E"),
+        hairline: PipColor(hex: "#EEF0F6", alpha: 0.09),
+        recording: PipColor(hex: "#F2747D"),
+        success: PipColor(hex: "#4CC38A"),
+        warning: PipColor(hex: "#E5B567"),
+        danger: PipColor(hex: "#F2747D")
+    )
+
+    /// Pure achromatic monochrome light palette (zero-chroma zinc).
+    public static let graphiteLight = PipPaletteTokens(
+        appearance: .light,
+        canvas: PipColor(hex: "#F6F6F7"),
+        panel: PipColor(hex: "#FFFFFF"),
+        ink: PipColor(hex: "#141416"),
+        muted: PipColor(hex: "#5C5C66"),
+        accent: PipColor(hex: "#27272A"),
+        accentInk: PipColor(hex: "#FAFAFA"),
+        hairline: PipColor(hex: "#141416", alpha: 0.09),
+        recording: PipColor(hex: "#C4343B"),
+        success: PipColor(hex: "#1F7A4C"),
+        warning: PipColor(hex: "#945800"),
+        danger: PipColor(hex: "#C4343B")
+    )
+
+    /// Pure achromatic monochrome dark palette (Vercel / Raycast zinc).
+    public static let graphiteDark = PipPaletteTokens(
+        appearance: .dark,
+        canvas: PipColor(hex: "#09090B"),
+        panel: PipColor(hex: "#121215"),
+        ink: PipColor(hex: "#F4F4F5"),
+        muted: PipColor(hex: "#9898A3"),
+        accent: PipColor(hex: "#D4D4D8"),
+        accentInk: PipColor(hex: "#09090B"),
+        hairline: PipColor(hex: "#F4F4F5", alpha: 0.09),
+        recording: PipColor(hex: "#F0757C"),
+        success: PipColor(hex: "#52C48A"),
+        warning: PipColor(hex: "#E5B567"),
+        danger: PipColor(hex: "#F0757C")
+    )
+
+    /// Cool slate-blue light palette with crisp cobalt accent.
+    public static let midnightLight = PipPaletteTokens(
+        appearance: .light,
+        canvas: PipColor(hex: "#F4F7FB"),
+        panel: PipColor(hex: "#FFFFFF"),
+        ink: PipColor(hex: "#101828"),
+        muted: PipColor(hex: "#526075"),
+        accent: PipColor(hex: "#1D5BD6"),
+        accentInk: PipColor(hex: "#FFFFFF"),
+        hairline: PipColor(hex: "#101828", alpha: 0.09),
+        recording: PipColor(hex: "#C93545"),
+        success: PipColor(hex: "#1A7A50"),
+        warning: PipColor(hex: "#9A5900"),
+        danger: PipColor(hex: "#C93545")
+    )
+
+    /// Deep ink-navy dark palette with clear sky-blue accent.
+    public static let midnightDark = PipPaletteTokens(
+        appearance: .dark,
+        canvas: PipColor(hex: "#0B101B"),
+        panel: PipColor(hex: "#131B2B"),
+        ink: PipColor(hex: "#ECF2FA"),
+        muted: PipColor(hex: "#8FA0B8"),
+        accent: PipColor(hex: "#74B4FF"),
+        accentInk: PipColor(hex: "#0B101B"),
+        hairline: PipColor(hex: "#ECF2FA", alpha: 0.10),
+        recording: PipColor(hex: "#F47983"),
+        success: PipColor(hex: "#4EC690"),
+        warning: PipColor(hex: "#E8B862"),
+        danger: PipColor(hex: "#F47983")
+    )
+
     public static func resolve(_ appearance: PipAppearance) -> PipPaletteTokens {
         appearance == .dark ? .dark : .light
+    }
+
+    public static func resolve(
+        _ appearance: PipAppearance,
+        preset: PipColorSchemePreset
+    ) -> PipPaletteTokens {
+        switch (preset, appearance) {
+        case (.linear, .light): return .linearLight
+        case (.linear, .dark): return .linearDark
+        case (.graphite, .light): return .graphiteLight
+        case (.graphite, .dark): return .graphiteDark
+        case (.midnight, .light): return .midnightLight
+        case (.midnight, .dark): return .midnightDark
+        case (.warmPaper, .light): return .light
+        case (.warmPaper, .dark): return .dark
+        }
     }
 
     /// Every pair that carries body text or a control label.
@@ -369,17 +546,20 @@ public enum PipMotion {
 /// environment so light/dark, text size and reduced motion resolve once per body.
 public struct PipResolvedTheme: Equatable {
     public let appearance: PipAppearance
+    public let preset: PipColorSchemePreset
     public let palette: PipPaletteTokens
     public let typeSize: PipTypeSizeClass
     public let reduceMotion: Bool
 
     public init(
         appearance: PipAppearance,
+        preset: PipColorSchemePreset = .defaultPreset,
         typeSize: PipTypeSizeClass = .large,
         reduceMotion: Bool = false
     ) {
         self.appearance = appearance
-        self.palette = PipPaletteTokens.resolve(appearance)
+        self.preset = preset
+        self.palette = PipPaletteTokens.resolve(appearance, preset: preset)
         self.typeSize = typeSize
         self.reduceMotion = reduceMotion
     }
