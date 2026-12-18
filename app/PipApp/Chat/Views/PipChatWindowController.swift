@@ -9,6 +9,25 @@ import AppKit
 import SwiftUI
 
 @MainActor
+/// Where the chat window opens: the whole visible area of the screen (not
+/// macOS full-screen mode). Pure and unit-tested in `PipChatInspectorTests`.
+public enum PipChatWindowSizing {
+    public static let minimumSize = NSSize(width: 820, height: 560)
+    public static let fallbackSize = NSSize(width: 1240, height: 820)
+
+    public static func initialFrame(visibleFrame: NSRect?) -> NSRect {
+        guard let visibleFrame, visibleFrame.width > 0, visibleFrame.height > 0 else {
+            return NSRect(origin: .zero, size: fallbackSize)
+        }
+        return NSRect(
+            x: visibleFrame.minX,
+            y: visibleFrame.minY,
+            width: max(minimumSize.width, visibleFrame.width),
+            height: max(minimumSize.height, visibleFrame.height)
+        )
+    }
+}
+
 public final class PipChatWindowController: NSWindowController, NSToolbarDelegate {
     public let store: PipChatStore
     private var keyMonitor: Any?
@@ -41,9 +60,7 @@ public final class PipChatWindowController: NSWindowController, NSToolbarDelegat
             defer: false
         )
         window.title = "Pip"
-        window.minSize = NSSize(width: 820, height: 560)
-        window.setFrameAutosaveName("PipChatMainWindow")
-        window.center()
+        window.minSize = PipChatWindowSizing.minimumSize
         window.isReleasedWhenClosed = false
         window.titlebarAppearsTransparent = false
 
@@ -56,7 +73,17 @@ public final class PipChatWindowController: NSWindowController, NSToolbarDelegat
             l4TabRegistry: l4TabRegistry
         )
         .pipThemeProvider()
-        window.contentViewController = NSHostingController(rootView: content)
+        let hosting = NSHostingController(rootView: content)
+        // Don't let SwiftUI's ideal content size shrink the window.
+        hosting.sizingOptions = []
+        window.contentViewController = hosting
+        // Open filling the screen (menu bar and Dock stay visible), every launch.
+        window.setFrame(
+            PipChatWindowSizing.initialFrame(
+                visibleFrame: (NSScreen.main ?? NSScreen.screens.first)?.visibleFrame
+            ),
+            display: false
+        )
 
         let toolbar = NSToolbar(identifier: "PipChatToolbar")
         toolbar.delegate = self

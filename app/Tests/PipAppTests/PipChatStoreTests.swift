@@ -35,6 +35,29 @@ final class FakeChatTransport: PipChatTransport {
     private var threadCounter = 0
 
     var forkRequests: [(id: String, request: ChatForkRequest)] = []
+    var contextPatches: [(threadId: String, turnId: String, request: ChatTurnContextPatchRequest)] = []
+
+    func patchTurnContext(threadId: String, turnId: String, request: ChatTurnContextPatchRequest) async throws -> ChatTurn {
+        contextPatches.append((threadId: threadId, turnId: turnId, request: request))
+        guard let detail = details[threadId], let index = detail.turns.firstIndex(where: { $0.id == turnId }) else {
+            throw PipChatAPIError.http(status: 404, code: "store_error", message: "missing")
+        }
+        let turn = detail.turns[index]
+        var excluded = turn.contextExcluded
+        var override = turn.contextOverride
+        if request.reset { excluded = false; override = nil }
+        if let value = request.excluded, !request.reset { excluded = value }
+        if request.clearOverride { override = nil }
+        if let text = request.overrideText { override = text == turn.content ? nil : text }
+        let updated = ChatTurn(
+            id: turn.id, threadId: turn.threadId, sequence: turn.sequence, role: turn.role,
+            content: turn.content, contextExcluded: excluded, contextOverride: override
+        )
+        var turns = detail.turns
+        turns[index] = updated
+        details[threadId] = ChatThreadDetail(thread: detail.thread, turns: turns)
+        return updated
+    }
 
     func forkThread(id: String, request: ChatForkRequest) async throws -> ChatThread {
         forkRequests.append((id: id, request: request))
@@ -764,16 +787,18 @@ final class PipChatStoreTests: XCTestCase {
         let store = makeStore(transport: seededFake(threads: [makeThread()]))
 
         XCTAssertTrue(store.isSidebarVisible)
-        XCTAssertFalse(store.isInspectorVisible)
+        // Details (with Context) is shown by default while chatting.
+        XCTAssertTrue(store.isInspectorVisible)
+        XCTAssertEqual(store.inspectorTab, .context)
 
         store.toggleSidebar()
         XCTAssertFalse(store.isSidebarVisible)
 
         store.toggleInspector()
-        XCTAssertTrue(store.isInspectorVisible)
+        XCTAssertFalse(store.isInspectorVisible)
 
         store.toggleInspector()
-        XCTAssertFalse(store.isInspectorVisible)
+        XCTAssertTrue(store.isInspectorVisible)
 
         store.toggleInspector(tab: .tools)
         XCTAssertTrue(store.isInspectorVisible)

@@ -116,6 +116,8 @@ public protocol PipChatTransport: AnyObject {
     func threadContext(id: String) async throws -> ChatContextPreview
     /// Fork with options (e.g. before a message, with a title).
     func forkThread(id: String, request: ChatForkRequest) async throws -> ChatThread
+    /// Change what the model receives for one earlier turn.
+    func patchTurnContext(threadId: String, turnId: String, request: ChatTurnContextPatchRequest) async throws -> ChatTurn
     func streamMessage(
         threadId: String,
         request: ChatSendMessageRequest
@@ -130,6 +132,10 @@ public extension PipChatTransport {
     }
 
     func forkThread(id: String, request: ChatForkRequest) async throws -> ChatThread {
+        throw PipChatAPIError.notConnected
+    }
+
+    func patchTurnContext(threadId: String, turnId: String, request: ChatTurnContextPatchRequest) async throws -> ChatTurn {
         throw PipChatAPIError.notConnected
     }
 
@@ -278,6 +284,13 @@ public final class PipChatHTTPClient: PipChatTransport {
 
     public func forkThread(id: String, fromTurnId: String) async throws -> ChatThread {
         try await post("/threads/\(percentEncoded(id))/fork", body: ChatForkRequest(fromTurnId: fromTurnId))
+    }
+
+    public func patchTurnContext(threadId: String, turnId: String, request: ChatTurnContextPatchRequest) async throws -> ChatTurn {
+        try await patch(
+            "/threads/\(percentEncoded(threadId))/turns/\(percentEncoded(turnId))/context",
+            body: request
+        )
     }
 
     public func forkThread(id: String, request: ChatForkRequest) async throws -> ChatThread {

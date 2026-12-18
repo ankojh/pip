@@ -367,6 +367,8 @@ class TurnMetrics(ChatModel):
     prompt_tokens: int | None = Field(default=None, ge=0)
     completion_tokens: int | None = Field(default=None, ge=0)
     thinking_tokens: int | None = Field(default=None, ge=0)
+    # Input tokens served from the model server's prompt cache, when it says so.
+    cached_prompt_tokens: int | None = Field(default=None, ge=0)
 
 
 class RunConfig(ChatModel):
@@ -427,10 +429,16 @@ class TurnRecord(ChatModel):
     thinking_tokens: int | None = Field(default=None, ge=0)
     prompt_tokens: int | None = Field(default=None, ge=0)
     completion_tokens: int | None = Field(default=None, ge=0)
+    cached_prompt_tokens: int | None = Field(default=None, ge=0)
     ttft_ms: float | None = Field(default=None, ge=0)
     total_ms: float | None = Field(default=None, ge=0)
     model_id: str = ""
     status: str = TurnStatus.COMPLETED.value
+    # Context editing (Details → Context): the transcript keeps ``content``; the
+    # model receives ``context_override`` instead when set, or nothing when
+    # ``context_excluded`` is true.
+    context_excluded: bool = False
+    context_override: str | None = None
     config_snapshot: dict[str, Any] = Field(default_factory=dict)
     created_at_ms: int = Field(ge=0)
     tool_calls: list[ToolCallRecord] = Field(default_factory=list)
@@ -664,6 +672,25 @@ class ThreadPatchRequest(ChatModel):
     rag_config: ThreadRagConfig | None = None
 
 
+class TurnContextPatchRequest(ChatModel):
+    """Change what the model receives for one earlier turn (never its transcript text)."""
+
+    excluded: bool | None = None
+    override_text: str | None = Field(default=None, max_length=200_000)
+    clear_override: bool = False
+    reset: bool = False
+
+    @model_validator(mode="after")
+    def _one_change(self) -> TurnContextPatchRequest:
+        if self.override_text is not None and (self.clear_override or self.reset):
+            raise ValueError("send override_text, clear_override or reset — not several")
+        if self.excluded is None and self.override_text is None and not (
+            self.clear_override or self.reset
+        ):
+            raise ValueError("nothing to change")
+        return self
+
+
 class ForkRequest(ChatModel):
     from_turn_id: str = Field(min_length=1, max_length=128)
     # False copies only the turns *before* ``from_turn_id`` (possibly none), so
@@ -737,6 +764,13 @@ class ContextSegment(ChatModel):
     estimated_tokens: int = Field(ge=0)
     preview: str = Field(default="", max_length=400)
     detail: str = Field(default="", max_length=2_000)
+    # The full text the model receives for this piece (tool schemas as JSON).
+    text: str = ""
+    # Left out of the next request by the user (not counted in the total).
+    excluded: bool = False
+    # The model gets edited text; ``original_text`` is the transcript's version.
+    edited: bool = False
+    original_text: str = ""
 
 
 class ContextWindowInfo(ChatModel):
@@ -749,12 +783,33 @@ class ContextWindowInfo(ChatModel):
 
     model_max_tokens: int | None = Field(default=None, ge=0)
     runtime_tokens: int | None = Field(default=None, ge=0)
-    source: Literal["ollama_show", "lmstudio_models", "unknown"] = "unknown"
+    source: Literal["ollama_show", "lmstudio_models", "model_config", "unknown"] = "unknown"
     note: str = Field(default="", max_length=400)
 
     @property
     def effective_tokens(self) -> int | None:
         return self.runtime_tokens or self.model_max_tokens
+
+
+class ModelMemoryInfo(ChatModel):
+    """Whether the model is loaded in the local server's memory right now.
+
+    Reported only by a loopback Ollama (``/api/ps``); ``loaded`` is ``None``
+    when the server can't say. ``context_tokens`` is the window the loaded
+    model is actually running with.
+    """
+
+    loaded: bool | None = None
+    size_bytes: int | None = Field(default=None, ge=0)
+    gpu_bytes: int | None = Field(default=None, ge=0)
+    # Apple Metal's reusable buffer cache in Pip's MLX worker (local MLX only).
+    cache_bytes: int | None = Field(default=None, ge=0)
+    context_tokens: int | None = Field(default=None, ge=0)
+    expires_at: str | None = Field(default=None, max_length=64)
+    # True when Pip's runner re-reads the whole chat every message (no prompt cache).
+    rereads_whole_chat: bool = False
+    source: Literal["ollama_ps", "mlx_worker", "unknown"] = "unknown"
+    note: str = Field(default="", max_length=400)
 
 
 class ThreadContextPreview(ChatModel):
@@ -769,5 +824,10 @@ class ThreadContextPreview(ChatModel):
     last_measured_prompt_tokens: int | None = Field(default=None, ge=0)
     last_measured_turn_id: str | None = None
     last_measured_multi_step: bool = False
+    last_cached_prompt_tokens: int | None = Field(default=None, ge=0)
     window: ContextWindowInfo = Field(default_factory=ContextWindowInfo)
+    memory: ModelMemoryInfo = Field(default_factory=ModelMemoryInfo)
     not_included: list[str] = Field(default_factory=list)
+    # The exact messages + tool definitions the next request starts from, as
+    # pretty JSON (before your new message and any document look-up are added).
+    raw_request: str = ""

@@ -19,20 +19,26 @@ public struct ChatInspectorPaneView: View {
     @Environment(\.pipTheme) private var theme
     @ObservedObject private var store: PipChatStore
     private let openWorkbench: ((L4WorkbenchTab) -> Void)?
+    /// Which side of the transcript the panel sits on (right while chatting).
+    private let placement: HorizontalEdge
     @State private var width: CGFloat = 420
+    @State private var dragStartWidth: CGFloat?
 
     public init(
         store: PipChatStore,
-        openWorkbench: ((L4WorkbenchTab) -> Void)? = nil
+        openWorkbench: ((L4WorkbenchTab) -> Void)? = nil,
+        placement: HorizontalEdge = .trailing
     ) {
         self.store = store
         self.openWorkbench = openWorkbench
+        self.placement = placement
     }
 
     public var body: some View {
         HStack(spacing: 0) {
-            divider
+            if placement == .trailing { divider }
             content
+            if placement == .leading { divider }
         }
         .frame(width: width)
         .background(theme.palette.panel.swiftUIColor)
@@ -48,8 +54,12 @@ public struct ChatInspectorPaneView: View {
             .gesture(
                 DragGesture(minimumDistance: 1)
                     .onChanged { value in
-                        width = min(560, max(340, width - value.translation.width))
+                        let start = dragStartWidth ?? width
+                        dragStartWidth = start
+                        let delta = placement == .leading ? value.translation.width : -value.translation.width
+                        width = min(560, max(340, start + delta))
                     }
+                    .onEnded { _ in dragStartWidth = nil }
             )
             .accessibilityLabel("Resize inspector")
             .accessibilityHint("Drag to resize the inspector between 340 and 560 points")
@@ -61,6 +71,10 @@ public struct ChatInspectorPaneView: View {
             Rectangle()
                 .fill(theme.palette.hairline.swiftUIColor)
                 .frame(height: 1)
+            // Context window and cache stay visible on every tab.
+            ChatContextStatusStrip(store: store)
+                .background(theme.palette.canvas.swiftUIColor.opacity(0.6))
+            PipHairline(.horizontal)
             paneBody
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             PipHairline(.horizontal)

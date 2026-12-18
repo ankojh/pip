@@ -464,3 +464,144 @@ final class PipChatLearnTests: XCTestCase {
         store.forgetExperiment(threadId: forkId)
     }
 }
+
+// MARK: - Cache strip
+
+final class PipChatCacheSummaryTests: XCTestCase {
+    func testMemoryLineSaysOnlyWhatTheServerReported() {
+        XCTAssertEqual(ChatCacheSummary.memoryLine(nil), "Model memory: not known yet")
+        XCTAssertTrue(
+            ChatCacheSummary.memoryLine(ChatModelMemoryInfo(loaded: false, source: "ollama_ps"))
+                .hasPrefix("Model not loaded")
+        )
+        XCTAssertEqual(
+            ChatCacheSummary.memoryLine(ChatModelMemoryInfo(note: "This model server doesn't report what it has loaded.")),
+            "This model server doesn't report what it has loaded."
+        )
+        let loaded = ChatCacheSummary.memoryLine(
+            ChatModelMemoryInfo(loaded: true, sizeBytes: 6_000_000_000, expiresAt: "2999-01-01T00:00:00Z", source: "ollama_ps"),
+            now: Date(timeIntervalSince1970: 0)
+        )
+        XCTAssertTrue(loaded.hasPrefix("Model loaded in memory ("), loaded)
+        XCTAssertTrue(loaded.contains("stays until"), loaded)
+    }
+
+    func testPromptCacheLine() {
+        XCTAssertNil(ChatCacheSummary.promptCacheLine(nil))
+        XCTAssertNil(ChatCacheSummary.promptCacheLine(ChatContextPreview(threadId: "t")))
+        XCTAssertEqual(
+            ChatCacheSummary.promptCacheLine(ChatContextPreview(threadId: "t", lastMeasuredPromptTokens: 900)),
+            "Prompt cache: this server doesn't report reuse"
+        )
+        XCTAssertEqual(
+            ChatCacheSummary.promptCacheLine(
+                ChatContextPreview(threadId: "t", lastMeasuredPromptTokens: 900, lastCachedPromptTokens: 640)
+            ),
+            "Last reply reused 640 of 900 input tokens from cache (71%)"
+        )
+    }
+
+    func testLocalMlxCacheLinesAreHonestAboutPipsOwnRunner() {
+        let memory = ChatModelMemoryInfo(
+            loaded: true, sizeBytes: 3_000_000_000, cacheBytes: 400_000_000,
+            rereadsWholeChat: true, source: "mlx_worker"
+        )
+        let line = ChatCacheSummary.memoryLine(memory)
+        XCTAssertTrue(line.hasPrefix("Model loaded in Pip ("), line)
+        XCTAssertTrue(line.contains("Metal cache"), line)
+        XCTAssertEqual(
+            ChatCacheSummary.promptCacheLine(ChatContextPreview(threadId: "t", memory: memory)),
+            "Prompt cache: not used — Pip re-reads the whole chat on every message"
+        )
+        let notLoaded = ChatModelMemoryInfo(
+            loaded: false, rereadsWholeChat: true, source: "mlx_worker",
+            note: "Not loaded yet — Pip loads it on your next message, which takes a moment."
+        )
+        XCTAssertEqual(ChatCacheSummary.memoryLine(notLoaded), notLoaded.note)
+    }
+
+    func testPreviewDecodesCacheAndMemory() throws {
+        let json = #"{"thread_id":"t","total_estimated_tokens":1,"last_cached_prompt_tokens":30,"memory":{"loaded":true,"context_tokens":8192,"source":"ollama_ps"}}"#
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let preview = try decoder.decode(ChatContextPreview.self, from: Data(json.utf8))
+        XCTAssertEqual(preview.lastCachedPromptTokens, 30)
+        XCTAssertEqual(preview.memory.loaded, true)
+        XCTAssertEqual(preview.memory.contextTokens, 8192)
+    }
+
+    @MainActor
+    func testDetailsReturnsAfterLabsUnlessTheUserHidIt() {
+        let store = PipChatStore(transport: nil, secrets: FakeChatSecrets())
+        XCTAssertTrue(store.isInspectorVisible)
+        store.openLabs(.llm)
+        XCTAssertFalse(store.isInspectorVisible)
+        store.closeLabs()
+        XCTAssertTrue(store.isInspectorVisible)
+
+        store.closeInspector()
+        store.openLabs(.rsi)
+        store.closeLabs()
+        XCTAssertFalse(store.isInspectorVisible)
+    }
+}
+
+// MARK: - Editing what the model sees
+
+@MainActor
+final class PipChatContextEditingTests: XCTestCase {
+    func testTurnAndSegmentDecodeTheEditState() throws {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        let turn = try decoder.decode(
+            ChatTurn.self,
+            from: Data(#"{"id":"u1","thread_id":"t","role":"user","content":"orig","context_excluded":true,"context_override":"new"}"#.utf8)
+        )
+        XCTAssertTrue(turn.contextExcluded)
+        XCTAssertEqual(turn.contextOverride, "new")
+        let old = try decoder.decode(ChatTurn.self, from: Data(#"{"id":"u1","thread_id":"t","role":"user"}"#.utf8))
+        XCTAssertFalse(old.contextExcluded)
+        XCTAssertNil(old.contextOverride)
+
+        let preview = try decoder.decode(
+            ChatContextPreview.self,
+            from: Data(#"{"thread_id":"t","total_estimated_tokens":3,"raw_request":"{}","segments":[{"kind":"message","label":"You","turn_id":"u1","text":"new","edited":true,"original_text":"orig","estimated_tokens":3},{"kind":"message","label":"Pip","turn_id":"a1","text":"hi","excluded":true,"estimated_tokens":0}]}"#.utf8)
+        )
+        XCTAssertEqual(preview.rawRequest, "{}")
+        XCTAssertEqual(preview.segments[0].text, "new")
+        XCTAssertTrue(preview.segments[0].edited)
+        XCTAssertEqual(preview.segments[0].originalText, "orig")
+        XCTAssertTrue(preview.segments[1].excluded)
+        // Left-out pieces don't fill the bar.
+        XCTAssertEqual(ChatContextComposition.slices(preview: preview, draftTokens: 0).map(\.tokens), [3])
+    }
+
+    func testEditLeaveOutAndResetGoThroughTheEngineAndRefresh() async {
+        let thread = ChatThread(id: "t1", title: "Edit", workspacePath: "/tmp", createdAtMs: 1, updatedAtMs: 1, turnCount: 2, toolCallCount: 0)
+        let fake = FakeChatTransport()
+        fake.threads = [thread]
+        fake.details["t1"] = ChatThreadDetail(thread: thread, turns: [
+            ChatTurn(id: "u1", threadId: "t1", sequence: 0, role: "user", content: "original question"),
+            ChatTurn(id: "a1", threadId: "t1", sequence: 1, role: "assistant", content: "an answer"),
+        ])
+        fake.contextPreviews["t1"] = ChatContextPreview(threadId: "t1")
+        let store = PipChatStore(transport: fake, secrets: FakeChatSecrets())
+        await store.bootstrap()
+        await store.selectThread("t1")
+        let before = fake.contextRequests.count
+
+        let edited = await store.editTurnContext(turnId: "u1", text: "shorter question")
+        XCTAssertTrue(edited)
+        XCTAssertEqual(fake.contextPatches.last?.request.overrideText, "shorter question")
+        XCTAssertEqual(store.selectedThread?.turns.first?.contextOverride, "shorter question")
+        XCTAssertEqual(store.selectedThread?.turns.first?.content, "original question")
+        XCTAssertGreaterThan(fake.contextRequests.count, before)
+
+        await store.setTurnExcluded(turnId: "a1", excluded: true)
+        XCTAssertEqual(store.selectedThread?.turns.last?.contextExcluded, true)
+
+        await store.resetTurnContext(turnId: "u1")
+        XCTAssertNil(store.selectedThread?.turns.first?.contextOverride)
+        XCTAssertEqual(fake.contextPatches.map(\.turnId), ["u1", "a1", "u1"])
+    }
+}

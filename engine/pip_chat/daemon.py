@@ -37,7 +37,12 @@ from typing import Any
 from pydantic import ValidationError
 
 from pip_chat.agent_loop import ChatAgentLoop
-from pip_chat.context import ContextWindowCache, build_context_preview
+from pip_chat.context import (
+    ContextWindowCache,
+    build_context_preview,
+    history_messages,
+    mlx_memory_info,
+)
 from pip_chat.contracts import (
     DEFAULT_BASE_URLS,
     ENGINE_VERSION,
@@ -50,6 +55,7 @@ from pip_chat.contracts import (
     ContextWindowInfo,
     ErrorEvent,
     ForkRequest,
+    ModelMemoryInfo,
     ProviderConfig,
     ProviderPreset,
     RagCitation,
@@ -71,6 +77,7 @@ from pip_chat.contracts import (
     ToolResultEvent,
     ToolRiskLevel,
     TurnCompletedEvent,
+    TurnContextPatchRequest,
     TurnMetrics,
     TurnRecord,
     TurnStatus,
@@ -2408,6 +2415,7 @@ class ChatDaemon:
                 thinking_tokens=completed.metrics.thinking_tokens,
                 prompt_tokens=completed.metrics.prompt_tokens,
                 completion_tokens=completed.metrics.completion_tokens,
+                cached_prompt_tokens=completed.metrics.cached_prompt_tokens,
                 ttft_ms=completed.metrics.ttft_ms,
                 total_ms=completed.metrics.total_ms,
                 status=status,
@@ -2426,6 +2434,7 @@ class ChatDaemon:
             thinking_tokens=state.metrics.thinking_tokens,
             prompt_tokens=state.metrics.prompt_tokens,
             completion_tokens=state.metrics.completion_tokens,
+            cached_prompt_tokens=state.metrics.cached_prompt_tokens,
             ttft_ms=state.metrics.ttft_ms,
             total_ms=state.metrics.total_ms,
             status=status,
@@ -2463,9 +2472,22 @@ class ChatDaemon:
             except (RagError, StoreError):  # a missing collection only loses the label
                 collection_name = None
         try:
-            window = self._context_windows.get(self.provider_config(model_id=model_id))
+            provider = self.provider_config(model_id=model_id)
+            window = self._context_windows.get(provider)
+            if provider.preset is ProviderPreset.MLX_LOCAL:
+                memory = mlx_memory_info(
+                    model_id,
+                    self._mlx_worker.memory_stats,
+                    self._mlx_worker.is_alive,
+                )
+            else:
+                memory = self._context_windows.memory(provider)
         except (ValueError, ValidationError):
             window = ContextWindowInfo(note="The provider settings could not be read.")
+            memory = ModelMemoryInfo(note="The provider settings could not be read.")
+        if memory.context_tokens is not None and window.runtime_tokens is None:
+            # The loaded model's real working window beats the model's maximum.
+            window = window.model_copy(update={"runtime_tokens": memory.context_tokens})
         return build_context_preview(
             thread=thread,
             turns=detail.turns,
@@ -2474,19 +2496,12 @@ class ChatDaemon:
             tool_definitions=definitions,
             window=window,
             rag_collection_name=collection_name,
+            memory=memory,
         )
 
     def _history(self, thread_id: str) -> list[ChatMessage]:
-        detail = self.store.get_thread_detail(thread_id)
-        messages: list[ChatMessage] = []
-        for turn in detail.turns:
-            if turn.status == TurnStatus.STREAMING.value:
-                continue
-            if turn.role == ChatRole.USER.value:
-                messages.append(ChatMessage(role=ChatRole.USER, content=turn.content))
-            elif turn.role == ChatRole.ASSISTANT.value and turn.content:
-                messages.append(ChatMessage(role=ChatRole.ASSISTANT, content=turn.content))
-        return messages
+        # Same function the Context preview uses, so what it shows is what is sent.
+        return history_messages(self.store.get_thread_detail(thread_id).turns)
 
     # MARK: - HTTP
 
@@ -3560,6 +3575,21 @@ class ChatDaemon:
                         daemon.rag_store.get_collection(rag_config.collection_id.strip())
                     thread = daemon.store.update_thread_rag(thread_id, rag_config)
                     self._send_json(200, thread.model_dump(mode="json"))
+                    return
+                if action == "turns" and len(segments) == 4 and segments[3] == "context":
+                    if method != "PATCH":
+                        self._send_error(405, "method_not_allowed", f"{method} {self.path}")
+                        return
+                    patch = TurnContextPatchRequest.model_validate_json(self._read_body())
+                    turn = daemon.store.set_turn_context(
+                        thread_id,
+                        urllib.parse.unquote(segments[2]),
+                        excluded=patch.excluded,
+                        override_text=patch.override_text,
+                        clear_override=patch.clear_override,
+                        reset=patch.reset,
+                    )
+                    self._send_json(200, turn.model_dump(mode="json"))
                     return
                 if action == "context" and method == "GET":
                     preview = daemon.context_preview(thread_id)

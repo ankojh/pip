@@ -77,6 +77,9 @@ class UsagePayload:
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
     thinking_tokens: int | None = None
+    # Input tokens the server reused from its prompt cache instead of re-reading
+    # (OpenAI-style ``prompt_tokens_details.cached_tokens``); None when unreported.
+    cached_prompt_tokens: int | None = None
 
 
 @dataclass(frozen=True)
@@ -152,10 +155,15 @@ def _parse_usage(raw: Mapping[str, Any]) -> UsagePayload:
         thinking = _int(details.get("reasoning_tokens"))
     if thinking is None:
         thinking = _int(raw.get("thinking_tokens"))
+    cached: int | None = None
+    prompt_details = raw.get("prompt_tokens_details")
+    if isinstance(prompt_details, dict):
+        cached = _int(prompt_details.get("cached_tokens"))
     return UsagePayload(
         prompt_tokens=_int(raw.get("prompt_tokens")),
         completion_tokens=_int(raw.get("completion_tokens")),
         thinking_tokens=thinking,
+        cached_prompt_tokens=cached,
     )
 
 

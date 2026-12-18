@@ -104,6 +104,7 @@ def _merge_metrics(total: TurnMetrics, step: TurnMetrics) -> TurnMetrics:
         prompt_tokens=_sum(total.prompt_tokens, step.prompt_tokens),
         completion_tokens=_sum(total.completion_tokens, step.completion_tokens),
         thinking_tokens=_sum(total.thinking_tokens, step.thinking_tokens),
+        cached_prompt_tokens=_sum(total.cached_prompt_tokens, step.cached_prompt_tokens),
     )
 
 
@@ -533,6 +534,7 @@ class ChatAgentLoop:
             prompt_tokens=usage.prompt_tokens,
             completion_tokens=usage.completion_tokens,
             thinking_tokens=usage.thinking_tokens,
+            cached_prompt_tokens=usage.cached_prompt_tokens,
         )
         yield MetricsEvent(run_id=run_id, metrics=metrics, step=step)
 

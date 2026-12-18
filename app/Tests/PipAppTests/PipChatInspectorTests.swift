@@ -161,6 +161,18 @@ final class PipChatInspectorTests: XCTestCase {
         ChatTurn(id: id, threadId: "t1", sequence: sequence, role: role, createdAtMs: 1)
     }
 
+    // MARK: - Window size
+
+    func testChatWindowOpensFillingTheVisibleScreen() {
+        let visible = NSRect(x: 0, y: 70, width: 1728, height: 1010)
+        XCTAssertEqual(PipChatWindowSizing.initialFrame(visibleFrame: visible), visible)
+        // A tiny screen still respects the minimum size.
+        let tiny = PipChatWindowSizing.initialFrame(visibleFrame: NSRect(x: 0, y: 0, width: 600, height: 400))
+        XCTAssertEqual(tiny.size, PipChatWindowSizing.minimumSize)
+        // No screen information: fall back to the old default size.
+        XCTAssertEqual(PipChatWindowSizing.initialFrame(visibleFrame: nil).size, PipChatWindowSizing.fallbackSize)
+    }
+
     // MARK: - Labs: plain names for every lab
 
     func testEveryLabHasAPlainNameAndSummary() {

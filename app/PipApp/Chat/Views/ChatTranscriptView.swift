@@ -352,6 +352,9 @@ struct ChatTranscriptView: View {
                                     : preferenceCapture(for: turn.id),
                                 onLearn: { turnId in
                                     store.inspectTurn(turnId, tab: .learn)
+                                },
+                                onOpenContext: {
+                                    store.selectInspectorTab(.context)
                                 }
                             )
                         }

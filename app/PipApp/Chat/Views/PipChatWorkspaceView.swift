@@ -57,10 +57,11 @@ public struct PipChatWorkspaceView: View {
         ChatTranscriptView(store: store, openWorkbench: openWorkbench)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
+        // Details (Context first) sits right of the conversation and stays open
+        // while chatting; it sizes itself (340–560 pt via its own drag handle).
         if store.isInspectorVisible {
             PipHairline(.vertical)
-            // The pane sizes itself (340–560 pt via its own drag handle).
-            ChatInspectorPaneView(store: store, openWorkbench: openWorkbench)
+            ChatInspectorPaneView(store: store, openWorkbench: openWorkbench, placement: .trailing)
                 .fixedSize(horizontal: true, vertical: false)
                 .transition(.move(edge: .trailing).combined(with: .opacity))
         }

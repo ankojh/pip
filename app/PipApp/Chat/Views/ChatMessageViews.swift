@@ -48,6 +48,8 @@ struct ChatTurnView: View {
     var preferenceCapture: ChatPreferenceCaptureAction? = nil
     /// Details → Learn on this reply.
     var onLearn: ((String) -> Void)? = nil
+    /// Details → Context (from the "edited / left out" badge).
+    var onOpenContext: (() -> Void)? = nil
 
     @State private var isHovering = false
 
@@ -77,6 +79,7 @@ struct ChatTurnView: View {
                             .foregroundStyle(theme.palette.danger.swiftUIColor)
                     }
                 }
+                contextBadge
                 Spacer()
                 if !turn.isUser && !isLive {
                     hoverActions
@@ -105,6 +108,27 @@ struct ChatTurnView: View {
                 ? "Your message: \(turn.content)"
                 : "Pip response: \(turn.content)"
         )
+    }
+
+    /// Shown when the model no longer receives this message as written.
+    @ViewBuilder
+    private var contextBadge: some View {
+        if turn.contextExcluded || turn.contextOverride != nil {
+            Button {
+                onOpenContext?()
+            } label: {
+                Label(
+                    turn.contextExcluded ? "Left out of what Pip sees" : "Pip sees an edited version",
+                    systemImage: turn.contextExcluded ? "eye.slash" : "pencil"
+                )
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                .foregroundStyle(
+                    turn.contextExcluded ? theme.palette.warning.swiftUIColor : theme.palette.accent.swiftUIColor
+                )
+            }
+            .buttonStyle(.plain)
+            .help("You changed what the model gets for this message. Open Details → Context to see or undo it.")
+        }
     }
 
     private var hoverActions: some View {

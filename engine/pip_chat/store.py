@@ -84,6 +84,9 @@ CREATE TABLE IF NOT EXISTS turns (
     thinking_tokens INTEGER,
     prompt_tokens INTEGER,
     completion_tokens INTEGER,
+    cached_prompt_tokens INTEGER,
+    context_excluded INTEGER NOT NULL DEFAULT 0,
+    context_override TEXT,
     ttft_ms REAL,
     total_ms REAL,
     model_id TEXT NOT NULL DEFAULT '',
@@ -217,6 +220,14 @@ class ChatStore:
             self._connection.execute(
                 "ALTER TABLE turns ADD COLUMN rag_meta_json TEXT NOT NULL DEFAULT ''"
             )
+        if "cached_prompt_tokens" not in turn_columns:
+            self._connection.execute("ALTER TABLE turns ADD COLUMN cached_prompt_tokens INTEGER")
+        if "context_excluded" not in turn_columns:
+            self._connection.execute(
+                "ALTER TABLE turns ADD COLUMN context_excluded INTEGER NOT NULL DEFAULT 0"
+            )
+        if "context_override" not in turn_columns:
+            self._connection.execute("ALTER TABLE turns ADD COLUMN context_override TEXT")
 
     # MARK: - Lifecycle
 
@@ -541,6 +552,7 @@ class ChatStore:
         thinking_tokens: int | None = None,
         prompt_tokens: int | None = None,
         completion_tokens: int | None = None,
+        cached_prompt_tokens: int | None = None,
         ttft_ms: float | None = None,
         total_ms: float | None = None,
         status: TurnStatus | None = None,
@@ -557,6 +569,7 @@ class ChatStore:
             "thinking_tokens": thinking_tokens,
             "prompt_tokens": prompt_tokens,
             "completion_tokens": completion_tokens,
+            "cached_prompt_tokens": cached_prompt_tokens,
             "ttft_ms": ttft_ms,
             "total_ms": total_ms,
         }
@@ -609,6 +622,47 @@ class ChatStore:
             )
         return self.get_turn(turn_id)
 
+    def set_turn_context(
+        self,
+        thread_id: str,
+        turn_id: str,
+        *,
+        excluded: bool | None = None,
+        override_text: str | None = None,
+        clear_override: bool = False,
+        reset: bool = False,
+    ) -> TurnRecord:
+        """Change what the model receives for one turn; the transcript is untouched."""
+
+        turn = self.get_turn(turn_id)
+        if turn.thread_id != thread_id:
+            raise StoreError(f"turn not found in thread {thread_id}: {turn_id}")
+        assignments: list[str] = []
+        values: list[Any] = []
+        if reset:
+            assignments += ["context_excluded = 0", "context_override = NULL"]
+        if excluded is not None and not reset:
+            assignments.append("context_excluded = ?")
+            values.append(1 if excluded else 0)
+        if clear_override:
+            assignments.append("context_override = NULL")
+        elif override_text is not None:
+            # Saving the original text back is the same as having no edit.
+            assignments.append("context_override = ?")
+            values.append(None if override_text == turn.content else override_text)
+        if assignments:
+            with self._lock, self._transaction():
+                self._ensure_open()
+                self._connection.execute(
+                    f"UPDATE turns SET {', '.join(assignments)} WHERE id = ?",
+                    [*values, turn_id],
+                )
+                self._connection.execute(
+                    "UPDATE threads SET updated_at_ms = ? WHERE id = ?",
+                    (self._clock(), thread_id),
+                )
+        return self.get_turn(turn_id)
+
     def get_turn(self, turn_id: str) -> TurnRecord:
         with self._lock:
             self._ensure_open()
@@ -654,9 +708,10 @@ class ChatStore:
             INSERT INTO turns (
                 id, thread_id, sequence, role, content, reasoning_text,
                 reasoning_provenance, thinking_tokens, prompt_tokens, completion_tokens,
-                ttft_ms, total_ms, model_id, status, config_snapshot_json,
+                cached_prompt_tokens, context_excluded, context_override, ttft_ms, total_ms,
+                model_id, status, config_snapshot_json,
                 rag_citations_json, rag_meta_json, created_at_ms
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 turn_id,
@@ -669,6 +724,9 @@ class ChatStore:
                 turn.thinking_tokens,
                 turn.prompt_tokens,
                 turn.completion_tokens,
+                turn.cached_prompt_tokens,
+                1 if turn.context_excluded else 0,
+                turn.context_override,
                 turn.ttft_ms,
                 turn.total_ms,
                 turn.model_id,
@@ -867,10 +925,23 @@ class ChatStore:
             thinking_tokens=_optional_int(row["thinking_tokens"]),
             prompt_tokens=_optional_int(row["prompt_tokens"]),
             completion_tokens=_optional_int(row["completion_tokens"]),
+            cached_prompt_tokens=(
+                _optional_int(row["cached_prompt_tokens"])
+                if "cached_prompt_tokens" in row_keys
+                else None
+            ),
             ttft_ms=_optional_float(row["ttft_ms"]),
             total_ms=_optional_float(row["total_ms"]),
             model_id=str(row["model_id"]),
             status=str(row["status"]),
+            context_excluded=(
+                bool(row["context_excluded"]) if "context_excluded" in row_keys else False
+            ),
+            context_override=(
+                str(row["context_override"])
+                if "context_override" in row_keys and row["context_override"] is not None
+                else None
+            ),
             config_snapshot=snapshot if isinstance(snapshot, dict) else {},
             created_at_ms=int(row["created_at_ms"]),
             tool_calls=tool_calls,

@@ -873,3 +873,21 @@ def test_recover_stale_streaming_turns_marks_only_streaming_as_cancelled(store: 
     assert turns[stale.id].status == TurnStatus.CANCELLED.value
     assert turns[stale.id].content == "partial"
     assert turns[errored.id].status == TurnStatus.ERROR.value
+
+
+def test_old_databases_gain_the_cached_prompt_tokens_column(tmp_path: Path) -> None:
+    db_path = tmp_path / "old.db"
+    with ChatStore(db_path) as store:
+        thread = store.create_thread(title="Old", workspace_path=str(tmp_path))
+        store.append_turn(thread.id, "user", "hi")
+    connection = sqlite3.connect(db_path)
+    connection.execute("ALTER TABLE turns DROP COLUMN cached_prompt_tokens")
+    connection.commit()
+    connection.close()
+
+    with ChatStore(db_path) as reopened:
+        detail = reopened.get_thread_detail(thread.id)
+        assert detail.turns[0].cached_prompt_tokens is None
+        turn = reopened.append_turn(thread.id, "assistant", "hello")
+        updated = reopened.update_turn(turn.id, cached_prompt_tokens=12)
+        assert updated.cached_prompt_tokens == 12

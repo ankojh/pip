@@ -458,19 +458,23 @@ public struct ChatRunMetrics: Codable, Equatable {
     public let promptTokens: Int?
     public let completionTokens: Int?
     public let thinkingTokens: Int?
+    /// Input tokens the server reused from its prompt cache (only when reported).
+    public let cachedPromptTokens: Int?
 
     public init(
         ttftMs: Double? = nil,
         totalMs: Double? = nil,
         promptTokens: Int? = nil,
         completionTokens: Int? = nil,
-        thinkingTokens: Int? = nil
+        thinkingTokens: Int? = nil,
+        cachedPromptTokens: Int? = nil
     ) {
         self.ttftMs = ttftMs
         self.totalMs = totalMs
         self.promptTokens = promptTokens
         self.completionTokens = completionTokens
         self.thinkingTokens = thinkingTokens
+        self.cachedPromptTokens = cachedPromptTokens
     }
 }
 
@@ -624,6 +628,7 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
     public let thinkingTokens: Int?
     public let promptTokens: Int?
     public let completionTokens: Int?
+    public let cachedPromptTokens: Int?
     public let ttftMs: Double?
     public let totalMs: Double?
     public let modelId: String
@@ -633,6 +638,10 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
     public let toolCalls: [ChatToolCallRecord]
     public let ragCitations: [RagCitation]
     public let ragMeta: RagTurnMeta?
+    /// Context editing: the model gets `contextOverride` instead of `content`,
+    /// or nothing when `contextExcluded`. The transcript always shows `content`.
+    public let contextExcluded: Bool
+    public let contextOverride: String?
 
     public init(
         id: String,
@@ -645,6 +654,7 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         thinkingTokens: Int? = nil,
         promptTokens: Int? = nil,
         completionTokens: Int? = nil,
+        cachedPromptTokens: Int? = nil,
         ttftMs: Double? = nil,
         totalMs: Double? = nil,
         modelId: String = "",
@@ -653,8 +663,12 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         createdAtMs: Int = 0,
         toolCalls: [ChatToolCallRecord] = [],
         ragCitations: [RagCitation] = [],
-        ragMeta: RagTurnMeta? = nil
+        ragMeta: RagTurnMeta? = nil,
+        contextExcluded: Bool = false,
+        contextOverride: String? = nil
     ) {
+        self.contextExcluded = contextExcluded
+        self.contextOverride = contextOverride
         self.id = id
         self.threadId = threadId
         self.sequence = sequence
@@ -665,6 +679,7 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         self.thinkingTokens = thinkingTokens
         self.promptTokens = promptTokens
         self.completionTokens = completionTokens
+        self.cachedPromptTokens = cachedPromptTokens
         self.ttftMs = ttftMs
         self.totalMs = totalMs
         self.modelId = modelId
@@ -687,6 +702,7 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         case thinkingTokens
         case promptTokens
         case completionTokens
+        case cachedPromptTokens
         case ttftMs
         case totalMs
         case modelId
@@ -696,10 +712,14 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         case toolCalls
         case ragCitations
         case ragMeta
+        case contextExcluded
+        case contextOverride
     }
 
     public init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.contextExcluded = try container.decodeIfPresent(Bool.self, forKey: .contextExcluded) ?? false
+        self.contextOverride = try container.decodeIfPresent(String.self, forKey: .contextOverride)
         self.id = try container.decode(String.self, forKey: .id)
         self.threadId = try container.decode(String.self, forKey: .threadId)
         self.sequence = try container.decodeIfPresent(Int.self, forKey: .sequence) ?? 0
@@ -710,6 +730,7 @@ public struct ChatTurn: Codable, Equatable, Identifiable {
         self.thinkingTokens = try container.decodeIfPresent(Int.self, forKey: .thinkingTokens)
         self.promptTokens = try container.decodeIfPresent(Int.self, forKey: .promptTokens)
         self.completionTokens = try container.decodeIfPresent(Int.self, forKey: .completionTokens)
+        self.cachedPromptTokens = try container.decodeIfPresent(Int.self, forKey: .cachedPromptTokens)
         self.ttftMs = try container.decodeIfPresent(Double.self, forKey: .ttftMs)
         self.totalMs = try container.decodeIfPresent(Double.self, forKey: .totalMs)
         self.modelId = try container.decodeIfPresent(String.self, forKey: .modelId) ?? ""
@@ -930,6 +951,21 @@ public struct ChatThreadPatchRequest: Codable, Equatable {
         self.reasoningEffort = reasoningEffort
         self.systemPrompt = systemPrompt
         self.ragConfig = ragConfig
+    }
+}
+
+/// Mirrors `TurnContextPatchRequest`: change what the model receives for one turn.
+public struct ChatTurnContextPatchRequest: Codable, Equatable {
+    public var excluded: Bool?
+    public var overrideText: String?
+    public var clearOverride: Bool
+    public var reset: Bool
+
+    public init(excluded: Bool? = nil, overrideText: String? = nil, clearOverride: Bool = false, reset: Bool = false) {
+        self.excluded = excluded
+        self.overrideText = overrideText
+        self.clearOverride = clearOverride
+        self.reset = reset
     }
 }
 
@@ -1321,6 +1357,13 @@ public struct ChatContextSegment: Codable, Equatable, Identifiable, Sendable {
     public let estimatedTokens: Int
     public let preview: String
     public let detail: String
+    /// The full text the model receives for this piece (tool schemas as JSON).
+    public let text: String
+    /// Left out of the next request by the user.
+    public let excluded: Bool
+    /// The model gets edited text; `originalText` is the transcript's version.
+    public let edited: Bool
+    public let originalText: String
 
     public var id: String { turnId ?? "\(kind.rawValue):\(label)" }
 
@@ -1332,7 +1375,11 @@ public struct ChatContextSegment: Codable, Equatable, Identifiable, Sendable {
         chars: Int = 0,
         estimatedTokens: Int = 0,
         preview: String = "",
-        detail: String = ""
+        detail: String = "",
+        text: String = "",
+        excluded: Bool = false,
+        edited: Bool = false,
+        originalText: String = ""
     ) {
         self.kind = kind
         self.label = label
@@ -1342,10 +1389,15 @@ public struct ChatContextSegment: Codable, Equatable, Identifiable, Sendable {
         self.estimatedTokens = estimatedTokens
         self.preview = preview
         self.detail = detail
+        self.text = text
+        self.excluded = excluded
+        self.edited = edited
+        self.originalText = originalText
     }
 
     private enum CodingKeys: String, CodingKey {
         case kind, label, role, turnId, chars, estimatedTokens, preview, detail
+        case text, excluded, edited, originalText
     }
 
     public init(from decoder: Decoder) throws {
@@ -1358,6 +1410,10 @@ public struct ChatContextSegment: Codable, Equatable, Identifiable, Sendable {
         self.estimatedTokens = try container.decodeIfPresent(Int.self, forKey: .estimatedTokens) ?? 0
         self.preview = try container.decodeIfPresent(String.self, forKey: .preview) ?? ""
         self.detail = try container.decodeIfPresent(String.self, forKey: .detail) ?? ""
+        self.text = try container.decodeIfPresent(String.self, forKey: .text) ?? ""
+        self.excluded = try container.decodeIfPresent(Bool.self, forKey: .excluded) ?? false
+        self.edited = try container.decodeIfPresent(Bool.self, forKey: .edited) ?? false
+        self.originalText = try container.decodeIfPresent(String.self, forKey: .originalText) ?? ""
     }
 }
 
@@ -1395,6 +1451,61 @@ public struct ChatContextWindowInfo: Codable, Equatable, Sendable {
     public var effectiveTokens: Int? { runtimeTokens ?? modelMaxTokens }
 }
 
+/// Mirrors `ModelMemoryInfo`: whether the model is loaded in the local
+/// server's memory now (loopback Ollama `/api/ps` only; nil = can't say).
+public struct ChatModelMemoryInfo: Codable, Equatable, Sendable {
+    public let loaded: Bool?
+    public let sizeBytes: Int?
+    public let gpuBytes: Int?
+    /// Apple Metal's reusable buffer cache in Pip's MLX worker (local MLX only).
+    public let cacheBytes: Int?
+    public let contextTokens: Int?
+    public let expiresAt: String?
+    /// True when Pip's runner re-reads the whole chat every message.
+    public let rereadsWholeChat: Bool
+    public let source: String
+    public let note: String
+
+    public init(
+        loaded: Bool? = nil,
+        sizeBytes: Int? = nil,
+        gpuBytes: Int? = nil,
+        cacheBytes: Int? = nil,
+        contextTokens: Int? = nil,
+        expiresAt: String? = nil,
+        rereadsWholeChat: Bool = false,
+        source: String = "unknown",
+        note: String = ""
+    ) {
+        self.loaded = loaded
+        self.sizeBytes = sizeBytes
+        self.gpuBytes = gpuBytes
+        self.cacheBytes = cacheBytes
+        self.contextTokens = contextTokens
+        self.expiresAt = expiresAt
+        self.rereadsWholeChat = rereadsWholeChat
+        self.source = source
+        self.note = note
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case loaded, sizeBytes, gpuBytes, cacheBytes, contextTokens, expiresAt, rereadsWholeChat, source, note
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        loaded = try container.decodeIfPresent(Bool.self, forKey: .loaded)
+        sizeBytes = try container.decodeIfPresent(Int.self, forKey: .sizeBytes)
+        gpuBytes = try container.decodeIfPresent(Int.self, forKey: .gpuBytes)
+        cacheBytes = try container.decodeIfPresent(Int.self, forKey: .cacheBytes)
+        rereadsWholeChat = try container.decodeIfPresent(Bool.self, forKey: .rereadsWholeChat) ?? false
+        contextTokens = try container.decodeIfPresent(Int.self, forKey: .contextTokens)
+        expiresAt = try container.decodeIfPresent(String.self, forKey: .expiresAt)
+        source = try container.decodeIfPresent(String.self, forKey: .source) ?? "unknown"
+        note = try container.decodeIfPresent(String.self, forKey: .note) ?? ""
+    }
+}
+
 public struct ChatContextPreview: Codable, Equatable, Sendable {
     public let threadId: String
     public let modelId: String
@@ -1405,8 +1516,12 @@ public struct ChatContextPreview: Codable, Equatable, Sendable {
     public let lastMeasuredPromptTokens: Int?
     public let lastMeasuredTurnId: String?
     public let lastMeasuredMultiStep: Bool
+    public let lastCachedPromptTokens: Int?
     public let window: ChatContextWindowInfo
+    public let memory: ChatModelMemoryInfo
     public let notIncluded: [String]
+    /// The exact messages + tool definitions the next request starts from (JSON).
+    public let rawRequest: String
 
     public init(
         threadId: String,
@@ -1418,9 +1533,13 @@ public struct ChatContextPreview: Codable, Equatable, Sendable {
         lastMeasuredPromptTokens: Int? = nil,
         lastMeasuredTurnId: String? = nil,
         lastMeasuredMultiStep: Bool = false,
+        lastCachedPromptTokens: Int? = nil,
         window: ChatContextWindowInfo = ChatContextWindowInfo(),
-        notIncluded: [String] = []
+        memory: ChatModelMemoryInfo = ChatModelMemoryInfo(),
+        notIncluded: [String] = [],
+        rawRequest: String = ""
     ) {
+        self.rawRequest = rawRequest
         self.threadId = threadId
         self.modelId = modelId
         self.instructionsSource = instructionsSource
@@ -1430,14 +1549,16 @@ public struct ChatContextPreview: Codable, Equatable, Sendable {
         self.lastMeasuredPromptTokens = lastMeasuredPromptTokens
         self.lastMeasuredTurnId = lastMeasuredTurnId
         self.lastMeasuredMultiStep = lastMeasuredMultiStep
+        self.lastCachedPromptTokens = lastCachedPromptTokens
         self.window = window
+        self.memory = memory
         self.notIncluded = notIncluded
     }
 
     private enum CodingKeys: String, CodingKey {
         case threadId, modelId, instructionsSource, estimateMethod, segments
         case totalEstimatedTokens, lastMeasuredPromptTokens, lastMeasuredTurnId
-        case lastMeasuredMultiStep, window, notIncluded
+        case lastMeasuredMultiStep, lastCachedPromptTokens, window, memory, notIncluded, rawRequest
     }
 
     public init(from decoder: Decoder) throws {
@@ -1451,7 +1572,10 @@ public struct ChatContextPreview: Codable, Equatable, Sendable {
         self.lastMeasuredPromptTokens = try container.decodeIfPresent(Int.self, forKey: .lastMeasuredPromptTokens)
         self.lastMeasuredTurnId = try container.decodeIfPresent(String.self, forKey: .lastMeasuredTurnId)
         self.lastMeasuredMultiStep = try container.decodeIfPresent(Bool.self, forKey: .lastMeasuredMultiStep) ?? false
+        self.lastCachedPromptTokens = try container.decodeIfPresent(Int.self, forKey: .lastCachedPromptTokens)
         self.window = try container.decodeIfPresent(ChatContextWindowInfo.self, forKey: .window) ?? ChatContextWindowInfo()
+        self.memory = try container.decodeIfPresent(ChatModelMemoryInfo.self, forKey: .memory) ?? ChatModelMemoryInfo()
+        self.rawRequest = try container.decodeIfPresent(String.self, forKey: .rawRequest) ?? ""
         self.notIncluded = try container.decodeIfPresent([String].self, forKey: .notIncluded) ?? []
     }
 }

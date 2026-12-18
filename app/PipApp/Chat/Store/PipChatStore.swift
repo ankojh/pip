@@ -221,7 +221,10 @@ public final class PipChatStore: ObservableObject {
 
     // Pane visibility & inspector focus
     @Published public var isSidebarVisible = true
-    @Published public var isInspectorVisible = false
+    /// Details (Context first) is shown by default while chatting.
+    @Published public var isInspectorVisible = true
+    /// Restores Details after leaving Labs, unless the user had hidden it.
+    private var inspectorVisibleBeforeLabs = true
     @Published public var inspectorTab: ChatInspectorTab = .context
     @Published public var inspectedTurnId: String?
     @Published public var inspectedToolCallId: String?
@@ -1064,7 +1067,7 @@ public final class PipChatStore: ObservableObject {
 
     public func toggleSidebar() {
         if activeLabsTab != nil {
-            activeLabsTab = nil
+            closeLabs()
             isSidebarVisible = true
             return
         }
@@ -1201,6 +1204,9 @@ public final class PipChatStore: ObservableObject {
     /// Open a Deep Research Lab directly inside the main window, keeping chat
     /// as a compact companion rail on the side.
     public func openLabs(_ tab: L4WorkbenchTab = .llm) {
+        if activeLabsTab == nil {
+            inspectorVisibleBeforeLabs = isInspectorVisible
+        }
         activeLabsTab = tab
         isInspectorVisible = false
         bindLabsToSelectedChat()
@@ -1243,12 +1249,13 @@ public final class PipChatStore: ObservableObject {
     /// Return from in-window Deep Labs studio mode to the full Chat workspace.
     public func closeLabs() {
         activeLabsTab = nil
+        isInspectorVisible = inspectorVisibleBeforeLabs
     }
 
     /// Toggle in-window Deep Labs studio mode (⌘⇧L).
     public func toggleLabs(tab: L4WorkbenchTab = .llm) {
         if activeLabsTab != nil {
-            activeLabsTab = nil
+            closeLabs()
         } else {
             openLabs(tab)
         }
@@ -1383,6 +1390,43 @@ public final class PipChatStore: ObservableObject {
             lastError = Self.describe(error)
             return nil
         }
+    }
+
+    // MARK: - Editing what the model sees
+
+    /// Send `text` to the model instead of the transcript text of `turnId`
+    /// from now on. Saving the original text again clears the edit.
+    @discardableResult
+    public func editTurnContext(turnId: String, text: String) async -> Bool {
+        await patchTurnContext(turnId: turnId, request: ChatTurnContextPatchRequest(overrideText: text))
+    }
+
+    /// Leave `turnId` out of what the model receives (or put it back).
+    @discardableResult
+    public func setTurnExcluded(turnId: String, excluded: Bool) async -> Bool {
+        await patchTurnContext(turnId: turnId, request: ChatTurnContextPatchRequest(excluded: excluded))
+    }
+
+    /// Undo both the edit and the leave-out for `turnId`.
+    @discardableResult
+    public func resetTurnContext(turnId: String) async -> Bool {
+        await patchTurnContext(turnId: turnId, request: ChatTurnContextPatchRequest(reset: true))
+    }
+
+    private func patchTurnContext(turnId: String, request: ChatTurnContextPatchRequest) async -> Bool {
+        guard let transport, let threadId = selectedThreadId else { return false }
+        do {
+            _ = try await transport.patchTurnContext(threadId: threadId, turnId: turnId, request: request)
+            if let detail = try? await transport.loadThread(id: threadId), selectedThreadId == threadId {
+                selectedThread = detail
+            }
+            lastError = nil
+        } catch {
+            lastError = Self.describe(error)
+            return false
+        }
+        await refreshContext()
+        return true
     }
 
     /// The original reply an experiment chat is compared against, if any.
@@ -1645,6 +1689,7 @@ public final class PipChatStore: ObservableObject {
             thinkingTokens: completed.reasoning.thinkingTokens,
             promptTokens: completed.metrics.promptTokens,
             completionTokens: completed.metrics.completionTokens,
+            cachedPromptTokens: completed.metrics.cachedPromptTokens,
             ttftMs: completed.metrics.ttftMs,
             totalMs: completed.metrics.totalMs,
             modelId: selectedModel,
@@ -1675,6 +1720,7 @@ public final class PipChatStore: ObservableObject {
             thinkingTokens: liveMetrics?.thinkingTokens,
             promptTokens: liveMetrics?.promptTokens,
             completionTokens: liveMetrics?.completionTokens,
+            cachedPromptTokens: liveMetrics?.cachedPromptTokens,
             ttftMs: liveMetrics?.ttftMs,
             totalMs: liveMetrics?.totalMs,
             modelId: selectedModel,
@@ -1717,6 +1763,7 @@ public final class PipChatStore: ObservableObject {
             thinkingTokens: liveMetrics?.thinkingTokens,
             promptTokens: liveMetrics?.promptTokens,
             completionTokens: liveMetrics?.completionTokens,
+            cachedPromptTokens: liveMetrics?.cachedPromptTokens,
             ttftMs: liveMetrics?.ttftMs,
             totalMs: liveMetrics?.totalMs,
             modelId: selectedModel,

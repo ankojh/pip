@@ -1767,3 +1767,107 @@ def test_one_message_temperature_override_stays_local(env: DaemonEnv) -> None:
         "POST", f"/threads/{thread['id']}/messages", {"content": "x", "temperature": 9}
     )
     assert status == 422
+
+
+def test_cache_and_memory_reach_the_context_preview(env: DaemonEnv) -> None:
+    env.llm.raw_get_routes["/api/ps"] = (
+        200,
+        {"models": [{"name": "fake-model", "size": 4096, "context_length": 8192}]},
+    )
+    env.llm.queue_sse(
+        [
+            frame(content="Hi."),
+            frame(
+                finish_reason="stop",
+                usage={
+                    "prompt_tokens": 50,
+                    "completion_tokens": 2,
+                    "prompt_tokens_details": {"cached_tokens": 30},
+                },
+            ),
+        ]
+    )
+    thread = env.create_thread("Cache")
+    env.run_stream(thread["id"], "hello")
+    assert assistant_turn(env.detail(thread["id"]))["cached_prompt_tokens"] == 30
+
+    status, preview = env.authed("GET", f"/threads/{thread['id']}/context")
+    assert status == 200
+    assert preview["last_cached_prompt_tokens"] == 30
+    assert preview["memory"]["loaded"] is True
+    assert preview["memory"]["context_tokens"] == 8192
+    # The loaded model's real window fills in what /api/show didn't say.
+    assert preview["window"]["runtime_tokens"] == 8192
+
+
+# MARK: - Editing what the model sees (Details → Context)
+
+
+def test_edited_and_left_out_turns_change_the_next_request_not_the_transcript(
+    env: DaemonEnv,
+) -> None:
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    thread = env.create_thread("Edit")
+    env.run_stream(thread["id"], "my secret first message")
+    user_turn, reply_turn = env.detail(thread["id"])["turns"]
+    base = f"/threads/{thread['id']}/turns"
+
+    status, edited = env.authed(
+        "PATCH", f"{base}/{user_turn['id']}/context", {"override_text": "a short first message"}
+    )
+    assert status == 200
+    assert edited["context_override"] == "a short first message"
+    assert edited["content"] == "my secret first message"
+    status, left_out = env.authed(
+        "PATCH", f"{base}/{reply_turn['id']}/context", {"excluded": True}
+    )
+    assert status == 200 and left_out["context_excluded"] is True
+
+    status, preview = env.authed("GET", f"/threads/{thread['id']}/context")
+    messages = [s for s in preview["segments"] if s["kind"] == "message"]
+    assert messages[0]["text"] == "a short first message"
+    assert messages[0]["edited"] is True
+    assert messages[0]["original_text"] == "my secret first message"
+    assert messages[1]["excluded"] is True and messages[1]["estimated_tokens"] == 0
+    assert preview["total_estimated_tokens"] == sum(
+        s["estimated_tokens"] for s in preview["segments"]
+    )
+    raw = json.loads(preview["raw_request"])
+    assert [m["content"] for m in raw["messages"]] == ["a short first message"]
+    assert raw["tools"], "the raw request shows the tool definitions too"
+
+    # The real request uses exactly what the preview showed.
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    env.run_stream(thread["id"], "next question")
+    sent = [m["content"] for m in env.llm.last_request().body["messages"]]
+    assert sent == ["a short first message", "next question"]
+    turns = env.detail(thread["id"])["turns"]
+    assert turns[0]["content"] == "my secret first message"
+
+    status, restored = env.authed(
+        "PATCH", f"{base}/{user_turn['id']}/context", {"reset": True}
+    )
+    assert restored["context_override"] is None and restored["context_excluded"] is False
+    # Saving the original text again counts as no edit.
+    status, same = env.authed(
+        "PATCH",
+        f"{base}/{reply_turn['id']}/context",
+        {"override_text": reply_turn["content"]},
+    )
+    assert same["context_override"] is None
+
+
+def test_context_edit_requests_are_validated(env: DaemonEnv) -> None:
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    thread = env.create_thread("A")
+    other = env.create_thread("B")
+    env.run_stream(thread["id"], "hello")
+    turn_id = env.detail(thread["id"])["turns"][0]["id"]
+    status, _ = env.authed("PATCH", f"/threads/{thread['id']}/turns/{turn_id}/context", {})
+    assert status == 422
+    status, _ = env.authed(
+        "PATCH", f"/threads/{other['id']}/turns/{turn_id}/context", {"excluded": True}
+    )
+    assert status == 404
+    status, _ = env.authed("GET", f"/threads/{thread['id']}/turns/{turn_id}/context")
+    assert status == 405

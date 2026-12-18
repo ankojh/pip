@@ -166,6 +166,28 @@ def test_usage_reported_only_when_the_server_sends_it(server: FakeLLMServer) -> 
     assert payloads[0].prompt_tokens == 11
     assert payloads[0].completion_tokens == 7
     assert payloads[0].thinking_tokens == 4
+    assert payloads[0].cached_prompt_tokens is None
+
+
+def test_cached_prompt_tokens_are_read_only_when_reported(server: FakeLLMServer) -> None:
+    server.queue_sse(
+        [
+            frame(content="ok", finish_reason="stop"),
+            {
+                "id": "chatcmpl-fake",
+                "choices": [],
+                "usage": {
+                    "prompt_tokens": 900,
+                    "completion_tokens": 7,
+                    "prompt_tokens_details": {"cached_tokens": 640},
+                },
+            },
+        ]
+    )
+    chunks = collect(OpenAIChatProvider(local_config(server)), stream_request())
+    payloads = [chunk.usage for chunk in chunks if chunk.kind is ChunkKind.USAGE]
+    assert payloads[0] is not None
+    assert payloads[0].cached_prompt_tokens == 640
 
 
 def test_usage_object_alone_is_not_a_token_claim(server: FakeLLMServer) -> None:
