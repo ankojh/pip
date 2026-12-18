@@ -349,7 +349,10 @@ struct ChatTranscriptView: View {
                                 },
                                 preferenceCapture: turn.isUser
                                     ? nil
-                                    : preferenceCapture(for: turn.id)
+                                    : preferenceCapture(for: turn.id),
+                                onLearn: { turnId in
+                                    store.inspectTurn(turnId, tab: .learn)
+                                }
                             )
                         }
                         if let live = liveTurn {

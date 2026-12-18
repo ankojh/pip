@@ -22,6 +22,8 @@ public enum ChatInspectorTab: String, CaseIterable, Identifiable {
     case tools
     /// Live settings for this chat first, then app-wide setup.
     case settings
+    /// Step-by-step walkthrough of one reply, with "Try it" experiments.
+    case learn
 
     public var id: String { rawValue }
 
@@ -31,6 +33,7 @@ public enum ChatInspectorTab: String, CaseIterable, Identifiable {
         case .reasoning: return "Thinking"
         case .tools: return "Actions"
         case .settings: return "Settings"
+        case .learn: return "Learn"
         }
     }
 
@@ -40,6 +43,7 @@ public enum ChatInspectorTab: String, CaseIterable, Identifiable {
         case .reasoning: return "lightbulb"
         case .tools: return "hammer"
         case .settings: return "slider.horizontal.3"
+        case .learn: return "graduationcap"
         }
     }
 
@@ -50,6 +54,7 @@ public enum ChatInspectorTab: String, CaseIterable, Identifiable {
         case .reasoning: return 2
         case .tools: return 3
         case .settings: return 4
+        case .learn: return 5
         }
     }
 }
@@ -207,6 +212,10 @@ public final class PipChatStore: ObservableObject {
     /// What the next message in the selected chat would send (engine-built).
     @Published public private(set) var contextPreview: ChatContextPreview?
     @Published public private(set) var isLoadingContext = false
+    /// Learn experiments, keyed by the experiment chat's thread id. Persisted in
+    /// UserDefaults so the "compare with original" card survives restarts.
+    @Published public private(set) var experiments: [String: ChatExperiment] = ChatExperimentLedger.load()
+    @Published public private(set) var isStartingExperiment = false
     /// The reply Labs last auto-followed (so a deliberate "inspect this reply" sticks).
     public private(set) var labsFollowedTurnId: String?
 
@@ -844,6 +853,9 @@ public final class PipChatStore: ObservableObject {
         do {
             try await transport.deleteThread(id: id)
             threads.removeAll { $0.id == id }
+            if experiments[id] != nil {
+                forgetExperiment(threadId: id)
+            }
             if selectedThreadId == id {
                 selectedThread = nil
                 selectedThreadId = nil
@@ -916,7 +928,12 @@ public final class PipChatStore: ObservableObject {
         await sendMessage()
     }
 
-    public func sendMessage(_ content: String? = nil) async {
+    public func sendMessage(
+        _ content: String? = nil,
+        modelOverride: String? = nil,
+        temperatureOverride: Double? = nil,
+        keepsComposerDraft: Bool = false
+    ) async {
         guard !isStreaming else { return }
         let message = content ?? composerDraft
         let trimmed = message.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -926,7 +943,9 @@ public final class PipChatStore: ObservableObject {
             return
         }
 
-        composerDraft = ""
+        if !keepsComposerDraft {
+            composerDraft = ""
+        }
         lastError = nil
 
         // If Ollama or another local runtime started after Pip launched,
@@ -953,11 +972,13 @@ public final class PipChatStore: ObservableObject {
         appendTurnToSelected(userTurn)
         activeTurns[threadId] = nil
 
+        let model = modelOverride ?? selectedModel
         let request = ChatSendMessageRequest(
             content: trimmed,
-            modelId: selectedModel.isEmpty ? nil : selectedModel,
+            modelId: model.isEmpty ? nil : model,
             reasoningEffort: reasoningEffort,
-            workspacePath: workspacePath.isEmpty ? nil : workspacePath
+            workspacePath: workspacePath.isEmpty ? nil : workspacePath,
+            temperature: temperatureOverride
         )
 
         isStreaming = true
@@ -1292,6 +1313,90 @@ public final class PipChatStore: ObservableObject {
             lastError = Self.describe(error)
         }
         await refreshContext()
+    }
+
+    // MARK: - Learn: re-run one message with one change
+
+    /// Re-send the user message behind `replyTurnId` in a new experiment chat
+    /// with exactly one thing changed. The original chat is never modified:
+    /// the engine branches *before* that message, the change is applied to the
+    /// branch (or to this one message only), and the message is sent again.
+    @discardableResult
+    public func runExperiment(replyTurnId: String, change: ChatExperimentChange) async -> String? {
+        guard let transport, let detail = selectedThread, !isStreaming, !isStartingExperiment else {
+            return nil
+        }
+        guard let replyIndex = detail.turns.firstIndex(where: { $0.id == replyTurnId }),
+              let user = detail.turns[..<replyIndex].last(where: { $0.isUser }) else {
+            lastError = "Couldn't find the message behind that reply."
+            return nil
+        }
+        isStartingExperiment = true
+        defer { isStartingExperiment = false }
+        let originalThread = detail.thread
+        let title = "Experiment · \(change.shortLabel) · \(originalThread.title)"
+        do {
+            var fork = try await transport.forkThread(
+                id: originalThread.id,
+                request: ChatForkRequest(
+                    fromTurnId: user.id,
+                    includeTarget: false,
+                    title: String(title.prefix(200))
+                )
+            )
+            switch change {
+            case .instructions(let text):
+                fork = try await transport.patchThread(id: fork.id, request: ChatThreadPatchRequest(systemPrompt: text))
+            case .think(let effort):
+                fork = try await transport.patchThread(id: fork.id, request: ChatThreadPatchRequest(reasoningEffort: effort))
+            case .creativity, .model:
+                break
+            }
+            let experiment = ChatExperiment(
+                experimentThreadId: fork.id,
+                originalThreadId: originalThread.id,
+                originalReplyTurnId: replyTurnId,
+                message: user.content,
+                change: change
+            )
+            experiments[fork.id] = experiment
+            ChatExperimentLedger.save(experiments)
+            threads.insert(fork, at: 0)
+            await selectThread(fork.id)
+            inspectedTurnId = nil
+            selectInspectorTab(.learn)
+            var modelOverride: String?
+            var temperatureOverride: Double?
+            switch change {
+            case .creativity(let value): temperatureOverride = value
+            case .model(let model): modelOverride = model
+            case .think, .instructions: break
+            }
+            await sendMessage(
+                user.content,
+                modelOverride: modelOverride,
+                temperatureOverride: temperatureOverride,
+                keepsComposerDraft: true
+            )
+            return fork.id
+        } catch {
+            lastError = Self.describe(error)
+            return nil
+        }
+    }
+
+    /// The original reply an experiment chat is compared against, if any.
+    public func experimentOriginalReply(for experiment: ChatExperiment) async -> ChatTurn? {
+        guard let transport else { return nil }
+        guard let detail = try? await transport.loadThread(id: experiment.originalThreadId) else {
+            return nil
+        }
+        return detail.turns.first { $0.id == experiment.originalReplyTurnId }
+    }
+
+    public func forgetExperiment(threadId: String) {
+        experiments[threadId] = nil
+        ChatExperimentLedger.save(experiments)
     }
 
     // MARK: - Live, per-chat controls (Details → Settings → This chat, Labs chat controls)

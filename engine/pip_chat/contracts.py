@@ -666,6 +666,10 @@ class ThreadPatchRequest(ChatModel):
 
 class ForkRequest(ChatModel):
     from_turn_id: str = Field(min_length=1, max_length=128)
+    # False copies only the turns *before* ``from_turn_id`` (possibly none), so
+    # that message can be re-sent with a changed setting (Learn → Try it).
+    include_target: bool = True
+    title: str | None = Field(default=None, max_length=200)
 
 
 class SendMessageRequest(ChatModel):
@@ -673,6 +677,9 @@ class SendMessageRequest(ChatModel):
     model_id: str | None = None
     reasoning_effort: ReasoningEffort | None = None
     workspace_path: str | None = None
+    # One-message override (an experiment); recorded in the turn's config snapshot
+    # and never written to the app-wide runtime config.
+    temperature: float | None = Field(default=None, ge=0.0, le=2.0)
 
 
 class ApprovalRequest(ChatModel):

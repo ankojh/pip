@@ -397,6 +397,7 @@ public struct WeightsWorkbenchView: View {
             WeightsPromotionGateNotice()
             sectionTabs
             Divider()
+            PipLabExplainer(lab: "weights", section: selectedSection.rawValue)
             sectionContent
         }
         .padding(16)

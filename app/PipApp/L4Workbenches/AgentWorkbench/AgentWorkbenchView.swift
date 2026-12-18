@@ -30,6 +30,7 @@ public struct AgentWorkbenchView: View {
             subviewTabs
                 .padding(.horizontal, PipSpacing.betweenControls)
             PipHairline(.horizontal)
+            PipLabExplainer(lab: "agent", section: selectedSubview.rawValue, insetsItself: true)
             content
                 .padding(PipSpacing.betweenControls)
         }

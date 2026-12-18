@@ -34,6 +34,37 @@ final class FakeChatTransport: PipChatTransport {
     var contextRequests: [String] = []
     private var threadCounter = 0
 
+    var forkRequests: [(id: String, request: ChatForkRequest)] = []
+
+    func forkThread(id: String, request: ChatForkRequest) async throws -> ChatThread {
+        forkRequests.append((id: id, request: request))
+        guard let source = threads.first(where: { $0.id == id }),
+              let sourceTurns = details[id]?.turns,
+              let target = sourceTurns.first(where: { $0.id == request.fromTurnId }) else {
+            throw PipChatAPIError.http(status: 404, code: "store_error", message: "missing")
+        }
+        threadCounter += 1
+        let kept = sourceTurns.filter {
+            request.includeTarget ? $0.sequence <= target.sequence : $0.sequence < target.sequence
+        }
+        let fork = ChatThread(
+            id: "fork-\(threadCounter)",
+            title: request.title ?? "\(source.title) (fork)",
+            workspacePath: source.workspacePath,
+            modelId: source.modelId,
+            providerPreset: source.providerPreset,
+            systemPrompt: source.systemPrompt,
+            reasoningEffort: source.reasoningEffort,
+            createdAtMs: 3,
+            updatedAtMs: 3,
+            turnCount: kept.count,
+            toolCallCount: 0
+        )
+        threads.insert(fork, at: 0)
+        details[fork.id] = ChatThreadDetail(thread: fork, turns: kept)
+        return fork
+    }
+
     func threadContext(id: String) async throws -> ChatContextPreview {
         contextRequests.append(id)
         if let preview = contextPreviews[id] { return preview }

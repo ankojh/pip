@@ -128,6 +128,7 @@ public struct ReasoningWorkbenchView: View {
             sectionTabs
                 .padding(.horizontal, PipSpacing.betweenControls)
             PipHairline(.horizontal)
+            PipLabExplainer(lab: "reasoning", section: selectedSection.rawValue, insetsItself: true)
             sectionContent
                 .padding(PipSpacing.betweenControls)
         }

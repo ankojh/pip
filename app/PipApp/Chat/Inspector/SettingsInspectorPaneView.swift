@@ -292,6 +292,10 @@ struct SettingsInspectorPaneView: View {
     private var providerSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
             sectionTitle("Where models run")
+            Text("Pip doesn't include an AI model itself. It talks to a program that runs one — usually on this Mac.")
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
             Picker("Provider preset", selection: $draft.providerPreset) {
                 ForEach(ChatProviderPreset.allCases) { preset in
                     Text(preset.title).tag(preset)
@@ -330,28 +334,34 @@ struct SettingsInspectorPaneView: View {
                 }
             }
 
-            if draft.providerPreset.isLocalMLX {
-                Text(
-                    "Runs locally on Apple Silicon via MLX (mlx://local). Zero network traffic; unlocks white-box activations and LoRA fine-tuning."
-                )
+            Text(ChatPlainLanguage.providerExplanation(draft.providerPreset))
                 .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .foregroundStyle(
+                    draft.providerPreset.isRemote
+                        ? theme.palette.warning.swiftUIColor
+                        : theme.palette.muted.swiftUIColor
+                )
                 .fixedSize(horizontal: false, vertical: true)
 
+            if draft.providerPreset.isLocalMLX {
                 localMlxAdapterCard
             } else {
-                labeledField("Base URL") {
+                labeledField("Server address (Base URL)") {
                     TextField("http://127.0.0.1:11434/v1", text: $draft.baseUrl)
                         .textFieldStyle(.roundedBorder)
                         .font(PipTypeRole.monospaced.font(in: theme))
                         .accessibilityLabel("Base URL")
                 }
+                Text("Where Pip finds the model program. “127.0.0.1” means this Mac; the number after the colon is the program's port. Leave the default unless you changed it in that app.")
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Toggle(isOn: $draft.allowRemote) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Allow Remote Endpoint")
+                        Text("Allow an online server")
                             .font(PipTypeRole.metadata.font(in: theme))
-                        Text("Off by default. Prompts and tool context leave this Mac when enabled.")
+                        Text("Off by default. Turn on only to use a service on the internet — your messages and file contents will leave this Mac. (Technical name: remote endpoint.)")
                             .font(PipTypeRole.caption.font(in: theme))
                             .foregroundStyle(theme.palette.muted.swiftUIColor)
                     }
@@ -372,7 +382,7 @@ struct SettingsInspectorPaneView: View {
     private var localMlxAdapterCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("Active LoRA Adapter")
+                Text("Add-on (LoRA adapter)")
                     .font(PipTypeRole.metadata.font(in: theme, weight: .semibold))
                     .foregroundStyle(theme.palette.ink.swiftUIColor)
                 Spacer()
@@ -431,7 +441,7 @@ struct SettingsInspectorPaneView: View {
                     Spacer()
                 }
             } else {
-                Text("No LoRA adapter attached. Train or attach one in Deep Labs → Training Lab / Weights.")
+                Text("No add-on attached. A LoRA adapter is a small file that nudges the model's behaviour — e.g. one trained on your chats. Make or attach one in Labs → Model → Training / Weights.")
                     .font(PipTypeRole.caption.font(in: theme))
                     .foregroundStyle(theme.palette.muted.swiftUIColor)
                     .fixedSize(horizontal: false, vertical: true)
@@ -454,7 +464,11 @@ struct SettingsInspectorPaneView: View {
 
     private var apiKeySection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
-            sectionTitle("API Key")
+            sectionTitle("API key")
+            Text("A password from the online service that lets Pip use your account. Only needed for online services; stored in your Mac's Keychain.")
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
             SecureField(
                 store.apiKeySaved ? "Saved in Keychain — type a new key to replace" : "Paste an API key (stored in Keychain only)",
                 text: $apiKeyDraft
@@ -504,6 +518,10 @@ struct SettingsInspectorPaneView: View {
     private var modelSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
             sectionTitle("Default model for new chats")
+            Text("Each model has its own strengths. Bigger models are usually smarter but slower and use more memory.")
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: PipSpacing.withinGroup) {
                 Picker("Model", selection: $draft.defaultModel) {
                     Text("Auto (first available)").tag("")
@@ -512,6 +530,7 @@ struct SettingsInspectorPaneView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .labelsHidden()
                 .frame(maxWidth: .infinity)
                 .accessibilityLabel("Default model")
 
@@ -586,6 +605,10 @@ struct SettingsInspectorPaneView: View {
     private var systemPromptSection: some View {
         VStack(alignment: .leading, spacing: PipSpacing.withinGroup) {
             sectionTitle("Default instructions (all chats)")
+            Text("Used by every chat that doesn't have its own instructions. Technical name: system prompt.")
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
             TextEditor(text: $draft.systemPrompt)
                 .font(PipTypeRole.metadata.font(in: theme))
                 .scrollContentBackground(.hidden)

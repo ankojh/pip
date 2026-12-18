@@ -217,7 +217,8 @@ public final class PipChatEngineManager: ObservableObject, @unchecked Sendable {
         proc.arguments = Self.daemonArguments(
             databasePath: databasePath,
             baseURL: resolved.chatBaseURL,
-            databaseExists: databaseExists
+            databaseExists: databaseExists,
+            parentPID: ProcessInfo.processInfo.processIdentifier
         )
         proc.currentDirectoryURL = URL(fileURLWithPath: resolved.repoRoot)
         var env = ProcessInfo.processInfo.environment
@@ -332,14 +333,22 @@ public final class PipChatEngineManager: ObservableObject, @unchecked Sendable {
     /// is written back into the stored runtime config by the daemon. That keeps the
     /// bundle key a real default without silently reverting a user's choice on
     /// every restart.
+    ///
+    /// `parentPID` is this app's pid: the daemon exits on its own once that
+    /// process is gone, so a crash, force quit or kill never leaves an orphaned
+    /// engine holding the chat database.
     public static func daemonArguments(
         databasePath: String,
         baseURL: String?,
-        databaseExists: Bool
+        databaseExists: Bool,
+        parentPID: Int32? = nil
     ) -> [String] {
         var arguments = ["-u", "-m", "pip_chat.daemon", "--db", databasePath]
         if let baseURL, !baseURL.isEmpty, !databaseExists {
             arguments.append(contentsOf: ["--base-url", baseURL])
+        }
+        if let parentPID, parentPID > 1 {
+            arguments.append(contentsOf: ["--parent-pid", String(parentPID)])
         }
         return arguments
     }
@@ -396,5 +405,34 @@ public final class PipChatEngineManager: ObservableObject, @unchecked Sendable {
             }
         }
         return nil
+    }
+}
+
+
+// MARK: - Termination signals
+
+/// Turns SIGTERM / SIGINT into an orderly quit. By default those signals end
+/// the process immediately, skipping `applicationWillTerminate` and therefore
+/// `PipChatEngineManager.stop()`. Install once at launch and keep the instance.
+public final class PipTerminationSignalForwarder {
+    private var sources: [DispatchSourceSignal] = []
+
+    public init(
+        signals: [Int32] = [SIGTERM, SIGINT],
+        queue: DispatchQueue = .main,
+        onSignal: @escaping (Int32) -> Void
+    ) {
+        for number in signals {
+            // Ignore the default action so the dispatch source sees it instead.
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: queue)
+            source.setEventHandler { onSignal(number) }
+            source.resume()
+            sources.append(source)
+        }
+    }
+
+    deinit {
+        sources.forEach { $0.cancel() }
     }
 }

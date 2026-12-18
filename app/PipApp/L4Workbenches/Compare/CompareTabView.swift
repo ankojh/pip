@@ -104,6 +104,7 @@ public struct CompareTabView: View {
             sectionTabs
                 .padding(.horizontal, PipSpacing.betweenControls)
             PipHairline(.horizontal)
+            PipLabExplainer(lab: "compare", section: selectedSection.rawValue, insetsItself: true)
             sectionContent
                 .padding(PipSpacing.betweenControls)
         }

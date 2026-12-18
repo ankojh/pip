@@ -6,6 +6,7 @@ import http.client
 import json
 import os
 import select
+import signal
 import stat
 import subprocess
 import sys
@@ -37,6 +38,7 @@ from pip_chat.daemon import (
     ChatDaemon,
     build_parser,
     main,
+    parent_is_gone,
 )
 from pip_chat.errors import DaemonError
 from pip_chat.store import ChatStore
@@ -455,6 +457,19 @@ def test_cli_parser_defaults() -> None:
     assert args.port == 0
     assert args.model is None
     assert args.base_url is None
+    assert args.parent_pid is None
+
+
+def test_parent_watch_only_fires_once_the_parent_changes() -> None:
+    assert parent_is_gone(None, 1) is False
+    assert parent_is_gone(4242, 4242) is False
+    assert parent_is_gone(4242, 1) is True
+
+
+def test_cli_rejects_a_bogus_parent_pid(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["--db", str(tmp_path / "x.db"), "--parent-pid", "1"]) == 2
+    assert "--parent-pid" in capsys.readouterr().err
+    assert not (tmp_path / "x.db").exists()
 
 
 # MARK: - Authentication
@@ -1635,3 +1650,120 @@ def test_context_preview_for_a_missing_thread_is_404(env: DaemonEnv) -> None:
     status, payload = env.authed("GET", "/threads/missing/context")
     assert status == 404
     assert payload["error"]["code"] == "store_error"
+
+
+# The stand-in "app": launches the daemon with --parent-pid set to itself, reports
+# the daemon's pid once it is ready, then waits to be killed like a crashed app.
+_FAKE_APP = """
+import os, subprocess, sys, time
+daemon = subprocess.Popen(
+    [sys.executable, "-u", "-m", "pip_chat.daemon", "--db", sys.argv[1],
+     "--parent-pid", str(os.getpid())],
+    stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
+)
+line = daemon.stdout.readline()
+print(("READY " if line.startswith("PIP_CHAT_READY ") else "FAILED ") + str(daemon.pid), flush=True)
+time.sleep(120)
+"""
+
+
+def _pid_alive(pid: int) -> bool:
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def test_daemon_exits_when_the_app_that_launched_it_dies(tmp_path: Path) -> None:
+    environment = dict(os.environ)
+    environment["PYTHONPATH"] = str(REPO_ROOT / "engine")
+    environment.pop("PIP_CHAT_DB", None)
+    environment.pop("PIP_RAG_DB", None)
+    app = subprocess.Popen(
+        [sys.executable, "-c", _FAKE_APP, str(tmp_path / "orphan" / "chat.db")],
+        cwd=str(tmp_path),
+        env=environment,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    daemon_pid: int | None = None
+    try:
+        assert app.stdout is not None
+        readable, _, _ = select.select([app.stdout], [], [], 30.0)
+        assert readable, "the stand-in app never reported the daemon"
+        status, pid_text = app.stdout.readline().split()
+        daemon_pid = int(pid_text)
+        assert status == "READY"
+        assert _pid_alive(daemon_pid)
+
+        # Simulate a crash / force quit: the app gets no chance to clean up.
+        app.kill()
+        app.wait(timeout=10.0)
+
+        deadline = time.monotonic() + 15.0
+        while time.monotonic() < deadline and _pid_alive(daemon_pid):
+            time.sleep(0.1)
+        assert not _pid_alive(daemon_pid), "the orphaned daemon kept running"
+    finally:
+        if app.poll() is None:
+            app.kill()
+            app.wait(timeout=10.0)
+        if daemon_pid is not None and _pid_alive(daemon_pid):
+            os.kill(daemon_pid, signal.SIGKILL)
+        if app.stdout is not None:
+            app.stdout.close()
+
+
+# MARK: - Learn experiments (fork before a message, one-message overrides)
+
+
+def test_fork_before_a_message_lets_it_be_resent(env: DaemonEnv) -> None:
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    thread = env.create_thread("Source")
+    env.authed("PATCH", f"/threads/{thread['id']}", {"system_prompt": "Be brief."})
+    env.run_stream(thread["id"], "first message")
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    env.run_stream(thread["id"], "second message")
+    turns = env.detail(thread["id"])["turns"]
+    second_user = turns[2]["id"]
+
+    status, fork = env.authed(
+        "POST",
+        f"/threads/{thread['id']}/fork",
+        {"from_turn_id": second_user, "include_target": False, "title": "Experiment · creativity"},
+    )
+    assert status == 201
+    assert fork["title"] == "Experiment · creativity"
+    assert fork["system_prompt"] == "Be brief."
+    forked = env.detail(fork["id"])
+    assert [turn["content"] for turn in forked["turns"]] == ["first message", "Hello, world."]
+
+    # Branching before the very first message gives an empty chat with the same setup.
+    status, empty = env.authed(
+        "POST",
+        f"/threads/{thread['id']}/fork",
+        {"from_turn_id": turns[0]["id"], "include_target": False},
+    )
+    assert status == 201
+    assert env.detail(empty["id"])["turns"] == []
+    assert empty["system_prompt"] == "Be brief."
+
+
+def test_one_message_temperature_override_stays_local(env: DaemonEnv) -> None:
+    _, before = env.authed("GET", "/config")
+    env.llm.queue_sse(SIMPLE_SCRIPT[0])
+    thread = env.create_thread("Override")
+    env.run_stream(thread["id"], body={"content": "hi", "temperature": 1.4})
+    assert env.llm.last_request().body["temperature"] == 1.4
+    reply = assistant_turn(env.detail(thread["id"]))
+    assert reply["config_snapshot"]["temperature"] == 1.4
+    _, after = env.authed("GET", "/config")
+    assert after["temperature"] == before["temperature"]
+
+    status, _ = env.authed(
+        "POST", f"/threads/{thread['id']}/messages", {"content": "x", "temperature": 9}
+    )
+    assert status == 422

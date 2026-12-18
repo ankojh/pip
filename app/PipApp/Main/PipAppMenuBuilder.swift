@@ -113,6 +113,7 @@ public final class PipAppMenuBuilder: NSObject {
         menu.addItem(item(title: "Thinking", action: #selector(PipChatAppDelegate.openReasoningPane(_:)), key: "2", target: target))
         menu.addItem(item(title: "Actions", action: #selector(PipChatAppDelegate.openToolsPane(_:)), key: "3", target: target))
         menu.addItem(item(title: "Settings Pane", action: #selector(PipChatAppDelegate.openSettingsPane(_:)), key: "4", target: target))
+        menu.addItem(item(title: "Learn", action: #selector(PipChatAppDelegate.openLearnPane(_:)), key: "5", target: target))
         menu.addItem(.separator())
         menu.addItem(
             item(
@@ -239,6 +240,11 @@ extension PipChatAppDelegate {
     @objc public func openSettingsPane(_ sender: Any?) {
         chatWindowController?.presentChat()
         store.selectInspectorTab(.settings)
+    }
+
+    @objc public func openLearnPane(_ sender: Any?) {
+        chatWindowController?.presentChat()
+        store.selectInspectorTab(.learn)
     }
 
     @objc public func popOutInspector(_ sender: Any?) {

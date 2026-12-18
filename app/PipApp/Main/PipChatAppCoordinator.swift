@@ -44,6 +44,9 @@ public final class PipChatAppDelegate: NSObject, NSApplicationDelegate {
     public private(set) var chatWindowController: PipChatWindowController?
 
     private var statusSink: AnyCancellable?
+    /// SIGTERM / SIGINT → `NSApp.terminate`, so the chat engine is stopped
+    /// through `applicationWillTerminate` instead of being orphaned.
+    private var terminationSignals: PipTerminationSignalForwarder?
 
     public override init() {
         self.store = PipChatStore()
@@ -56,6 +59,9 @@ public final class PipChatAppDelegate: NSObject, NSApplicationDelegate {
 
     public func applicationDidFinishLaunching(_ notification: Notification) {
         PipAppMenuBuilder.installMainMenu(target: self)
+        terminationSignals = PipTerminationSignalForwarder { _ in
+            NSApp.terminate(nil)
+        }
 
         let controller = PipChatWindowController(
             store: store,

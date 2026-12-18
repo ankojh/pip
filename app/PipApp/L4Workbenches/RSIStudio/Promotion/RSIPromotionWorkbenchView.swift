@@ -131,6 +131,7 @@ public struct RSIPromotionWorkbenchView: View {
             Divider()
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
+                    PipLabExplainer(lab: "rsi_promotion", section: selectedSection.rawValue)
                     if let liveStore {
                         PipLivePromotionGatePanel(store: liveStore)
                     }

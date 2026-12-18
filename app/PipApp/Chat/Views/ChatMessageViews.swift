@@ -46,6 +46,8 @@ struct ChatTurnView: View {
     var onInspectInternals: (() -> Void)? = nil
     /// P4·1: save this turn against another assistant turn as a DPO preference pair.
     var preferenceCapture: ChatPreferenceCaptureAction? = nil
+    /// Details → Learn on this reply.
+    var onLearn: ((String) -> Void)? = nil
 
     @State private var isHovering = false
 
@@ -135,6 +137,9 @@ struct ChatTurnView: View {
             }
             iconButton("doc.on.doc", label: "Copy response", help: "Copy") {
                 copyToPasteboard(turn.content)
+            }
+            iconButton("graduationcap", label: "Walk me through this reply", help: "Walk me through this reply, step by step") {
+                onLearn?(turn.id)
             }
             iconButton("lightbulb", label: "Inspect turn", help: "How Pip answered") {
                 onInspectReasoning(turn.id)

@@ -73,6 +73,44 @@ final class PipChatEngineManagerTests: XCTestCase {
         )
     }
 
+    func testDaemonArgumentsTellTheEngineWhichAppToWatch() {
+        XCTAssertEqual(
+            PipChatEngineManager.daemonArguments(
+                databasePath: "/tmp/x.db",
+                baseURL: nil,
+                databaseExists: true,
+                parentPID: 4242
+            ),
+            ["-u", "-m", "pip_chat.daemon", "--db", "/tmp/x.db", "--parent-pid", "4242"]
+        )
+        // Never pass launchd/init or a nonsense pid.
+        for bogus: Int32 in [0, 1, -5] {
+            XCTAssertFalse(
+                PipChatEngineManager.daemonArguments(
+                    databasePath: "/tmp/x.db",
+                    baseURL: nil,
+                    databaseExists: true,
+                    parentPID: bogus
+                ).contains("--parent-pid")
+            )
+        }
+    }
+
+    func testTerminationSignalsAreForwardedInsteadOfKillingTheProcess() {
+        let received = expectation(description: "signal forwarded")
+        var seen: [Int32] = []
+        // SIGUSR2 stands in for SIGTERM so the test process is never at risk.
+        let forwarder = PipTerminationSignalForwarder(signals: [SIGUSR2]) { number in
+            seen.append(number)
+            received.fulfill()
+        }
+        kill(getpid(), SIGUSR2)  // process-directed, like a real SIGTERM
+        wait(for: [received], timeout: 5)
+        XCTAssertEqual(seen, [SIGUSR2])
+        withExtendedLifetime(forwarder) {}
+        signal(SIGUSR2, SIG_DFL)
+    }
+
     func testDaemonArgumentsIgnoreMissingOrEmptyBaseURL() {
         let expected = ["-u", "-m", "pip_chat.daemon", "--db", "/tmp/x.db"]
         XCTAssertEqual(

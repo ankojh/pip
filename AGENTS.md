@@ -22,10 +22,10 @@ anything exists.
 | Path | Role |
 | --- | --- |
 | `engine/pip_chat/` | The chat engine: providers, reasoning extraction, tool registry + workspace sandbox, agent loop, SQLite store, loopback HTTP+SSE daemon. |
-| `app/PipApp/Chat/` | The SwiftUI chat app: models, streaming client + SSE parser, engine process manager, store, window/sidebar/transcript/composer views, the Details panel (Context / Thinking / Actions / Settings) and the plain-language vocabulary in `Views/ChatPlainLanguage.swift`. |
+| `app/PipApp/Chat/` | The SwiftUI chat app: models, streaming client + SSE parser, engine process manager, store, window/sidebar/transcript/composer views, the Details panel (Context / Thinking / Actions / Settings / Learn) and the plain-language vocabulary in `Views/ChatPlainLanguage.swift`. Learn (`Store/ChatLearn.swift`, `Inspector/LearnInspectorPaneView.swift`) walks one stored reply step by step from recorded facts only, and its "Try it" experiments branch the chat *before* the message (`POST /threads/{id}/fork` with `include_target: false`) and re-send it with one change — creativity rides on the per-message `temperature` override of `SendMessageRequest`, never the app-wide config; experiment ↔ original links live in UserDefaults (`ChatExperimentLedger`). |
 | `app/PipApp/Main/` | The executable entry point: `main.swift` CLI flags, `PipChatAppCoordinator`, `PipAppMenuBuilder`, `PipCompositionRoot`. |
 | `engine/pip_core/`, `app/PipApp/{Capture,Actuator,Safety,Permissions,IPCClient,L0Bar,L1Popover,L2Drawer,L3Inspector}` | The retired computer-use engine and floating shell. Kept compiled and under test; never started from the launch path. |
-| `engine/pip_workbenches/`, `app/PipApp/L4Workbenches/` | Deep research workbenches ("Labs"), opened from the Details panel footer, the toolbar or ⌘⇧L, and bound to the selected chat (`PipChatStore.bindLabsToSelectedChat`). |
+| `engine/pip_workbenches/`, `app/PipApp/L4Workbenches/` | Deep research workbenches ("Labs"), opened from the Details panel footer, the toolbar or ⌘⇧L, and bound to the selected chat (`PipChatStore.bindLabsToSelectedChat`). Every lab section opens with a plain-language explainer from `L4Workbenches/Shell/PipLabGuide.swift` (what it does, when to use it, words on the screen, a Sample data badge only where verified); add an entry for any new section — `PipLabGuideTests` fails otherwise. |
 
 ## Start a change
 
@@ -69,8 +69,8 @@ Equivalent Make targets: `make setup`, `make lint`, `make typecheck`, `make test
 
 Expected result: `ruff` and `mypy` report no issues (289 source files), and `pytest`
 passes the full suite with only the real-model weight-dependent paths skipped
-(macOS 27.2 arm64: **2744 passed, 8 skipped, 0 failed** in ~256s). The suite covers the
-chat engine (providers/reasoning/tools/agent loop, store, daemon, context preview — 315 tests under
+(macOS 27.2 arm64: **2750 passed, 8 skipped, 0 failed** in ~257s). The suite covers the
+chat engine (providers/reasoning/tools/agent loop, store, daemon, context preview, parent-watch, Learn experiments — 320 tests under
 `tests/chat/`), schema goldens/validation/hooks, catalog/perception/models,
 IPC framing/envelope/session/queues/ledger/control-plane/live socket/subprocess
 handshake, operator state machine/context/ledger/policy,
@@ -109,8 +109,8 @@ no host here has.
 Swift: `cd app && swift build && swift test` (also `make swift-test`) requires
 macOS 14+ with a Swift 5.9+ toolchain, so it stays **unverified on linux-x64**,
 where no Swift toolchain exists. It is **verified on macOS 27.2 arm64 with Swift
-6.4.2**: `swift build` is clean and `swift test` passes 581 tests with 0 failures
-across all five bundles (`PipSchemaTests` 13, `PipAppTests` 434,
+6.4.2**: `swift build` is clean and `swift test` passes 592 tests with 0 failures
+across all five bundles (`PipSchemaTests` 13, `PipAppTests` 445,
 `NativeIntegrationTests` 6, `CaptureTests` 49, `ActuatorTests` 79). Those bundles
 are harness/fake-driven: they contain no capture, actuation, AX or permission call,
 no window is opened and no daemon process is spawned, so a green `swift test` is still
@@ -147,7 +147,7 @@ A live loopback smoke check of the engine (`.venv/bin/python -m pip_chat.daemon 
 <throwaway>`) confirms the one-line `PIP_CHAT_READY` payload, a 64-hex per-launch token,
 `401` for an unauthenticated request, `200` for authenticated `GET /health` and
 `GET /tools` (nine built-in tools, with `write_file`/`edit_file`/`run_shell` at `ask` and
-`http_fetch` at `disabled`), a `0o600` database file, and exit code 0 on `SIGTERM`. Run
+`http_fetch` at `disabled`), a `0o600` database file, and exit code 0 on `SIGTERM`. The app launches the daemon with `--parent-pid <app pid>`, so the daemon exits on its own if the app crashes or is force-quit (`test_daemon_exits_when_the_app_that_launched_it_dies`), and the app routes SIGTERM/SIGINT through `applicationWillTerminate` (`PipTerminationSignalForwarder`) so a signalled quit stops the engine too; both paths were also checked by hand against the built `Pip.app`. Run
 it against a temporary database — never the user's `~/Library/Application Support/Pip/`
 one — and no model needs to be reachable: discovery fails soft to an empty model list.
 
@@ -163,7 +163,7 @@ local OpenAI-compatible server (Ollama / LM Studio) that no test starts.
 ## Core engineering principles
 
 - **Agentic chat first.** The main product is a rock-solid local-first chat app—streaming conversation, honest reasoning traces, structured multi-step tool calling with approval gates, durable forkable threads, and instant cancel. Deep research workbenches for LLM, agent, reasoning, and RSI manipulation are secondary surfaces built on the same typed runtime contracts, reachable from the Labs pane; never let them slow down, destabilize, or clutter the chat.
-- **Minimal by default, deep on demand.** The default window is sidebar + transcript + composer, with thinking blocks collapsed and the Inspector hidden. Reveal deeper controls strictly through progressive disclosure (`Chat Window → Sidebar → Details Panel (Context / Thinking / Actions / Settings) → L4 Labs`). Everyday surfaces use plain language about the conversation; technical names stay one fold deeper (tooltips, "Technical details"). Never push advanced knobs, telemetry panels, or workbench chrome onto everyday surfaces.
+- **Minimal by default, deep on demand.** The default window is sidebar + transcript + composer, with thinking blocks collapsed and the Inspector hidden. Reveal deeper controls strictly through progressive disclosure (`Chat Window → Sidebar → Details Panel (Context / Thinking / Actions / Settings / Learn) → L4 Labs`). Everyday surfaces use plain language about the conversation; technical names stay one fold deeper (tooltips, "Technical details"). Never push advanced knobs, telemetry panels, or workbench chrome onto everyday surfaces.
 - **Keep Pip general.** Any OpenAI-compatible endpoint and any model the endpoint serves. No privileged provider, hardcoded model list, lookup table of answers, or scripted success path. Tools are general-purpose and workspace-scoped, and the agent loop must cope with models that stream tool calls natively, emit them as fenced blocks, or emit none at all.
 - **Local-first baseline, honest capabilities.** A loopback provider (Ollama / LM Studio) is the universal default; a remote endpoint requires an explicit `allow_remote` opt-in plus a Keychain-stored key, and must be visibly labeled. Never fabricate reasoning traces, token counts, model internals, logprobs, scores, or tool results. Reasoning provenance is reported as `native`, `tag_parsed` or `unavailable`, never inferred.
 - **Real, reversible customization.** Every user-facing knob, hook, or override—model, endpoint, reasoning effort, system prompt, temperature, step budget, per-tool policy, workspace root—must reach real runtime behavior, show up in the stored thread/turn record, persist cleanly, and support reset. Disable unsupported controls with a clear reason instead of silently ignoring them. Support keyboard access and safe previews without requiring source edits.

@@ -279,3 +279,188 @@ final class PipChatContextTests: XCTestCase {
         XCTAssertEqual(store.internalsStore.prompt, "First?")
     }
 }
+
+// MARK: - Lab guide coverage
+
+final class PipLabGuideTests: XCTestCase {
+    private func assertCovered(_ lab: String, _ sections: [String], file: StaticString = #filePath, line: UInt = #line) {
+        for section in sections {
+            guard let entry = PipLabGuide.entry(lab, section) else {
+                XCTFail("No plain-language guide for \(lab).\(section)", file: file, line: line)
+                continue
+            }
+            XCTAssertFalse(entry.plainTitle.isEmpty, file: file, line: line)
+            XCTAssertFalse(entry.whatItDoes.isEmpty, file: file, line: line)
+            XCTAssertFalse(entry.useItWhen.isEmpty, file: file, line: line)
+            for term in entry.terms {
+                XCTAssertFalse(term.meaning.isEmpty, "\(lab).\(section): \(term.term)", file: file, line: line)
+            }
+        }
+    }
+
+    func testEverySectionOfEveryLabHasAGuide() {
+        assertCovered("llm", ["internals", "dpo", "grpo"])
+        assertCovered("weights", WeightsSection.allCases.map(\.rawValue))
+        assertCovered("decoder", DecoderLabSection.allCases.map(\.rawValue))
+        assertCovered("netext", NetworkExtensionsSection.allCases.map(\.rawValue))
+        assertCovered("training", TrainingLabSection.allCases.map(\.rawValue))
+        assertCovered("reasoning", ReasoningSection.allCases.map(\.rawValue))
+        assertCovered("agent", L4AgentSubview.allCases.map(\.rawValue))
+        assertCovered("compare", CompareSection.allCases.map(\.rawValue))
+        assertCovered("rsi_studio", RSIStudioSection.allCases.map(\.rawValue))
+        assertCovered("rsi_promotion", RSIPromotionSection.allCases.map(\.rawValue))
+    }
+
+    func testGuideIdsAreUniqueAndSampleBadgesAreLimitedToVerifiedSections() {
+        XCTAssertEqual(PipLabGuide.byID.count, PipLabGuide.entries.count)
+        let sampled = Set(PipLabGuide.entries.filter(\.usesSampleData).map(\.id))
+        XCTAssertEqual(sampled, ["rsi_studio.pipeline", "rsi_studio.gates", "rsi_studio.lineage", "rsi_studio.policy"])
+    }
+
+    func testEveryProviderHasAPlainExplanation() {
+        for preset in ChatProviderPreset.allCases {
+            XCTAssertFalse(ChatPlainLanguage.providerExplanation(preset).isEmpty)
+        }
+    }
+}
+
+// MARK: - Learn: walkthrough and experiments
+
+@MainActor
+final class PipChatLearnTests: XCTestCase {
+    private func reply(
+        reasoning: String = "",
+        effort: String = "off",
+        temperature: Double = 0.7,
+        tools: [ChatToolCallRecord] = [],
+        citations: [RagCitation] = []
+    ) -> ChatTurn {
+        ChatTurn(
+            id: "a1", threadId: "t1", sequence: 1, role: "assistant",
+            content: "Lisbon has trams.",
+            reasoningText: reasoning,
+            reasoningProvenance: reasoning.isEmpty ? "unavailable" : "native",
+            thinkingTokens: reasoning.isEmpty ? nil : 12,
+            promptTokens: 300, completionTokens: 40, ttftMs: 250, totalMs: 2_000,
+            modelId: "qwen3:8b",
+            configSnapshot: [
+                "model_id": .string("qwen3:8b"),
+                "temperature": .double(temperature),
+                "reasoning_effort": .string(effort),
+            ],
+            toolCalls: tools,
+            ragCitations: citations
+        )
+    }
+
+    private let user = ChatTurn(id: "u1", threadId: "t1", sequence: 0, role: "user", content: "Tell me about Lisbon")
+
+    func testWalkthroughUsesOnlyRecordedFacts() {
+        let steps = ChatTurnWalkthrough.steps(user: user, reply: reply())
+        XCTAssertEqual(steps.map(\.kind), [.message, .packing, .thinking, .writing, .done])
+        XCTAssertTrue(steps[0].body.contains("4 words"))
+        XCTAssertTrue(steps[1].body.contains("300 tokens of input"))
+        XCTAssertEqual(steps[2].title, "Answered without thinking first")
+        XCTAssertTrue(steps[3].body.contains("Creativity was 0.70 (Balanced)"))
+        XCTAssertTrue(steps[3].body.contains("40 tokens in total"))
+        XCTAssertTrue(steps[4].body.hasPrefix("Finished in"))
+        // Think experiments never offer the setting that was already used.
+        XCTAssertEqual(steps[2].tries, [.experiment(.think(.high))])
+        XCTAssertTrue(steps[3].tries.contains(.experiment(.creativity(0.2))))
+        XCTAssertTrue(steps[3].tries.contains(.experiment(.creativity(1.3))))
+    }
+
+    func testWalkthroughAddsThinkingActionsAndDocumentsWhenPresent() {
+        let call = ChatToolCallRecord(callId: "c1", toolName: "read_file", arguments: ["path": .string("trips.md")], durationMs: 9)
+        let steps = ChatTurnWalkthrough.steps(
+            user: user,
+            reply: reply(reasoning: "They want highlights.", effort: "high", tools: [call])
+        )
+        XCTAssertEqual(steps.map(\.kind), [.message, .packing, .thinking, .actions, .writing, .done])
+        XCTAssertEqual(steps[2].title, "Thought before answering")
+        XCTAssertTrue(steps[2].body.contains("12 tokens of thinking"))
+        XCTAssertEqual(steps[2].tries, [.experiment(.think(.off))])
+        XCTAssertTrue(steps[1].body.contains("added up over several rounds"))
+        XCTAssertTrue(steps[3].body.hasPrefix("Read trips.md — done"))
+    }
+
+    func testMissingMeasurementsAreSaidToBeMissing() {
+        let bare = ChatTurn(id: "a1", threadId: "t1", sequence: 1, role: "assistant", content: "Hi")
+        let steps = ChatTurnWalkthrough.steps(user: nil, reply: bare)
+        XCTAssertTrue(steps.first { $0.kind == .packing }?.body.contains("didn't report") ?? false)
+        XCTAssertFalse(steps.first { $0.kind == .writing }?.body.contains("Creativity was") ?? true)
+    }
+
+    func testComparisonRowsShowTheChangedSettingFirst() {
+        let rows = ChatExperimentComparison.rows(
+            original: reply(temperature: 0.7),
+            experiment: reply(temperature: 1.3),
+            change: .creativity(1.3)
+        )
+        XCTAssertEqual(rows.first, .init(label: "Creativity", before: "0.70", after: "1.30"))
+        XCTAssertEqual(rows.map(\.label).last, "Answer tokens")
+    }
+
+    func testRunExperimentBranchesBeforeTheMessageAndResendsWithOneChange() async {
+        let thread = ChatThread(
+            id: "t1", title: "Lisbon", workspacePath: "/tmp", modelId: "qwen3:8b",
+            createdAtMs: 1, updatedAtMs: 1, turnCount: 2, toolCallCount: 0
+        )
+        let fake = FakeChatTransport()
+        fake.threads = [thread]
+        fake.details["t1"] = ChatThreadDetail(thread: thread, turns: [user, reply()])
+        var sent: [ChatSendMessageRequest] = []
+        fake.streamHandler = { request in
+            sent.append(request)
+            return AsyncThrowingStream { $0.finish() }
+        }
+        let store = PipChatStore(transport: fake, secrets: FakeChatSecrets())
+        await store.bootstrap()
+        await store.selectThread("t1")
+        store.composerDraft = "my unsent draft"
+
+        let forkId = await store.runExperiment(replyTurnId: "a1", change: .creativity(1.3))
+
+        XCTAssertNotNil(forkId)
+        XCTAssertEqual(fake.forkRequests.first?.request.fromTurnId, "u1")
+        XCTAssertEqual(fake.forkRequests.first?.request.includeTarget, false)
+        XCTAssertTrue(fake.forkRequests.first?.request.title?.hasPrefix("Experiment · creativity 1.30") ?? false)
+        XCTAssertEqual(store.selectedThreadId, forkId)
+        XCTAssertEqual(store.inspectorTab, .learn)
+        XCTAssertEqual(sent.count, 1)
+        XCTAssertEqual(sent.first?.content, "Tell me about Lisbon")
+        XCTAssertEqual(sent.first?.temperature, 1.3)
+        XCTAssertEqual(store.experiments[forkId ?? ""]?.originalReplyTurnId, "a1")
+        XCTAssertEqual(store.composerDraft, "my unsent draft")
+        // The global creativity setting was not touched.
+        XCTAssertTrue(fake.savedConfigs.allSatisfy { $0.temperature != 1.3 })
+        store.forgetExperiment(threadId: forkId ?? "")
+    }
+
+    func testThinkExperimentIsSavedOnTheBranchNotTheOriginal() async {
+        let thread = ChatThread(
+            id: "t1", title: "Lisbon", workspacePath: "/tmp", modelId: "qwen3:8b",
+            createdAtMs: 1, updatedAtMs: 1, turnCount: 2, toolCallCount: 0
+        )
+        let fake = FakeChatTransport()
+        fake.threads = [thread]
+        fake.details["t1"] = ChatThreadDetail(thread: thread, turns: [user, reply()])
+        var sent: [ChatSendMessageRequest] = []
+        fake.streamHandler = { request in
+            sent.append(request)
+            return AsyncThrowingStream { $0.finish() }
+        }
+        let store = PipChatStore(transport: fake, secrets: FakeChatSecrets())
+        await store.bootstrap()
+        await store.selectThread("t1")
+
+        let forkId = await store.runExperiment(replyTurnId: "a1", change: .think(.high)) ?? ""
+
+        XCTAssertEqual(fake.patches.last?.id, forkId)
+        XCTAssertEqual(fake.patches.last?.request.reasoningEffort, .high)
+        XCTAssertFalse(fake.patches.contains { $0.id == "t1" })
+        XCTAssertEqual(sent.first?.reasoningEffort, .high)
+        XCTAssertNil(sent.first?.temperature)
+        store.forgetExperiment(threadId: forkId)
+    }
+}

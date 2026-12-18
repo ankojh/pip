@@ -73,6 +73,10 @@ public struct LLMCompositeWorkbenchView: View {
         VStack(alignment: .leading, spacing: 0) {
             sectionPicker
             PipHairline(.horizontal)
+            // Sections with their own inner tabs show the explainer per inner tab.
+            if [.internals, .dpo, .grpo].contains(selectedSection) {
+                PipLabExplainer(lab: "llm", section: selectedSection.rawValue, insetsItself: true)
+            }
             sectionContent
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

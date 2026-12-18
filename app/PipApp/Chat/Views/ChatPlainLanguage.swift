@@ -125,6 +125,23 @@ public enum ChatPlainLanguage {
         }
     }
 
+    // MARK: Where models run (provider presets)
+
+    public static func providerExplanation(_ preset: ChatProviderPreset) -> String {
+        switch preset {
+        case .localOllama:
+            return "Ollama is a free app that runs AI models on this Mac. Nothing leaves your computer."
+        case .mlxLocal:
+            return "Runs a model directly inside Pip using Apple's MLX. Nothing leaves your computer, and it's the only option that lets Labs look inside the model or train it."
+        case .localLMStudio:
+            return "LM Studio is a free app that runs AI models on this Mac. Nothing leaves your computer."
+        case .localCustom:
+            return "Any other model server running on this Mac. Enter its address below."
+        case .remoteOpenAICompatible:
+            return "A paid online service. Your messages and any file contents Pip reads are sent over the internet to that company."
+        }
+    }
+
     // MARK: Creativity (temperature)
 
     public static func creativityTitle(_ temperature: Double) -> String {

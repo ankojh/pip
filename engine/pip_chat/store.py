@@ -442,6 +442,7 @@ class ChatStore:
         from_turn_id: str,
         *,
         title: str | None = None,
+        include_target: bool = True,
     ) -> ThreadRecord:
         source = self.get_thread_detail(thread_id)
         target = next((turn for turn in source.turns if turn.id == from_turn_id), None)
@@ -458,8 +459,9 @@ class ChatStore:
         )
         with self._lock, self._transaction():
             self._ensure_open()
+            last_sequence = target.sequence if include_target else target.sequence - 1
             for turn in source.turns:
-                if turn.sequence > target.sequence:
+                if turn.sequence > last_sequence:
                     break
                 new_turn_id = f"{fork.id}-{turn.sequence:04d}"
                 self._insert_turn_row(new_turn_id, fork.id, turn)

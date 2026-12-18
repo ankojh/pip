@@ -19,7 +19,7 @@ public struct ChatInspectorPaneView: View {
     @Environment(\.pipTheme) private var theme
     @ObservedObject private var store: PipChatStore
     private let openWorkbench: ((L4WorkbenchTab) -> Void)?
-    @State private var width: CGFloat = 380
+    @State private var width: CGFloat = 420
 
     public init(
         store: PipChatStore,
@@ -107,7 +107,7 @@ public struct ChatInspectorPaneView: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel("Details tab")
-            .accessibilityHint("⌘1–⌘4 switch tabs")
+            .accessibilityHint("⌘1–⌘5 switch tabs")
 
             Spacer(minLength: 0)
 
@@ -146,6 +146,8 @@ public struct ChatInspectorPaneView: View {
             ToolsInspectorPaneView(store: store)
         case .settings:
             SettingsInspectorPaneView(store: store)
+        case .learn:
+            LearnInspectorPaneView(store: store, openWorkbench: openWorkbench)
         }
     }
 

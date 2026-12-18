@@ -83,6 +83,7 @@ public struct DecoderLabView: View {
             isolationBanner
             sectionTabs
             Divider()
+            PipLabExplainer(lab: "decoder", section: selectedSection.rawValue)
             sectionContent
         }
         .padding(16)

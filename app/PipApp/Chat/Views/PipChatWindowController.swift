@@ -122,7 +122,7 @@ public final class PipChatWindowController: NSWindowController, NSToolbarDelegat
             } else if lowered == "s" && wantsOption && !wantsShift {
                 self.store.toggleSidebar()
                 handled = true
-            } else if !wantsOption && !wantsShift, let number = Int(key), (1...4).contains(number) {
+            } else if !wantsOption && !wantsShift, let number = Int(key), (1...5).contains(number) {
                 if let tab = ChatInspectorTab.allCases.first(where: { $0.shortcutNumber == number }) {
                     self.store.selectInspectorTab(tab)
                 }

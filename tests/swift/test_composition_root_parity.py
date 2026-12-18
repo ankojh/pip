@@ -336,6 +336,7 @@ def test_chat_main_menu_declares_every_required_title_and_shortcut() -> None:
         "Thinking": "2",
         "Actions": "3",
         "Settings Pane": "4",
+        "Learn": "5",
         "Pop Out Details": "I",
         "Toggle Labs": "L",
         "Minimize": "m",

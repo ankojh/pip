@@ -151,6 +151,10 @@ struct ChatLiveSettingsSection: View {
             .pickerStyle(.segmented)
             .labelsHidden()
             .accessibilityLabel("Think before answering")
+            Text("Some models can reason privately before replying. More thinking is slower but helps on hard questions; models without a thinking mode may ignore this. (Technical name: reasoning effort.)")
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -291,9 +295,10 @@ struct ChatLiveSettingsSection: View {
             .labelsHidden()
             .disabled(store.runtimeConfig == nil)
             .accessibilityLabel("Creativity (temperature)")
-            Text("Applies to every chat.")
+            Text("How adventurous the wording is. Low = focused and consistent; high = more varied, sometimes odd. Applies to every chat. (Technical name: temperature.)")
                 .font(PipTypeRole.caption.font(in: theme))
                 .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -302,7 +307,7 @@ struct ChatLiveSettingsSection: View {
         if let config = store.runtimeConfig {
             stepperRow(
                 "Longest reply",
-                help: "Upper limit on how much Pip writes in one reply (max output tokens).",
+                help: "The most Pip will write in one reply. A token is about ¾ of a word. (Max output tokens.)",
                 value: config.maxTokens,
                 range: 256...131_072,
                 step: 256,
@@ -312,7 +317,7 @@ struct ChatLiveSettingsSection: View {
             }
             stepperRow(
                 "Most actions per reply",
-                help: "How many rounds of actions Pip may take before it must answer (max agent steps).",
+                help: "How many times Pip may use actions (read a file, search…) before it must answer. (Max agent steps.)",
                 value: config.maxSteps,
                 range: 1...30,
                 step: 1,
@@ -323,8 +328,8 @@ struct ChatLiveSettingsSection: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack {
                     Text("Word choice range (top-p)")
-                        .font(PipTypeRole.caption.font(in: theme))
-                        .foregroundStyle(theme.palette.muted.swiftUIColor)
+                        .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                        .foregroundStyle(theme.palette.ink.swiftUIColor)
                     Spacer()
                     Text(String(format: "%.2f", config.topP))
                         .font(PipTypeRole.monospaced.font(in: theme))
@@ -343,6 +348,10 @@ struct ChatLiveSettingsSection: View {
                 ) { EmptyView() }
                 .labelsHidden()
                 .controlSize(.small)
+                Text("Pip only picks from the most likely next words that together add up to this share. Lower = safer, more predictable wording. Most people leave it alone.")
+                    .font(PipTypeRole.caption.font(in: theme))
+                    .foregroundStyle(theme.palette.muted.swiftUIColor)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Text("These apply to every chat.")
                 .font(PipTypeRole.caption.font(in: theme))
@@ -363,11 +372,11 @@ struct ChatLiveSettingsSection: View {
         unit: String,
         onChange: @escaping (Int) -> Void
     ) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
         HStack {
             Text(label)
-                .font(PipTypeRole.caption.font(in: theme))
-                .foregroundStyle(theme.palette.muted.swiftUIColor)
-                .help(help)
+                .font(PipTypeRole.caption.font(in: theme, weight: .medium))
+                .foregroundStyle(theme.palette.ink.swiftUIColor)
             Spacer()
             Stepper(
                 value: Binding(get: { value }, set: { onChange(min(range.upperBound, max(range.lowerBound, $0))) }),
@@ -380,6 +389,11 @@ struct ChatLiveSettingsSection: View {
             }
             .controlSize(.small)
             .accessibilityLabel(label)
+        }
+            Text(help)
+                .font(PipTypeRole.caption.font(in: theme))
+                .foregroundStyle(theme.palette.muted.swiftUIColor)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

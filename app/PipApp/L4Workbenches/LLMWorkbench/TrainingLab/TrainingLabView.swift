@@ -187,6 +187,7 @@ public struct TrainingLabView: View {
             TrainingPromotionBoundaryNotice()
             sectionTabs
             Divider()
+            PipLabExplainer(lab: "training", section: selectedSection.rawValue)
             sectionContent
         }
         .padding(16)

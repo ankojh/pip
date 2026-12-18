@@ -107,6 +107,8 @@ struct PopoutPaneRootView: View {
             ToolsInspectorPaneView(store: store)
         case .settings:
             SettingsInspectorPaneView(store: store)
+        case .learn:
+            LearnInspectorPaneView(store: store, openWorkbench: openWorkbench)
         }
     }
 }

@@ -935,9 +935,14 @@ public struct ChatThreadPatchRequest: Codable, Equatable {
 
 public struct ChatForkRequest: Codable, Equatable {
     public let fromTurnId: String
+    /// false: copy only the turns before `fromTurnId` so it can be re-sent.
+    public var includeTarget: Bool
+    public var title: String?
 
-    public init(fromTurnId: String) {
+    public init(fromTurnId: String, includeTarget: Bool = true, title: String? = nil) {
         self.fromTurnId = fromTurnId
+        self.includeTarget = includeTarget
+        self.title = title
     }
 }
 
@@ -946,17 +951,21 @@ public struct ChatSendMessageRequest: Codable, Equatable {
     public var modelId: String?
     public var reasoningEffort: ChatReasoningEffort?
     public var workspacePath: String?
+    /// One-message creativity override (Learn experiments); never saved app-wide.
+    public var temperature: Double?
 
     public init(
         content: String,
         modelId: String? = nil,
         reasoningEffort: ChatReasoningEffort? = nil,
-        workspacePath: String? = nil
+        workspacePath: String? = nil,
+        temperature: Double? = nil
     ) {
         self.content = content
         self.modelId = modelId
         self.reasoningEffort = reasoningEffort
         self.workspacePath = workspacePath
+        self.temperature = temperature
     }
 }
 

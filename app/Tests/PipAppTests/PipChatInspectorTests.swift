@@ -179,9 +179,10 @@ final class PipChatInspectorTests: XCTestCase {
         XCTAssertEqual(ChatInspectorTab.forShortcutNumber(2), .reasoning)
         XCTAssertEqual(ChatInspectorTab.forShortcutNumber(3), .tools)
         XCTAssertEqual(ChatInspectorTab.forShortcutNumber(4), .settings)
-        XCTAssertEqual(ChatInspectorTab.allCases.map(\.title), ["Context", "Thinking", "Actions", "Settings"])
+        XCTAssertEqual(ChatInspectorTab.forShortcutNumber(5), .learn)
+        XCTAssertEqual(ChatInspectorTab.allCases.map(\.title), ["Context", "Thinking", "Actions", "Settings", "Learn"])
         XCTAssertNil(ChatInspectorTab.forShortcutNumber(0))
-        XCTAssertNil(ChatInspectorTab.forShortcutNumber(5))
+        XCTAssertNil(ChatInspectorTab.forShortcutNumber(6))
     }
 
     // MARK: - Pop-out lifecycle

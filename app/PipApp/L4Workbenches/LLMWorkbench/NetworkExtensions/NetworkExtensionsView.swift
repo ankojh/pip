@@ -357,6 +357,7 @@ public struct NetworkExtensionsView: View {
             }
             sectionTabs
             Divider()
+            PipLabExplainer(lab: "netext", section: model.selectedSection.rawValue)
             sectionContent
         }
         .padding(16)

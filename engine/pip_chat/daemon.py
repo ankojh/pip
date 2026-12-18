@@ -2310,6 +2310,8 @@ class ChatDaemon:
         run_config = self._config.to_run_config(
             model_id=model_id, system_prompt=thread.system_prompt or self._config.system_prompt
         ).model_copy(update={"reasoning_effort": effort, "max_steps": self._config.max_steps})
+        if request.temperature is not None:
+            run_config = run_config.model_copy(update={"temperature": request.temperature})
 
         if thread.title.strip() in {"", DEFAULT_THREAD_TITLE} and thread.turn_count == 0:
             derived_title = derive_thread_title(request.content)
@@ -3565,7 +3567,12 @@ class ChatDaemon:
                     return
                 if action == "fork" and method == "POST":
                     fork_request = ForkRequest.model_validate_json(self._read_body())
-                    thread = daemon.store.fork_thread(thread_id, fork_request.from_turn_id)
+                    thread = daemon.store.fork_thread(
+                        thread_id,
+                        fork_request.from_turn_id,
+                        title=fork_request.title,
+                        include_target=fork_request.include_target,
+                    )
                     self._send_json(201, thread.model_dump(mode="json"))
                     return
                 if action == "export" and method == "GET":
@@ -3787,11 +3794,38 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="reuse a known token instead of generating one (tests only)",
     )
+    parser.add_argument(
+        "--parent-pid",
+        type=int,
+        default=None,
+        help=(
+            "exit when this process is no longer our parent (the app that launched us "
+            "quit, crashed or was force-quit); omit when running by hand"
+        ),
+    )
     return parser
+
+
+def parent_is_gone(expected_parent_pid: int | None, current_parent_pid: int) -> bool:
+    """True once the launching app has gone and this daemon was orphaned.
+
+    An orphaned process is re-parented (to launchd/init), so its parent pid no
+    longer matches the pid the app passed in. ``None`` disables the watch.
+    """
+
+    if expected_parent_pid is None:
+        return False
+    return current_parent_pid != expected_parent_pid
 
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.parent_pid is not None and args.parent_pid <= 1:
+        sys.stderr.write("pip-chat-daemon: --parent-pid must be a real process id\n")
+        return 2
+    if parent_is_gone(args.parent_pid, os.getppid()):
+        # The app vanished before we even started.
+        return 0
     try:
         daemon = ChatDaemon(
             host=args.host,
@@ -3820,7 +3854,12 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     try:
         while not stop.wait(0.2):
-            pass
+            if parent_is_gone(args.parent_pid, os.getppid()):
+                # The app's end of our pipes may already be closed.
+                with contextlib.suppress(OSError):
+                    sys.stderr.write("pip-chat-daemon: the Pip app is gone; shutting down\n")
+                    sys.stderr.flush()
+                break
     finally:
         daemon.shutdown()
     return 0
